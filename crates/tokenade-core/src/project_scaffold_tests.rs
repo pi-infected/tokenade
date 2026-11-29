@@ -2369,6 +2369,45 @@ mod tests {
         assert_eq!(write::apply_scaffold_block(Some(&out), &block), None, "not idempotent");
     }
 
+    /// The residue measured in a real `~/.claude/CLAUDE.md` (2026-11-29):
+    /// a pre-2.0.4 upgrade left this outside the markers, once per upgrade.
+    fn echoed_residue() -> String {
+        let read = read_capability_line(false);
+        let read_body = read.split_once('\n').unwrap().1;
+        format!(
+            "{read_body}{}## Commands\n\n## Keep output lean\n- Applies to the subagents you spawn.\n\n",
+            search_capability_line(false)
+        )
+    }
+
+    #[test]
+    fn echoed_lesson_copies_outside_markers_are_dropped() {
+        let block = scaffold_block(false);
+        let residue = echoed_residue();
+        let user = "# Mine\n\n## Commands\nmake test\n\nMy note: tokenade can read .pdf files too.\n";
+        let file = format!("{}{user}\n{block}\n{residue}", residue.repeat(3));
+        let out = write::apply_scaffold_block(Some(&file), &block).unwrap();
+        let outside = out.replace(block.trim(), "");
+        assert!(!outside.contains("`tokenade read <file>`"), "residue kept:\n{out}");
+        assert!(!outside.contains("## Keep output lean"), "residue heading kept:\n{out}");
+        assert!(out.starts_with(user.trim_end()), "user text changed:\n{out}");
+        assert_eq!(out.matches(SCAFFOLD_MARKER).count(), 1);
+        assert_eq!(write::apply_scaffold_block(Some(&out), &block), None, "not idempotent");
+    }
+
+    /// Without an echoed paragraph, a user's empty `## Commands` is theirs (#7),
+    /// and so is a paragraph quoting one lesson line next to their own words.
+    #[test]
+    fn no_echo_no_touch() {
+        let block = scaffold_block(false);
+        let quoted = format!(
+            "## Commands\n\n## Notes\n{}\nand my own remark\n\n",
+            OUTPUT_BREVITY_RULES.lines().nth(1).unwrap()
+        );
+        let file = format!("{quoted}{block}");
+        assert_eq!(write::apply_scaffold_block(Some(&file), &block), None, "{file}");
+    }
+
     /// A refresh replaces the marked block and only it — the user's text on
     /// both sides, `## Commands` included, comes through byte for byte.
     #[test]

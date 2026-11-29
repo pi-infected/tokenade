@@ -252,7 +252,10 @@ pub(crate) fn pointer_block() -> String {
 // lesson (a present reader has no global) or nothing — our block removed,
 // the file deleted if only we remained. OpenCode, Copilot CLI and Kilo
 // have a global.
-pub const SCAFFOLD_VERSION: u32 = 58;
+// Bumped 58 → 59: paragraphs outside the markers that repeat a lesson line
+// for line are dropped (`drop_echoed_lesson`) — copies left by pre-2.0.4
+// upgrades, kept forever by markers-only matching.
+pub const SCAFFOLD_VERSION: u32 = 59;
 
 /// Short 1.1.18 fence. The lesson now lives in the same file.
 pub(crate) const OLD_CLAUDE_FENCE_START: &str = "<!-- tokenade:start -->";
@@ -587,6 +590,29 @@ quoting entirely.\n\
 {OUTPUT_BREVITY_RULES}{subagent_note}\n\
 <!-- /tokenade-scaffold -->\n"
     )
+}
+
+/// Every line a lesson of THIS build can contain, trimmed, markers aside: all
+/// sixteen `render_block` shapes, plus the optional sections on their own
+/// (`TOKENADE_NO_WEBSEARCH` swaps them at render time). What
+/// `drop_echoed_lesson` checks text outside the markers against.
+pub(crate) fn lesson_lines() -> std::collections::HashSet<String> {
+    let mut parts: Vec<String> = (0..16u8)
+        .map(|b| render_block(b & 1 != 0, b & 2 != 0, b & 4 != 0, b & 8 != 0))
+        .collect();
+    for on in [true, false] {
+        parts.push(read_capability_line(on));
+        parts.push(search_capability_line(on));
+    }
+    parts.push(BATCH_WEB_LINE.to_string());
+    parts.push(BATCH_FETCH_LINE.to_string());
+    parts
+        .iter()
+        .flat_map(|p| p.lines())
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && *l != SCAFFOLD_MARKER && *l != SCAFFOLD_END_MARKER)
+        .map(String::from)
+        .collect()
 }
 
 /// The scaffold rules as plain text WITHOUT the HTML sentinel lines —

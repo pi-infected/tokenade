@@ -4,7 +4,8 @@
 //! "Ours" is ONLY what a marker proves: the `<!-- tokenade-scaffold -->` block,
 //! the `<!-- tokenade:start -->` fence, and the exact intro of a file we
 //! created. Headings and wordings are never matched — `## Commands` is a title
-//! users write too (#7). Files from before 2.0 are not healed.
+//! users write too (#7). Files from before 2.0 are not healed. One exception,
+//! content-addressed rather than title-matched: [`drop_echoed_lesson`].
 
 use super::*;
 
@@ -102,6 +103,64 @@ pub(super) fn take_user_sides(text: &str) -> (String, String, bool) {
         i += 1;
     }
     (join_lines(&prefix), join_lines(&suffix), found)
+}
+
+/// Text outside the markers without the paragraphs that repeat our lesson
+/// word for word; `None` when there are none.
+///
+/// Upgrades before 2.0.4 left a partial copy of the lesson outside the
+/// markers each time (measured 2026-11-29: 12 copies, 15 KB, ~4k tokens per
+/// session in one `~/.claude/CLAUDE.md`), and markers-only matching then kept
+/// them forever. A paragraph goes only when EVERY line of it is a line of a
+/// lesson this build renders, so it says nothing the block does not. A
+/// heading goes only when it is one of ours, its section ends up empty, and a
+/// paragraph went — a user's own `## Commands`, with or without a body, is
+/// never touched on its own (#7).
+pub(super) fn drop_echoed_lesson(text: &str) -> Option<String> {
+    let known = super::lesson_lines();
+    let lines: Vec<&str> = text.lines().collect();
+    let is_heading = |l: &str| l.starts_with("## ");
+    let mut drop = vec![false; lines.len()];
+    let mut any = false;
+    let mut i = 0;
+    while i < lines.len() {
+        let j = (i..lines.len())
+            .find(|&k| lines[k].trim().is_empty())
+            .unwrap_or(lines.len());
+        let para = &lines[i..j];
+        let echoed = !para.is_empty()
+            && para.iter().all(|l| known.contains(l.trim()))
+            && para.iter().map(|l| l.trim().len()).sum::<usize>() >= 20;
+        // A lone heading is judged with its section, below.
+        if echoed && !(para.len() == 1 && is_heading(para[0])) {
+            drop[i..j].iter_mut().for_each(|d| *d = true);
+            any = true;
+        }
+        i = j + 1;
+    }
+    if !any {
+        return None;
+    }
+    let mut h = 0;
+    while h < lines.len() {
+        let end = (h + 1..lines.len())
+            .find(|&k| is_heading(lines[k]))
+            .unwrap_or(lines.len());
+        if is_heading(lines[h])
+            && known.contains(lines[h].trim())
+            && (h + 1..end).all(|k| drop[k] || lines[k].trim().is_empty())
+        {
+            drop[h] = true;
+        }
+        h = end;
+    }
+    let kept: Vec<&str> = lines
+        .iter()
+        .zip(&drop)
+        .filter(|(_, d)| !**d)
+        .map(|(l, _)| *l)
+        .collect();
+    Some(join_lines(&kept).trim_start_matches('\n').to_string())
 }
 
 fn join_lines(lines: &[&str]) -> String {
@@ -349,20 +408,24 @@ pub(super) fn apply_scaffold_block(existing: Option<&str>, block: &str) -> Optio
             let suffix = &existing[end..];
             let current = &existing[start..end];
             let dirty_sides = has_owned_region(prefix) || has_owned_region(suffix);
-            if !dirty_sides && current.trim() == block.trim() {
+            let echoes = drop_echoed_lesson(prefix).is_some() || drop_echoed_lesson(suffix).is_some();
+            if !dirty_sides && !echoes && current.trim() == block.trim() {
                 return None;
             }
             let (pre, pre_after, _) = take_user_sides(prefix);
             let (suf_before, suf, _) = take_user_sides(suffix);
+            let clean = |s: String| drop_echoed_lesson(&s).unwrap_or(s);
             return Some(rebuild(
-                &merge_user(&pre, &pre_after),
+                &clean(merge_user(&pre, &pre_after)),
                 block,
-                &merge_user(&suf_before, &suf),
+                &clean(merge_user(&suf_before, &suf)),
             ));
         }
     }
     let (prefix, suffix, found) = take_user_sides(existing);
     if found {
+        let prefix = drop_echoed_lesson(&prefix).unwrap_or(prefix);
+        let suffix = drop_echoed_lesson(&suffix).unwrap_or(suffix);
         let assembled = rebuild(&prefix, block, &suffix);
         if assembled.trim() == existing.trim() {
             return None;
