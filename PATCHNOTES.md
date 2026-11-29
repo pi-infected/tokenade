@@ -1,4 +1,7 @@
 # Tokenade — what's new
+## 2.0.13
+- `~/.claude/CLAUDE.md` and the other rules files lose the copies of the Tokenade lesson that upgrades before 2.0.4 left outside its markers, one per upgrade. They were never removed, so an old install could carry a dozen of them: about 15 KB, or ~4k tokens loaded into every session and every subagent. A paragraph outside the markers goes only when every line of it is word for word a line of the lesson. A heading goes only when it is one of ours and nothing of yours is left under it, so a `## Commands` section you wrote yourself, with or without a body, stays (#7).
+
 ## 2.0.12
 - Windows: Cursor and Antigravity commands run again. Their shell is PowerShell, and the rewritten command started with the quoted path of `tokenade.exe`, which PowerShell reads as a string rather than a program to call (`Unexpected token 'wrap'`), so the agent's command never ran. The rewrite now calls the binary with PowerShell's `&` operator, the form already used for Claude Code's PowerShell tool; Cursor's cached re-run of an unchanged command gets the same fix (#14).
 
