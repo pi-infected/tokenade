@@ -408,7 +408,8 @@ pub(super) fn apply_scaffold_block(existing: Option<&str>, block: &str) -> Optio
             let suffix = &existing[end..];
             let current = &existing[start..end];
             let dirty_sides = has_owned_region(prefix) || has_owned_region(suffix);
-            let echoes = drop_echoed_lesson(prefix).is_some() || drop_echoed_lesson(suffix).is_some();
+            let echoes =
+                drop_echoed_lesson(prefix).is_some() || drop_echoed_lesson(suffix).is_some();
             if !dirty_sides && !echoes && current.trim() == block.trim() {
                 return None;
             }
