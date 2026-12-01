@@ -37,6 +37,15 @@ pub const MAX_HITS: usize = 15;
 /// Consecutive failures before an engine's breaker opens.
 pub const CB_MAX_FAILS: u32 = 2;
 
+/// Consecutive failures that make an engine SYSTEMATICALLY failing: the
+/// breaker has opened and every probe after it failed too. Such an engine is
+/// benched for [`BLACKLIST_SECS`] instead of being re-probed every few minutes
+/// (Mojeek reached 231 straight failures re-probed hourly).
+pub const BLACKLIST_FAILS: u32 = 6;
+
+/// How long a systematically failing engine stays out: a day.
+pub const BLACKLIST_SECS: u64 = 86_400;
+
 /// How long an open breaker stays open.
 pub const CB_TTL_SECS: u64 = 15 * 60;
 
@@ -403,8 +412,11 @@ fn fetch_and_validate(eng: Engine, query: &str) -> Result<Vec<serp::Result>, Ref
     // Hold the per-engine permit across the request so a concurrent batch never
     // hits this engine twice at once. Released when this frame returns.
     let _permit = engine_permit(eng).lock().unwrap_or_else(|p| p.into_inner());
-    let body = crate::web_fetch::fetch_search(&eng.url(query), eng.cookie())
-        .ok_or(Refusal::Unreachable)?;
+    let body = match eng {
+        Engine::Brave => brave_captcha::fetch(&eng.url(query)),
+        _ => crate::web_fetch::fetch_search(&eng.url(query), eng.cookie()),
+    }
+    .ok_or(Refusal::Unreachable)?;
     // A challenge page answers HTTP 200 with the query echoed in the title, so
     // no upstream check can see it. Parsing it for whatever links are lying
     // around is how a CAPTCHA became ten search results.
@@ -726,6 +738,7 @@ pub const MAX_PER_HOST: usize = 3;
 // results fixed, only merge/rank varies. "ours" ships unless a challenger holds
 // precision@5 AND MRR. The losers' numbers are recorded, not deleted.
 
+mod brave_captcha;
 mod engines;
 mod rank;
 mod render;

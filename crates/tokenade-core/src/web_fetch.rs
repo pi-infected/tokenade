@@ -384,22 +384,6 @@ pub(crate) fn retry_is_worth_it(first_attempt: std::time::Duration) -> bool {
 ///    not a slow origin: Mojeek 403s back-to-back queries and serves fine after
 ///    a beat. A slow failure was a timeout and is retried at once on HTTP/1.1.
 pub fn fetch_search(url: &str, cookie: Option<&str>) -> Option<String> {
-    // Real SERPs run 20-350 KB; past 4 MB it is not a results page.
-    const DRAIN_CAP: usize = 4 * 1024 * 1024;
-    const SERP_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 \
-(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-    const SERP_HEADERS: &[&str] = &[
-        "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-        "Accept-Language: en-US,en;q=0.9",
-        "Sec-Fetch-Site: none",
-        "Sec-Fetch-Mode: navigate",
-        "Sec-Fetch-User: ?1",
-        "Sec-Fetch-Dest: document",
-        "Upgrade-Insecure-Requests: 1",
-        "sec-ch-ua: \"Chromium\";v=\"131\", \"Not_A Brand\";v=\"24\"",
-        "sec-ch-ua-mobile: ?0",
-        "sec-ch-ua-platform: \"Windows\"",
-    ];
     // `--fail` semantics: a 429 rate-limit or a 403 anti-bot page must count as
     // an engine FAILURE and trip the breaker, so a non-2xx yields `None` here.
     // (On an ordinary page fetch the opposite is true — the error page IS the
@@ -457,6 +441,67 @@ pub fn fetch_search(url: &str, cookie: Option<&str>) -> Option<String> {
         attempt("15", true)
     })?;
     Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+// Real SERPs run 20-350 KB; past 4 MB it is not a results page.
+const DRAIN_CAP: usize = 4 * 1024 * 1024;
+const SERP_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 \
+(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const SERP_HEADERS: &[&str] = &[
+    "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Accept-Language: en-US,en;q=0.9",
+    "Sec-Fetch-Site: none",
+    "Sec-Fetch-Mode: navigate",
+    "Sec-Fetch-User: ?1",
+    "Sec-Fetch-Dest: document",
+    "Upgrade-Insecure-Requests: 1",
+    "sec-ch-ua: \"Chromium\";v=\"131\", \"Not_A Brand\";v=\"24\"",
+    "sec-ch-ua-mobile: ?0",
+    "sec-ch-ua-platform: \"Windows\"",
+];
+
+/// ONE request in the SERP profile that hands back the status WITH the body —
+/// for an engine whose refusal page is itself the thing to read. Brave answers
+/// a burst with a 429 carrying a proof-of-work challenge we can solve; the
+/// `--fail` rule of [`fetch_search`] would throw that page away. No retry: the
+/// caller decides what a refusal means.
+///
+/// `post_json` turns it into a same-origin JSON API call (an XHR, not a
+/// navigation, so the navigation headers are not sent).
+pub fn serp_exchange(
+    url: &str,
+    cookie: Option<&str>,
+    post_json: Option<&str>,
+) -> Option<(u16, String)> {
+    let client = build_client::<ResettableJar>(None, false, url);
+    let mut headers: Vec<String> = match post_json {
+        None => localized_headers(SERP_HEADERS, url),
+        Some(_) => {
+            let origin = url.splitn(4, '/').take(3).collect::<Vec<_>>().join("/");
+            vec![
+                "Accept: application/json".into(),
+                "Accept-Language: en-US,en;q=0.9".into(),
+                format!("Origin: {origin}"),
+                format!("Referer: {origin}/"),
+            ]
+        }
+    };
+    if let Some(c) = cookie {
+        headers.push(format!("Cookie: {c}"));
+    }
+    let header_refs: Vec<&str> = headers.iter().map(String::as_str).collect();
+    match crate::runtime::block_on(reqwest_request(
+        &client,
+        url,
+        SERP_UA,
+        &header_refs,
+        post_json,
+        "8",
+        DRAIN_CAP,
+    )) {
+        ReqOutcome::Ok(f) => Some((f.status, String::from_utf8_lossy(&f.bytes).into_owned())),
+        _ => None,
+    }
 }
 
 // `normalized_content_type` moved to `text_encoding`: reducing a

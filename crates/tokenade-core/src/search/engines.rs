@@ -256,6 +256,11 @@ pub(super) fn fetch_and_update(
         })
         .collect();
 
+    // A sibling that answered proves the network works, so this engine's
+    // failure is its own. Without that proof a long run of failures may be a
+    // laptop offline, and benching every engine for a day over it would be
+    // the worst possible reading.
+    let network_ok = answers.iter().any(|(_, a)| a.is_ok());
     let mut used = Vec::new();
     let mut refused = Vec::new();
     let mut per_engine: Vec<Vec<serp::Result>> = Vec::new();
@@ -272,7 +277,7 @@ pub(super) fn fetch_and_update(
             Err(why) => {
                 h.fails += 1;
                 if h.fails >= CB_MAX_FAILS {
-                    h.open_until = now + cb_duration(why);
+                    h.open_until = now + breaker_secs(h.fails, why, network_ok);
                 }
                 refused.push((eng.name(), why));
                 crate::debug_log::log(
@@ -287,6 +292,16 @@ pub(super) fn fetch_and_update(
         results: merge_and_rank(&per_engine, query),
         used,
         refused,
+    }
+}
+
+/// How long an engine's breaker opens for: per cause, or a whole day once its
+/// failures are systematic AND another engine proved the network up.
+pub(super) fn breaker_secs(fails: u32, why: Refusal, network_ok: bool) -> u64 {
+    if network_ok && fails >= BLACKLIST_FAILS {
+        BLACKLIST_SECS
+    } else {
+        cb_duration(why)
     }
 }
 

@@ -568,6 +568,41 @@ mod tests {
         assert_eq!(cb_duration(Refusal::Challenge), 3600);
     }
 
+    /// An engine that keeps failing while its siblings answer is benched for a
+    /// day; the same streak with no sibling answering (offline) is not.
+    #[test]
+    fn systematic_failure_benches_an_engine_for_a_day() {
+        let t = Refusal::Thin;
+        assert_eq!(breaker_secs(CB_MAX_FAILS, t, true), cb_duration(t));
+        assert_eq!(breaker_secs(BLACKLIST_FAILS - 1, t, true), cb_duration(t));
+        assert_eq!(breaker_secs(BLACKLIST_FAILS, t, true), 86_400);
+        assert_eq!(breaker_secs(231, t, false), cb_duration(t));
+    }
+
+    /// Brave's 429 page: the challenge is read from its JS literal, and the
+    /// proof of work it asks for is actually met.
+    #[test]
+    fn brave_challenge_parses_and_solves() {
+        let page = r#"x,{type:"data",data:{title:"Brave Search",hideHeader:true,challengeSet:{set_token:"33cd",tokens:["e40d","2e60"],zero_count:1,hash_function_params:{iterations:2,memory_size:512,hash_length:32,parallelism:1},solution_limit:5000}},uses:{}}"#;
+        let ch = brave_captcha::Challenge::parse(page).expect("parsed");
+        let sol = ch.solve().expect("solved");
+        assert_eq!(sol.len(), 2);
+        let a2 = argon2::Argon2::new(
+            argon2::Algorithm::Argon2id,
+            argon2::Version::V0x13,
+            argon2::Params::new(512, 2, 1, Some(32)).unwrap(),
+        );
+        let mut out = [0u8; 32];
+        for (tok, salt) in &sol {
+            a2.hash_password_into(tok.as_bytes(), salt.as_str().unwrap().as_bytes(), &mut out)
+                .unwrap();
+            assert!(hex::encode(out).starts_with('0'));
+        }
+        // A real results page names "captcha" in its i18n table, never a set.
+        assert!(brave_captcha::Challenge::parse("Switch to traditional captcha").is_none());
+        assert_eq!(brave_captcha::utc_date(1_796_147_018), "2026-12-01");
+    }
+
     /// D11's hard constraint: two concurrent requests to the SAME engine must
     /// serialise (never overlap), while requests to DIFFERENT engines run in
     /// parallel. Tested directly on the permit, which is the mechanism.

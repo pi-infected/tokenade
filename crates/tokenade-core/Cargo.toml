@@ -103,6 +103,12 @@ flate2 = { workspace = true }
 ed25519-dalek = { workspace = true }
 sha2 = { workspace = true }
 hex = { workspace = true }
+# Brave's search "captcha" is an Argon2 proof of work traded for Privacy Pass
+# tokens (brave-intl's own crate; MPL-2.0, used unmodified).
+challenge-bypass-ristretto = { version = "2.1", features = ["base64"] }
+argon2 = "0.5"
+hmac = "0.12"
+rand08 = { package = "rand", version = "0.8" }
 base64 = { workspace = true }
 calamine = { workspace = true }
 cfb = { workspace = true }
