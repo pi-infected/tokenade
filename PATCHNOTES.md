@@ -1,4 +1,8 @@
 # Tokenade — what's new
+## 2.0.14
+- `tokenade search` keeps Brave in rotation. Brave answers a burst of searches with a "captcha" that is really a proof of work a browser solves on its own, with nobody clicking anything. Tokenade took it for a wall and left Brave out for an hour each time. It now solves it in about a third of a second, gets 30 single-use tokens in return, and keeps searching.
+- A search engine that keeps failing while the others answer is now left out for a day, instead of being tried again every few minutes to an hour. One of them had failed 231 times in a row. Any success, or the day-long pause itself, restarts the count. If no engine answers at all (no network, for example), no engine is left out for the day.
+
 ## 2.0.13
 - `~/.claude/CLAUDE.md` and the other rules files lose the copies of the Tokenade lesson that upgrades before 2.0.4 left outside its markers, one per upgrade. They were never removed, so an old install could carry a dozen of them: about 15 KB, or ~4k tokens loaded into every session and every subagent. A paragraph outside the markers goes only when every line of it is word for word a line of the lesson. A heading goes only when it is one of ours and nothing of yours is left under it, so a `## Commands` section you wrote yourself, with or without a body, stays (#7).
 
