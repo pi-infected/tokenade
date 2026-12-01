@@ -275,10 +275,7 @@ pub(super) fn fetch_and_update(
                 per_engine.push(hits);
             }
             Err(why) => {
-                h.fails += 1;
-                if h.fails >= CB_MAX_FAILS {
-                    h.open_until = now + breaker_secs(h.fails, why, network_ok);
-                }
+                record_failure(h, why, network_ok, now);
                 refused.push((eng.name(), why));
                 crate::debug_log::log(
                     "search",
@@ -302,6 +299,20 @@ pub(super) fn breaker_secs(fails: u32, why: Refusal, network_ok: bool) -> u64 {
         BLACKLIST_SECS
     } else {
         cb_duration(why)
+    }
+}
+
+/// Book one failure. The streak is CONSECUTIVE: a success resets it (in
+/// [`fetch_and_update`]), and so does a ban — once back, the engine needs a
+/// fresh run of failures to be benched again.
+pub(super) fn record_failure(h: &mut EngineHealth, why: Refusal, network_ok: bool, now: u64) {
+    h.fails += 1;
+    if h.fails >= CB_MAX_FAILS {
+        let secs = breaker_secs(h.fails, why, network_ok);
+        h.open_until = now + secs;
+        if secs == BLACKLIST_SECS {
+            h.fails = 0;
+        }
     }
 }
 

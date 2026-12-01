@@ -579,6 +579,21 @@ mod tests {
         assert_eq!(breaker_secs(231, t, false), cb_duration(t));
     }
 
+    /// The streak is consecutive and a ban closes it: the next failure after
+    /// the ban counts from 1 again.
+    #[test]
+    fn a_ban_resets_the_failure_streak() {
+        let mut h = EngineHealth::default();
+        for _ in 0..BLACKLIST_FAILS {
+            record_failure(&mut h, Refusal::Thin, true, 1_000);
+        }
+        assert_eq!(h.open_until, 1_000 + BLACKLIST_SECS);
+        assert_eq!(h.fails, 0);
+        record_failure(&mut h, Refusal::Thin, true, 90_000);
+        assert_eq!(h.fails, 1);
+        assert_eq!(h.open_until, 1_000 + BLACKLIST_SECS);
+    }
+
     /// Brave's 429 page: the challenge is read from its JS literal, and the
     /// proof of work it asks for is actually met.
     #[test]
