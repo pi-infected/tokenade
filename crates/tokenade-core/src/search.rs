@@ -37,15 +37,6 @@ pub const MAX_HITS: usize = 15;
 /// Consecutive failures before an engine's breaker opens.
 pub const CB_MAX_FAILS: u32 = 2;
 
-/// Consecutive failures that make an engine SYSTEMATICALLY failing: the
-/// breaker has opened and every probe after it failed too. Such an engine is
-/// benched for [`BLACKLIST_SECS`] instead of being re-probed every few minutes
-/// (Mojeek reached 231 straight failures re-probed hourly).
-pub const BLACKLIST_FAILS: u32 = 6;
-
-/// How long a systematically failing engine stays out: a day.
-pub const BLACKLIST_SECS: u64 = 86_400;
-
 /// How long an open breaker stays open.
 pub const CB_TTL_SECS: u64 = 15 * 60;
 
@@ -369,26 +360,6 @@ pub fn run(query: &str, health: &mut Health, now: u64) -> Outcome {
     // cross-process budget/lock. `run_search` is the production entry point.
     let batch = rotation_order(health, now);
     fetch_and_update(query, &batch, health, now)
-}
-
-/// How long an open breaker stays open, per CAUSE (D10, SearXNG durations).
-/// Retrying a bot challenge worsens IP reputation, so a wall backs off far
-/// longer than a transient thin/unreachable blip. The flat 15-minute TTL this
-/// replaces treated a CAPTCHA and a one-off timeout identically.
-fn cb_duration(why: Refusal) -> u64 {
-    match why {
-        // A bot challenge is the expensive one to retry — an hour, per SearXNG.
-        Refusal::Challenge => 3600,
-        // Access-denied / rate-limit: back off minutes, recover soon.
-        Refusal::Unreachable => 180,
-        // Parsed but thin — often transient.
-        Refusal::Thin => 180,
-        // The engine works but returned junk for this query; moderate backoff.
-        Refusal::OffTopic => 900,
-        // Selection-level only — never a fetch outcome, so it never trips a
-        // breaker; give it the mild default for exhaustiveness.
-        Refusal::RateLimited => 180,
-    }
 }
 
 /// A per-engine advisory permit. Within THIS process, requests to ONE engine
