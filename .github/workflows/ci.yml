@@ -38,8 +38,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Host linker (lld, see .cargo/config.toml)
-        run: sudo apt-get update && sudo apt-get install -y lld
+      # mingw: the Windows-target clippy still runs build scripts, and
+      # libsqlite3-sys compiles SQLite with the target's C compiler.
+      - name: Host linker (lld, see .cargo/config.toml) + mingw C compiler
+        run: sudo apt-get update && sudo apt-get install -y lld gcc-mingw-w64-x86-64
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: clippy
