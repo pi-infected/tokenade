@@ -97,9 +97,7 @@ fn u32_at(s: &[u8], at: usize) -> Option<u32> {
 fn atom_text(s: &[u8], r: Rec) -> String {
     let body = &s[r.start..r.end];
     let raw: String = if r.kind == TEXT_CHARS {
-        let units = body
-            .chunks_exact(2)
-            .map(|c| u16::from_le_bytes([c[0], c[1]]));
+        let units = super::utf16le_units(body);
         char::decode_utf16(units)
             .map(|c| c.unwrap_or('\u{FFFD}'))
             .collect()
@@ -122,10 +120,7 @@ fn atom_text(s: &[u8], r: Rec) -> String {
 /// (UTF-16 or bytes): what the runs of the `StyleTextPropAtom` count.
 fn paragraph_starts(s: &[u8], r: Rec) -> Vec<usize> {
     let units: Vec<u16> = match s.get(r.start..r.end) {
-        Some(b) if r.kind == TEXT_CHARS => b
-            .chunks_exact(2)
-            .map(|c| u16::from_le_bytes([c[0], c[1]]))
-            .collect(),
+        Some(b) if r.kind == TEXT_CHARS => super::utf16le_units(b).collect(),
         Some(b) => b.iter().map(|&b| b as u16).collect(),
         None => Vec::new(),
     };

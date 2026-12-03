@@ -61,9 +61,7 @@ pub(super) fn heading_styles(stsh: &[u8]) -> Vec<Style> {
         let sti = u16_at(std, 0).unwrap_or(0) & 0x0FFF;
         let name = u16_at(std, cb_base).and_then(|n| {
             let raw = std.get(cb_base + 2..cb_base + 2 + n * 2)?;
-            let units = raw
-                .chunks_exact(2)
-                .map(|c| u16::from_le_bytes([c[0], c[1]]));
+            let units = crate::docs::utf16le_units(raw);
             Some(
                 char::decode_utf16(units)
                     .map(|c| c.unwrap_or('\u{FFFD}'))

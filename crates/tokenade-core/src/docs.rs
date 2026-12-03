@@ -91,6 +91,15 @@ pub fn extract(bytes: &[u8], fmt: Format) -> String {
     crate::redact::redact_for_model(&text)
 }
 
+/// UTF-16LE code units of `raw`, the text encoding of every OLE2 format here
+/// (Word 97, PowerPoint 97, BIFF, Outlook .msg). A trailing odd byte is dropped.
+fn utf16le_units(raw: &[u8]) -> impl Iterator<Item = u16> + '_ {
+    raw.as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&c| u16::from_le_bytes(c))
+}
+
 /// **A child sits under its parent's TEXT, not two spaces in.**
 ///
 /// Every format nests a list two spaces per level. Under `- ` that is the

@@ -498,8 +498,10 @@ pub fn quantize_i8(src: &Path, dst: &Path) -> Result<(), StaticEmbedError> {
         .get(off..off + n * 4)
         .ok_or_else(|| bad("payload truncated"))?;
     let vals: Vec<f32> = payload
-        .chunks_exact(4)
-        .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&c| f32::from_le_bytes(c))
         .collect();
     let max = vals.iter().fold(0.0f32, |m, v| m.max(v.abs()));
     let scale = if max > 0.0 { max / 127.0 } else { 1.0 };

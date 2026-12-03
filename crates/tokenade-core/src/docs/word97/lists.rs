@@ -61,10 +61,7 @@ impl Lists {
                 let cch = u16_at(plf_lst, xst).unwrap_or(0);
                 let units: Vec<u16> = plf_lst
                     .get(xst + 2..xst + 2 + cch * 2)
-                    .unwrap_or(&[])
-                    .chunks_exact(2)
-                    .map(|c| u16::from_le_bytes([c[0], c[1]]))
-                    .collect();
+                    .map_or(Vec::new(), |b| crate::docs::utf16le_units(b).collect());
                 at = xst + 2 + cch * 2;
                 let level_index = levels.len() as u16;
                 levels.push(Level {

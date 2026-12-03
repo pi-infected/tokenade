@@ -30,9 +30,8 @@ pub(super) fn targets(s: &[u8], doc: Rec) -> HashMap<u32, String> {
             let id = u32_at(s, kids.iter().find(|k| k.kind == EX_HYPERLINK_ATOM)?.start)?;
             let target = kids.iter().find(|k| k.kind == CSTRING && k.instance == 1)?;
             let units = s
-                .get(target.start..target.end)?
-                .chunks_exact(2)
-                .map(|c| u16::from_le_bytes([c[0], c[1]]));
+                .get(target.start..target.end)
+                .map(crate::docs::utf16le_units)?;
             let url: String = char::decode_utf16(units).filter_map(Result::ok).collect();
             super::super::markup_marks::has_scheme(&url).then_some((id, url))
         })

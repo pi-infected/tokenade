@@ -1452,7 +1452,7 @@ fn e2e_a_rewritten_command_still_does_what_it_did() {
         "for i in 1 2; do\n  echo \"multi=$i\"\ndone".to_string(),
         format!("sort {d}/two.txt | while read x; do echo \"got $x\"; done"),
         "python3 - <<'PY'\nprint('here;doc && ok')\nPY".to_string(),
-        format!("cat <<EOF | sort\nb\na\nEOF"),
+        "cat <<EOF | sort\nb\na\nEOF".to_string(),
         "ls /nonexistent 2>/dev/null; echo \"rc=$?\"".to_string(),
         // Two shapes whose past breakage the splitter's own comments record,
         // and which no test ever RAN. A `#` comment disables the rest of the

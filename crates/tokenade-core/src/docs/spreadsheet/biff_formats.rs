@@ -37,12 +37,7 @@ fn biff_string(b: &[u8], at: usize, cch: usize) -> Option<String> {
     let wide = b.get(at)? & 1 != 0;
     let raw = b.get(at + 1..at + 1 + cch * if wide { 2 } else { 1 })?;
     Some(if wide {
-        char::decode_utf16(
-            raw.chunks_exact(2)
-                .map(|c| u16::from_le_bytes([c[0], c[1]])),
-        )
-        .map(|c| c.unwrap_or('\u{FFFD}'))
-        .collect()
+        utf16(raw)
     } else {
         raw.iter().map(|&c| c as char).collect()
     })
@@ -214,14 +209,11 @@ fn hyperlink_url(h: &[u8]) -> Option<String> {
 }
 
 fn utf16(raw: &[u8]) -> String {
-    char::decode_utf16(
-        raw.chunks_exact(2)
-            .map(|c| u16::from_le_bytes([c[0], c[1]])),
-    )
-    .map(|c| c.unwrap_or('\u{FFFD}'))
-    .collect::<String>()
-    .split('\0')
-    .next()
-    .unwrap_or("")
-    .to_string()
+    char::decode_utf16(crate::docs::utf16le_units(raw))
+        .map(|c| c.unwrap_or('\u{FFFD}'))
+        .collect::<String>()
+        .split('\0')
+        .next()
+        .unwrap_or("")
+        .to_string()
 }

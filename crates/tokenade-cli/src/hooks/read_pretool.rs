@@ -413,11 +413,9 @@ pub(crate) fn handle_read_pretool(parsed: &serde_json::Value, started: std::time
         return rc;
     }
 
-    if let Some(rc) = {
-        handle_identity_dedup_hit(
-            parsed, file_path, &path, &cwd, &hash, offset, limit, size, mtime, started,
-        )
-    } {
+    if let Some(rc) = handle_identity_dedup_hit(
+        parsed, file_path, &path, &cwd, &hash, offset, limit, size, mtime, started,
+    ) {
         return rc;
     }
 

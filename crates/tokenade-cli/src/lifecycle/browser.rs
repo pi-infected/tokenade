@@ -8,19 +8,13 @@ use super::*;
 /// `RBSRequestErrorDomain Code=5 "Launch failed."` to stderr), so we skip
 /// the attempt entirely and let the caller show the URL for manual opening.
 pub(crate) fn is_headless() -> bool {
-    if std::env::var_os("SSH_CONNECTION").is_some()
-        || std::env::var_os("SSH_TTY").is_some()
-        || std::env::var_os("SSH_CLIENT").is_some()
-    {
-        return true;
-    }
+    let headless = ["SSH_CONNECTION", "SSH_TTY", "SSH_CLIENT"]
+        .iter()
+        .any(|k| std::env::var_os(k).is_some());
     #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        if std::env::var_os("DISPLAY").is_none() && std::env::var_os("WAYLAND_DISPLAY").is_none() {
-            return true;
-        }
-    }
-    false
+    let headless = headless
+        || (std::env::var_os("DISPLAY").is_none() && std::env::var_os("WAYLAND_DISPLAY").is_none());
+    headless
 }
 
 /// Best-effort "open this URL in the user's browser". Non-fatal — the URL is

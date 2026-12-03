@@ -24,7 +24,7 @@ fn stream(cf: &mut Msg, path: &str) -> Option<Vec<u8>> {
 /// A text property, in UTF-16 (`001F`) or in bytes (`001E`).
 fn text_prop(cf: &mut Msg, dir: &str, id: u16) -> Option<String> {
     if let Some(b) = stream(cf, &format!("{dir}/__substg1.0_{id:04X}001F")) {
-        let units = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]]));
+        let units = super::utf16le_units(&b);
         let s: String = char::decode_utf16(units)
             .map(|c| c.unwrap_or('\u{FFFD}'))
             .collect();
@@ -40,7 +40,7 @@ fn text_prop(cf: &mut Msg, dir: &str, id: u16) -> Option<String> {
 /// 16-byte entries (tag, flags, value).
 fn submit_time(cf: &mut Msg) -> Option<String> {
     let props = stream(cf, "/__properties_version1.0")?;
-    props.get(32..)?.chunks_exact(16).find_map(|e| {
+    props.get(32..)?.as_chunks::<16>().0.iter().find_map(|e| {
         let tag = u32::from_le_bytes(e[0..4].try_into().ok()?);
         if tag != 0x0039_0040 {
             return None;

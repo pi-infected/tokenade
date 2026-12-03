@@ -202,9 +202,7 @@ fn piece_text(word: &[u8], clx: &[u8]) -> Option<(Vec<char>, Vec<Piece>)> {
             );
         } else {
             let raw = word.get(at..at + len * 2)?;
-            let units = raw
-                .chunks_exact(2)
-                .map(|c| u16::from_le_bytes([c[0], c[1]]));
+            let units = super::utf16le_units(raw);
             chars.extend(char::decode_utf16(units).map(|c| c.unwrap_or('\u{FFFD}')));
         }
     }
