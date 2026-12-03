@@ -1,4 +1,7 @@
 # Tokenade — what's new
+## 2.0.15
+- Windows: `tokenade execute --lang node` runs again. Scripts get a scrubbed environment, and on Windows it left out `SystemRoot`, without which Node aborts before running anything (`Assertion failed: ncrypto::CSPRNG(nullptr, 0)`, exit 134). The Windows system variables are now passed through: `SystemRoot`, `SystemDrive`, `WINDIR`, `PATHEXT`, `COMSPEC`, `TEMP`, `TMP`, and `USERPROFILE`, `USERNAME`, `APPDATA`, `LOCALAPPDATA`, which are what `HOME` and `USER` are on Linux and macOS, so a Python package installed with `pip install --user` is found too. None of them holds a credential; API keys and tokens stay out (#16).
+
 ## 2.0.14
 - `tokenade search` keeps Brave in rotation. Brave answers a burst of searches with a "captcha" that is really a proof of work a browser solves on its own, with nobody clicking anything. Tokenade took it for a wall and left Brave out for an hour each time. It now solves it in about a third of a second, gets 30 single-use tokens in return, and keeps searching.
 - A search engine that keeps failing while the others answer is now left out for a day, instead of being tried again every few minutes to an hour. One of them had failed 231 times in a row. Any success, or the day-long pause itself, restarts the count. If no engine answers at all (no network, for example), no engine is left out for the day.
