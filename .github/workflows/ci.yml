@@ -39,9 +39,9 @@ jobs:
         with:
           persist-credentials: false
       # mingw: the Windows-target clippy still runs build scripts, and
-      # libsqlite3-sys compiles SQLite with the target's C compiler.
+      # libsqlite3-sys (C) and esaxx-rs (C++) compile with the target toolchain.
       - name: Host linker (lld, see .cargo/config.toml) + mingw C compiler
-        run: sudo apt-get update && sudo apt-get install -y lld gcc-mingw-w64-x86-64
+        run: sudo apt-get update && sudo apt-get install -y lld gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: clippy
