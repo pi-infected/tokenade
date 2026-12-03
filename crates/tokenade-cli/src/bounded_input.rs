@@ -83,7 +83,8 @@ pub(crate) fn read_path_bounded(p: &std::path::Path) -> std::io::Result<Vec<u8>>
 fn read_whole_or_refuse<R: std::io::Read>(mut r: R, cap: u64) -> std::io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     let n = (&mut r).take(cap).read_to_end(&mut bytes)?;
-    if n as u64 == cap && r.bytes().next().transpose()?.is_some() {
+    // One more byte past the cap means the input did not end there.
+    if n as u64 == cap && r.take(1).read_to_end(&mut Vec::new())? > 0 {
         return Err(std::io::Error::other(format!(
             "input has no end in sight (over {cap} bytes and still going) — \
              an endless source such as a device file or an open pipe cannot be \

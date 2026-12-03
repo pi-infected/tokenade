@@ -134,10 +134,7 @@ enum Redraw {
 fn read_leading_redraw(line: &str) -> (Vec<Redraw>, &str) {
     let mut acts = Vec::new();
     let mut rest = line;
-    loop {
-        let Some(after_csi) = rest.strip_prefix("\x1b[") else {
-            break;
-        };
+    while let Some(after_csi) = rest.strip_prefix("\x1b[") {
         let digits: String = after_csi
             .chars()
             .take_while(|c| c.is_ascii_digit() || *c == ';')

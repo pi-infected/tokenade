@@ -319,7 +319,9 @@ mod search_capability_tests {
     /// the two writes do not even carry the same block (`CLAUDE.md` omits the
     /// subagent note). This test states the contract that survives any
     /// resolution: whatever the pass does, the user's own prose is still there
-    /// afterwards, and it is still there after a second pass.
+    /// afterwards, and it is still there after a second pass. Unix only:
+    /// creating a symlink on Windows needs a privilege CI does not have.
+    #[cfg(unix)]
     #[test]
     fn a_symlinked_rule_file_keeps_the_user_content() {
         let base = std::env::temp_dir().join(format!(
@@ -335,10 +337,7 @@ mod search_capability_tests {
 
         const MINE: &str = "# House rules\n\nAlways run `make check` before pushing.\n";
         std::fs::write(root.join("AGENTS.md"), MINE).unwrap();
-        #[cfg(unix)]
         std::os::unix::fs::symlink("AGENTS.md", root.join("CLAUDE.md")).unwrap();
-        #[cfg(not(unix))]
-        return;
 
         for pass in 1..=2 {
             let r = with_home(&home, || ensure(&root));

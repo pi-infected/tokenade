@@ -1957,14 +1957,14 @@ fn e2e_discover_splits_a_channel_between_the_main_session_and_its_subagents() {
         ),
     )
     .unwrap();
+    let sub_result = format!(
+        r#"{{"isSidechain":true,"type":"user","message":{{"content":[{{"type":"tool_result","tool_use_id":"s1","content":"{answer}"}}]}}}}"#
+    );
     std::fs::write(
         subs.join("agent-a.jsonl"),
         format!(
-            "{}\n{}",
+            "{}\n{sub_result}",
             r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"s1","name":"Read","input":{}}]}}"#,
-            format!(
-                r#"{{"isSidechain":true,"type":"user","message":{{"content":[{{"type":"tool_result","tool_use_id":"s1","content":"{answer}"}}]}}}}"#
-            )
         ),
     )
     .unwrap();
@@ -3101,12 +3101,8 @@ fn e2e_read_serves_a_named_line_range() {
         h.path(),
     );
     assert_eq!(cp, 0);
-    for i in 9..12 {
-        assert!(
-            slice.contains(want[i]),
-            "line {} is missing:\n{slice}",
-            i + 1
-        );
+    for (i, line) in want.iter().enumerate().take(12).skip(9) {
+        assert!(slice.contains(line), "line {} is missing:\n{slice}", i + 1);
     }
     assert!(
         !slice.contains(want[8]) && !slice.contains(want[12]),

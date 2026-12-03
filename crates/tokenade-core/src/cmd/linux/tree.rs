@@ -92,8 +92,8 @@ pub fn try_compact(text: &str) -> Option<String> {
             }
             let run = j - i;
             if run > FOLD_THRESHOLD {
-                for k in i..i + KEEP_EACH_END {
-                    out.push_str(lines[k]);
+                for line in &lines[i..i + KEEP_EACH_END] {
+                    out.push_str(line);
                     out.push('\n');
                 }
                 let hidden = run - 2 * KEEP_EACH_END;
@@ -102,8 +102,8 @@ pub fn try_compact(text: &str) -> Option<String> {
                 // using the `│  `-style filler so it lines up visually.
                 let indent: String = "│   ".repeat(d);
                 let _ = writeln!(out, "{indent}... ({hidden} sibling entries folded) ...");
-                for k in j - KEEP_EACH_END..j {
-                    out.push_str(lines[k]);
+                for line in &lines[j - KEEP_EACH_END..j] {
+                    out.push_str(line);
                     out.push('\n');
                 }
                 i = j;

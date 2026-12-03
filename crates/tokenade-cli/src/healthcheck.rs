@@ -81,10 +81,8 @@ pub(crate) fn cmd_healthcheck(rest: &[String]) -> i32 {
 }
 
 pub(crate) fn collect_health_checks() -> Vec<HealthCheckResult> {
-    let mut out: Vec<HealthCheckResult> = Vec::new();
-
     // 1. Binary
-    out.push(check_binary());
+    let mut out: Vec<HealthCheckResult> = vec![check_binary()];
 
     // 1a. The web transport. A missing curl used to be INVISIBLE: every fetch
     //     returned None, which each caller read as "the site did not answer",

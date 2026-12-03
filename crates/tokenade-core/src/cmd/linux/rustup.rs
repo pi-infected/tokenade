@@ -107,8 +107,8 @@ pub fn try_compact(text: &str) -> Option<String> {
             }
             let run = j - i;
             if run > FOLD_THRESHOLD {
-                for k in i..i + KEEP_HEAD {
-                    out.push_str(lines[k]);
+                for line in &lines[i..i + KEEP_HEAD] {
+                    out.push_str(line);
                     out.push('\n');
                 }
                 let hidden = run - KEEP_HEAD;

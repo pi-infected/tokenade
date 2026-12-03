@@ -4673,6 +4673,8 @@ fn e2e_a_folded_file_read_names_the_file_and_a_piped_one_names_a_hash() {
 /// `wrap / git-ls-files 8059 -> 249` plus a `recovery:offered` row, a saving on
 /// 2,699 paths no agent was ever going to receive, while pack's own answer came
 /// back different because it had parsed the FOLD instead of the file list.
+// The `git` shim is a `#!/bin/sh` script.
+#[cfg(unix)]
 #[test]
 fn e2e_an_intercepted_internal_subprocess_is_neither_folded_nor_counted() {
     if cfg!(windows) {
@@ -4804,6 +4806,7 @@ fn e2e_an_intercepted_internal_subprocess_is_neither_folded_nor_counted() {
 }
 
 /// Where `prog` really is, ignoring anything this test puts on PATH.
+#[cfg(unix)]
 fn which_on_path(prog: &str) -> Option<std::path::PathBuf> {
     std::env::var_os("PATH").and_then(|p| {
         std::env::split_paths(&p)
@@ -4813,6 +4816,7 @@ fn which_on_path(prog: &str) -> Option<std::path::PathBuf> {
 }
 
 /// How many rows the savings ledger holds under `home`.
+#[cfg(unix)]
 fn ledger_rows(home: &Path) -> usize {
     let dir = home.join(".tokenade");
     let Ok(entries) = std::fs::read_dir(&dir) else {

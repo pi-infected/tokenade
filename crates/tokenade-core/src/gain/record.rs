@@ -782,11 +782,11 @@ pub(super) fn record_inner(
     if let Some(l) = lock_file.as_ref() {
         let _ = crate::platform::lock_briefly(l);
     }
+    #[cfg_attr(not(unix), allow(clippy::never_loop))] // only unix re-loops
     for attempt in 0..2 {
         // The counter drives the unix dev+inode recheck below and nothing else,
-        // so it reads as dead when the file is compiled for Windows. Consuming
-        // it explicitly there says "unused on purpose" instead of renaming it
-        // `_attempt`, which would have made the unix branch stop compiling.
+        // so it reads as dead on Windows. Consuming it there says "unused on
+        // purpose"; `_attempt` would have made the unix branch stop compiling.
         #[cfg(not(unix))]
         let _ = attempt;
         let Ok(f) = fs::OpenOptions::new()

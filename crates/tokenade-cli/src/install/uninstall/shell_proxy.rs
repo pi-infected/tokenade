@@ -85,12 +85,9 @@ pub(crate) fn shell_proxy_line_is_tokenade(line: &str) -> bool {
 pub(crate) fn drop_emptied_guards(text: &str) -> (String, usize) {
     let mut lines: Vec<&str> = text.lines().collect();
     let mut removed = 0usize;
-    loop {
-        let Some((start, end)) =
-            (0..lines.len()).find_map(|i| empty_guard_end(&lines, i).map(|e| (i, e)))
-        else {
-            break;
-        };
+    while let Some((start, end)) =
+        (0..lines.len()).find_map(|i| empty_guard_end(&lines, i).map(|e| (i, e)))
+    {
         let mut kept: Vec<&str> = lines[..start].to_vec();
         // Keep the user's comments; drop only the guard's own scaffolding.
         let comments: Vec<&str> = lines[start + 1..end]

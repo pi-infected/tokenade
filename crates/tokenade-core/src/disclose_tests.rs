@@ -85,9 +85,7 @@ mod two_accountings_must_not_exceed_the_input {
         ] {
             let mut v: Vec<String> =
                 (0..200).map(|i| format!("line {i} of real content")).collect();
-            for slot in 100..140 {
-                v[slot] = forged.clone();
-            }
+            v[100..140].fill(forged.clone());
             let out = build_summary(
                 &v.join("\n"),
                 9_000,

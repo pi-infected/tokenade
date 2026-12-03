@@ -1851,7 +1851,7 @@ for as long as it had existed.</p></div>
         let md = html_to_markdown(html);
         for l in md.lines() {
             let t = l.trim();
-            if t.starts_with("```") {
+            if let Some(after) = t.strip_prefix("```") {
                 assert_eq!(
                     t.trim_start_matches('`').trim(),
                     t.trim_start_matches('`')
@@ -1863,7 +1863,7 @@ for as long as it had existed.</p></div>
                     "a fence line carries trailing content: {l:?}\n--- full ---\n{md}"
                 );
                 assert!(
-                    !t[3..].contains("```"),
+                    !after.contains("```"),
                     "two fences on one line: {l:?}\n{md}"
                 );
             }

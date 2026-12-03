@@ -49,11 +49,11 @@ pub fn pack_item_unit(
         end += 1;
     }
     let mut text = String::new();
-    for j in i..=end {
+    for line in &lines[i..=end] {
         if !text.is_empty() {
             text.push(' ');
         }
-        text.push_str(lines[j].trim());
+        text.push_str(line.trim());
     }
     if text.chars().count() > SCOPED_ITEM_MAX_CHARS {
         let cut = text
@@ -110,9 +110,9 @@ pub fn pack_prose_window(
     let lo = i.saturating_sub(SCOPED_CONTEXT_LINES);
     let hi = (i + SCOPED_CONTEXT_LINES).min(last);
     let mut new_tokens = 0usize;
-    for j in lo..=hi {
+    for (j, line) in lines.iter().enumerate().take(hi + 1).skip(lo) {
         if !p.covered.contains(&j) {
-            new_tokens += crate::tokenizer::estimate(lines[j]) + 1;
+            new_tokens += crate::tokenizer::estimate(line) + 1;
         }
     }
     if p.used + new_tokens > budget_tokens {
@@ -158,9 +158,9 @@ pub fn pack_prose_window(
         // would be a lie the compiler correctly calls dead.
         return false;
     }
-    for j in lo..=hi {
+    for (j, line) in lines.iter().enumerate().take(hi + 1).skip(lo) {
         if p.covered.insert(j) {
-            p.spans.insert(j, (j, lines[j].to_string()));
+            p.spans.insert(j, (j, line.to_string()));
         }
     }
     p.used += new_tokens;

@@ -185,7 +185,8 @@ fn io_weights_memo() -> &'static std::sync::Mutex<IoWeightsMemo> {
 
 /// Ratios of one rate line, or `None` when it cannot carry them. Pure.
 pub fn io_weights_from_rates(r: &crate::pricing::ModelRates) -> Option<(f64, f64)> {
-    if !(r.input > 0.0) {
+    // NaN must fail too, hence not a plain `<= 0.0`.
+    if r.input.is_nan() || r.input <= 0.0 {
         return None;
     }
     let (out, cache) = (r.output / r.input, r.cache / r.input);
