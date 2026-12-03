@@ -19,7 +19,8 @@
 //!   * Output is also offered to `auto::compact` so we get the full
 //!     Tokenade compression stack on top of the script's own output.
 //!   * Never inherits the parent env wholesale — passes a minimal env
-//!     (`PATH`, `HOME`, `LANG`, `LC_ALL`, `TZ`, `USER`) by default. Callers
+//!     (`PATH`, `HOME`, `LANG`, `LC_ALL`, `TZ`, `USER`, plus the Windows
+//!     system variables on Windows) by default. Callers
 //!     can extend with explicit `env` entries.
 //!   * Never escalates privileges; runs as the current user. No `sudo`,
 //!     no `setuid`. The "sandbox" is the OS-level process boundary +
@@ -250,10 +251,33 @@ fn stdin_carries_data() -> bool {
 /// Build the minimal environment we hand the child. Inherits only the
 /// variables that real programs need to find files and format output —
 /// no AWS_*, no GH_*, no API keys, no PATH overrides from the user shell.
+///
+/// Windows needs its own set on top: without `SystemRoot` the CRT, CNG
+/// (Node's CSPRNG aborts at startup) and Winsock fail; `PATHEXT`/`COMSPEC`
+/// resolve `.cmd` shims; `TEMP`/`TMP` keep temp files out of `C:\Windows`;
+/// `USERPROFILE`/`USERNAME`/`APPDATA`/`LOCALAPPDATA` are what `HOME`/`USER`
+/// are on Unix (Python's `--user` site-packages and npm's global prefix
+/// live under `APPDATA`). None of them carries a credential (#16).
 fn minimal_env() -> HashMap<String, String> {
     const PASSTHROUGH: &[&str] = &["PATH", "HOME", "LANG", "LC_ALL", "TZ", "USER", "LOGNAME"];
-    let mut env = HashMap::with_capacity(PASSTHROUGH.len());
-    for k in PASSTHROUGH {
+    #[cfg(windows)]
+    const PLATFORM: &[&str] = &[
+        "SystemRoot",
+        "SystemDrive",
+        "WINDIR",
+        "PATHEXT",
+        "COMSPEC",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+        "USERNAME",
+        "APPDATA",
+        "LOCALAPPDATA",
+    ];
+    #[cfg(not(windows))]
+    const PLATFORM: &[&str] = &[];
+    let mut env = HashMap::with_capacity(PASSTHROUGH.len() + PLATFORM.len());
+    for k in PASSTHROUGH.iter().chain(PLATFORM) {
         if let Ok(v) = std::env::var(k) {
             env.insert((*k).to_string(), v);
         }
@@ -886,6 +910,26 @@ mod tests {
             !r.stdout.contains("test-no-leak"),
             "AWS_SECRET leaked into child env: {:?}",
             r.stdout
+        );
+    }
+
+    /// #16: Node aborts at startup (`ncrypto::CSPRNG`) without `SystemRoot`.
+    #[cfg(windows)]
+    #[test]
+    fn windows_system_env_passes_through() {
+        if skip_if_no("node") {
+            return;
+        }
+        let lang = lang_for_name("node").unwrap();
+        let opts = ExecOptions {
+            compact_output: false,
+            redact_output: false,
+            ..Default::default()
+        };
+        let r = execute(lang, "console.log('root=' + process.env.SystemRoot)", &opts).unwrap();
+        assert!(
+            r.stdout.contains("root=") && !r.stdout.contains("root=undefined"),
+            "SystemRoot missing from child env: {r:?}"
         );
     }
 
