@@ -1,4 +1,9 @@
 # Tokenade — what's new
+## 2.0.16
+- Windows: opencode, Kilo Code, Cline, Pi and OpenClaw no longer flash a console window on every tool call. Their bridge started each per-call tick as a detached process, and Windows gives a detached process a console of its own that `windowsHide` does not hide. On Windows the tick now shares the agent's hidden console, and every other call the bridges make hides its window too (#18).
+- The bridges, hooks and status line of an npm install now call the Tokenade binary directly. They were given the path of npm's launcher instead, which starts Node, which starts Tokenade: a Node start on every call, and on Windows a `cmd.exe` and a `node.exe` as well. The path is corrected at the next self-heal (#18).
+- The npm packages are published with provenance: each one carries a signed attestation that it was built by this repository's release workflow, which `npm audit signatures` checks (#17).
+
 ## 2.0.15
 - Windows: `tokenade execute --lang node` runs again. Scripts get a scrubbed environment, and on Windows it left out `SystemRoot`, without which Node aborts before running anything (`Assertion failed: ncrypto::CSPRNG(nullptr, 0)`, exit 134). The Windows system variables are now passed through: `SystemRoot`, `SystemDrive`, `WINDIR`, `PATHEXT`, `COMSPEC`, `TEMP`, `TMP`, and `USERPROFILE`, `USERNAME`, `APPDATA`, `LOCALAPPDATA`, which are what `HOME` and `USER` are on Linux and macOS, so a Python package installed with `pip install --user` is found too. None of them holds a credential; API keys and tokens stay out (#16).
 
