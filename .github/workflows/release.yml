@@ -156,6 +156,9 @@ jobs:
     environment: ${{ github.event_name == 'push' && 'release' || '' }}
     permissions:
       contents: write
+      # npm provenance (#17): a Sigstore attestation that ties each published
+      # package to this workflow run, checkable with `npm audit signatures`.
+      id-token: write
     env:
       VERSION: ${{ needs.check.outputs.version }}
       PRERELEASE: ${{ needs.check.outputs.prerelease }}
@@ -221,7 +224,7 @@ jobs:
             name=$(node -p "require('./$d/package.json').name")
             if [ "$GITHUB_EVENT_NAME" != push ]; then (cd "$d" && npm pack); continue; fi
             if npm view "$name@$VERSION" version >/dev/null 2>&1; then echo "= $name@$VERSION already published"; continue; fi
-            (cd "$d" && npm publish --access public --tag "$tag")
+            (cd "$d" && npm publish --provenance --access public --tag "$tag")
           done
 
       - name: npm — @tokenade/cli
@@ -232,4 +235,4 @@ jobs:
           tag=latest; [ "$PRERELEASE" = true ] && tag=next
           if [ "$GITHUB_EVENT_NAME" != push ]; then npm pack; exit 0; fi
           if npm view "@tokenade/cli@$VERSION" version >/dev/null 2>&1; then echo "already published"; exit 0; fi
-          npm publish --access public --tag "$tag"
+          npm publish --provenance --access public --tag "$tag"

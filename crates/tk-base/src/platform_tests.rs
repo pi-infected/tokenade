@@ -1597,3 +1597,26 @@ fn the_kernel_deleted_suffix_is_never_the_installed_binary() {
     // and above all it does not panic.
     let _ = crate::platform::running_the_installed_binary();
 }
+
+/// npm's launcher is not the installed binary (#18). Named in a hook or a
+/// bridge, it put a node start — and on Windows `cmd.exe` + `node.exe` — in
+/// front of every call that should have run the native binary directly.
+#[cfg(test)]
+mod an_npm_launcher_is_not_the_installed_binary {
+    #[test]
+    fn a_shebang_script_is_a_launcher_and_a_binary_is_not() {
+        let dir = std::env::temp_dir().join(format!("tk-launcher-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = dir.join("tokenade");
+        std::fs::write(&script, "#!/usr/bin/env node\nrequire('x')\n").unwrap();
+        let native = dir.join("tokenade-native");
+        std::fs::write(&native, b"\x7fELF\x02\x01\x01").unwrap();
+        let empty = dir.join("empty");
+        std::fs::write(&empty, b"").unwrap();
+        assert!(crate::platform::is_script_launcher(&script));
+        assert!(!crate::platform::is_script_launcher(&native));
+        assert!(!crate::platform::is_script_launcher(&empty));
+        assert!(!crate::platform::is_script_launcher(&dir.join("absent")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

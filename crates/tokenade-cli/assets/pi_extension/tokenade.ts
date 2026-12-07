@@ -75,8 +75,10 @@ function tickSession(session, agent, reset = false, transcript = undefined) {
     if (transcript) argv.push("--transcript", transcript);
     const c = spawn(resolvedBin || tokenadeBin(), argv, {
       stdio: "ignore",
-      detached: true,
-      // Windows: a detached child gets a console window of its own.
+      // Windows: a detached child gets a console of its own, and `windowsHide`
+      // does not hide it — one window flashed per tool call (#18). The tick is
+      // short; there it shares the host's console instead.
+      detached: process.platform !== "win32",
       windowsHide: true,
     });
     c.on("error", () => {});
@@ -87,6 +89,7 @@ function tickSession(session, agent, reset = false, transcript = undefined) {
 }
 
 function runTokenade(argv, opts) {
+  opts = { windowsHide: true, ...opts };
   const first = resolvedBin || tokenadeBin();
   let r = spawnSync(first, argv, opts);
   if (r.error && r.error.code === "ENOENT" && first !== "tokenade") {

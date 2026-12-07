@@ -104,8 +104,23 @@ pub fn is_build_dir_path(p: &str) -> bool {
     n.contains("/dist/") || n.contains("/target/")
 }
 
+/// A `#!` script standing in for the binary: npm's `bin/tokenade.js`, reached
+/// through `~/.npm-global/bin/tokenade` on Unix and through the extensionless
+/// `%APPDATA%\npm\tokenade` sh shim on Windows. It is not "the installed
+/// binary" — it is a launcher that starts node, which starts the binary. Baked
+/// into a hook or a bridge, every call paid a node start, and on Windows
+/// `cmd.exe` + `node.exe` per opencode tool call (#18).
+pub fn is_script_launcher(p: &std::path::Path) -> bool {
+    use std::io::Read;
+    let mut head = [0u8; 2];
+    std::fs::File::open(p)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .map(|_| &head == b"#!")
+        .unwrap_or(false)
+}
+
 /// Absolute path to an INSTALLED `tokenade` on PATH that is not itself a
-/// build-dir artifact.
+/// build-dir artifact, nor a script launcher ([`is_script_launcher`]).
 pub fn which_installed_tokenade() -> Option<String> {
     let names: &[&str] = if cfg!(windows) {
         &["tokenade.exe", "tokenade"]
@@ -125,7 +140,8 @@ pub fn which_installed_tokenade() -> Option<String> {
                     // Resolve symlinks so a wiped target behind the symlink is
                     // still caught as a build-dir path.
                     let real = std::fs::canonicalize(&cand).unwrap_or(cand);
-                    if !is_build_dir_path(&real.display().to_string()) {
+                    if !is_build_dir_path(&real.display().to_string()) && !is_script_launcher(&real)
+                    {
                         return Some(cand_str);
                     }
                 }

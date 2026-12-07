@@ -53,8 +53,10 @@ function tickSession(session: string, agent: string, reset = false) {
     if (reset) argv.push("--reset");
     const c = spawn(resolvedBin || tokenadeBin(), argv, {
       stdio: "ignore",
-      detached: true,
-      // Windows: a detached child gets a console window of its own.
+      // Windows: a detached child gets a console of its own, and `windowsHide`
+      // does not hide it — one window flashed per tool call (#18). The tick is
+      // short; there it shares the host's console instead.
+      detached: process.platform !== "win32",
       windowsHide: true,
     });
     c.on("error", () => {});
@@ -65,6 +67,7 @@ function tickSession(session: string, agent: string, reset = false) {
 }
 
 function runTokenade(argv: string[], opts: any) {
+	opts = { windowsHide: true, ...opts };
 	const first = resolvedBin || tokenadeBin();
 	let r = spawnSync(first, argv, opts);
 	if (r.error && (r.error as any).code === "ENOENT" && first !== "tokenade") {
@@ -388,9 +391,9 @@ function bookPreambleOnce(session: string, firstPrompt: string) {
 	try {
 		const c = spawn(resolvedBin || tokenadeBin(), ["style", "--preamble", "--book", "--session", session, "--prompt", firstPrompt.slice(0, 400)], {
 			stdio: "ignore",
-			detached: true,
-      // Windows: a detached child gets a console window of its own.
-      windowsHide: true,
+			// Windows: a detached child gets a console `windowsHide` cannot hide (#18).
+			detached: process.platform !== "win32",
+			windowsHide: true,
 			env: { ...process.env, TOKENADE_AGENT: "cline" },
 		});
 		c.on("error", () => {});
