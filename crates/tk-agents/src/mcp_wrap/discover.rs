@@ -335,6 +335,42 @@ pub fn config_paths_for_agent(agent: &str) -> Vec<std::path::PathBuf> {
         .collect()
 }
 
+/// The coding agent a config site belongs to. `None` for a product that is
+/// not one (`claude-desktop`).
+pub fn site_agent(slug: &str) -> Option<crate::detect::Agent> {
+    use crate::detect::Agent;
+    match slug {
+        "claude" => Some(Agent::ClaudeCode),
+        "qwen" => Some(Agent::Qwen),
+        "vscode" => Some(Agent::CopilotVsCode),
+        s => Agent::from_slug(s),
+    }
+}
+
+/// Existing config files whose agent `keep` refuses — the files an
+/// `install --only <agent>` must leave alone. A file shared with a kept agent
+/// is kept.
+pub fn config_paths_outside(
+    keep: impl Fn(Option<crate::detect::Agent>) -> bool,
+) -> Vec<std::path::PathBuf> {
+    let Some(env) = McpDiscoveryEnv::current() else {
+        return Vec::new();
+    };
+    let sites = discover_mcp_config_sites(&env);
+    let kept: Vec<_> = sites
+        .iter()
+        .filter(|s| keep(site_agent(&s.agent)))
+        .map(|s| s.path.clone())
+        .collect();
+    let mut out: Vec<std::path::PathBuf> = Vec::new();
+    for s in sites {
+        if !kept.contains(&s.path) && !out.contains(&s.path) && s.path.exists() {
+            out.push(s.path);
+        }
+    }
+    out
+}
+
 /// [`config_paths`] plus the files of retired agents — for the passes
 /// that UNDO (unwrap, removal of our entry), never for those that do.
 pub(super) fn cleanup_config_paths() -> Vec<std::path::PathBuf> {

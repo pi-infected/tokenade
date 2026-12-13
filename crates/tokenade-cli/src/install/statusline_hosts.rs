@@ -44,6 +44,8 @@ use std::path::{Path, PathBuf};
 /// root object carries the `statusLine` key.
 pub(crate) struct StatuslineHost {
     pub(crate) label: &'static str,
+    /// The agent whose config it is: `install --only` leaves the others' alone.
+    pub(crate) agent: tokenade_core::detect::Agent,
     pub(crate) rel: &'static [&'static str],
 }
 
@@ -53,10 +55,12 @@ pub(crate) struct StatuslineHost {
 pub(crate) const STATUSLINE_HOSTS: &[StatuslineHost] = &[
     StatuslineHost {
         label: "Copilot CLI",
+        agent: tokenade_core::detect::Agent::Copilot,
         rel: &[".copilot", "settings.json"],
     },
     StatuslineHost {
         label: "Cursor CLI",
+        agent: tokenade_core::detect::Agent::Cursor,
         rel: &[".cursor", "cli-config.json"],
     },
 ];
@@ -111,11 +115,13 @@ pub(crate) fn wire_statusline_file(
 
 /// Wire every host in [`STATUSLINE_HOSTS`] that has a config on disk.
 /// Returns one line per host that changed, for the installer's report.
-/// Honours the same opt-out as Claude Code's ticker.
+/// Honours the same opt-out as Claude Code's ticker, and `install --only`
+/// (`only`): a host of another agent is left alone (#19).
 pub(crate) fn wire_statusline_hosts(
     home: Option<&Path>,
     exe: &str,
     dry_run: bool,
+    only: Option<&str>,
 ) -> Vec<Result<String, String>> {
     let mut out = Vec::new();
     if statusline_opted_out(home) {
@@ -128,6 +134,9 @@ pub(crate) fn wire_statusline_hosts(
         return out;
     };
     for h in STATUSLINE_HOSTS {
+        if !tokenade_core::install_state::only_covers(only, h.agent) {
+            continue;
+        }
         let p = host_path(&home, h);
         match wire_statusline_file(&p, exe, Some(&home), dry_run) {
             Ok(true) => out.push(Ok(format!(
@@ -358,7 +367,7 @@ mod tests {
         let d = tmpdir("sl-ensure");
         let p = d.join(".cursor").join("cli-config.json");
         write(&p, r#"{"version":1,"notifications":true}"#);
-        let msgs: Vec<String> = wire_statusline_hosts(Some(&d), EXE, false)
+        let msgs: Vec<String> = wire_statusline_hosts(Some(&d), EXE, false, None)
             .into_iter()
             .filter_map(Result::ok)
             .collect();

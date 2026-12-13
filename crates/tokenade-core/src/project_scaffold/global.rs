@@ -292,11 +292,19 @@ pub(crate) fn file_has_lecture(path: &Path) -> bool {
 /// `presence_markers` is strict (Qwen requires `settings.json`). A `~/.qwen`
 /// directory without that file still counts: it is the same signal as
 /// [`detect_installed_agents`].
+///
+/// And only if the install covers it: after `install --only codex`, the
+/// lesson went on being written for every other agent with a home directory,
+/// and came back each time it was deleted (#19).
 fn agents_with_global(home: &Path) -> Vec<Agent> {
     Agent::all()
         .iter()
         .copied()
-        .filter(|a| global_rule_file(*a, home).is_some() && agent_home_present(*a, home))
+        .filter(|a| {
+            global_rule_file(*a, home).is_some()
+                && agent_home_present(*a, home)
+                && crate::install_state::install_covers(home, *a)
+        })
         .collect()
 }
 

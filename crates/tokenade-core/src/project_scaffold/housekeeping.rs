@@ -203,7 +203,7 @@ pub fn ensure(root: &Path) -> ScaffoldResult {
         .map(|p| p.display().to_string())
         .collect();
 
-    let mut candidates: Vec<PathBuf> = PRIMARY_AGENT_FILES.iter().map(|n| root.join(n)).collect();
+    let mut candidates = primary_rule_files(root, home.as_deref());
     candidates.extend(detect_installed_agents(root));
     let (targets, escaped) = resolve_rule_targets(root, &candidates);
     for t in &targets {

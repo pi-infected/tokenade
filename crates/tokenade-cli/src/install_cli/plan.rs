@@ -395,8 +395,20 @@ pub(crate) fn mcp_paths_covered_by_a_hook(dry_run: bool) -> Vec<std::path::PathB
 }
 
 /// Wrap every configured MCP server so its tool results come back folded.
-pub(super) fn wrap_configured_mcps(wrap_mcps: bool, dry_run: bool) {
-    let covered = mcp_paths_covered_by_a_hook(dry_run);
+///
+/// Under `--only <agent>`, only that agent's configs: the other agents' files
+/// are not ours to touch on that install (#19).
+pub(super) fn wrap_configured_mcps(wrap_mcps: bool, dry_run: bool, only: Option<&str>) {
+    let outside = match only {
+        Some(_) => tokenade_core::mcp_wrap::config_paths_outside(|a| {
+            a.is_some_and(|a| tokenade_core::install_state::only_covers(only, a))
+        }),
+        None => Vec::new(),
+    };
+    let mut covered = mcp_paths_covered_by_a_hook(dry_run);
+    covered.retain(|p| !outside.contains(p));
+    let mut skip = covered.clone();
+    skip.extend(outside);
     if wrap_mcps && !dry_run {
         // A wrapper PUT IN PLACE BEFORE the hook existed must go, otherwise
         // today's install leaves yesterday's double fold in place.
@@ -409,8 +421,7 @@ pub(super) fn wrap_configured_mcps(wrap_mcps: bool, dry_run: bool) {
                 );
             }
         }
-        let reports =
-            tokenade_core::mcp_wrap::wrap_all_known_configs_except(&["tokenade"], &covered);
+        let reports = tokenade_core::mcp_wrap::wrap_all_known_configs_except(&["tokenade"], &skip);
         let mut total = 0usize;
         for r in &reports {
             if let Some(err) = &r.error {
@@ -440,7 +451,7 @@ pub(super) fn wrap_configured_mcps(wrap_mcps: bool, dry_run: bool) {
         // arg is the exclusion list, NOT a dry-run signal, so the
         // function still wrote when fresh third-party MCPs were found.
         let reports =
-            tokenade_core::mcp_wrap::wrap_all_known_configs_dry_except(&["tokenade"], &covered);
+            tokenade_core::mcp_wrap::wrap_all_known_configs_dry_except(&["tokenade"], &skip);
         for r in &reports {
             if !r.wrapped.is_empty() {
                 println!(

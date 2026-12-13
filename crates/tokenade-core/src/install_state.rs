@@ -52,6 +52,59 @@ pub fn mark_hooks_checked(home: &Path) {
     let _ = std::fs::write(&p, crate::platform::now_unix_secs().to_string());
 }
 
+/// `~/.tokenade/install-options.json`: the choices `tokenade install`
+/// remembers, as the argv that made them (`{"args": [...]}`).
+pub fn install_options_path(home: &Path) -> PathBuf {
+    home.join(".tokenade").join("install-options.json")
+}
+
+/// The remembered install argv, empty when none was ever saved (or it is
+/// unreadable).
+pub fn saved_install_args(home: &Path) -> Vec<String> {
+    std::fs::read_to_string(install_options_path(home))
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .and_then(|v| {
+            v["args"].as_array().map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(str::to_string))
+                    .collect()
+            })
+        })
+        .unwrap_or_default()
+}
+
+/// The agent a remembered `--only` restricted the install to, lowercased.
+/// `None`: every detected agent.
+pub fn saved_only(home: &Path) -> Option<String> {
+    let args = saved_install_args(home);
+    args.iter()
+        .position(|a| a == "--only")
+        .and_then(|i| args.get(i + 1))
+        .map(|s| s.to_lowercase())
+}
+
+/// Does an `--only` value cover `agent`? Its deprecated aliases resolve as the
+/// installer resolves them. `None` covers every agent.
+pub fn only_covers(only: Option<&str>, agent: crate::detect::Agent) -> bool {
+    use crate::detect::Agent;
+    match only {
+        None => true,
+        Some("windsurf" | "devin") => agent == Agent::DevinDesktop,
+        // `--only t3-code` wires Claude Code: T3's driver IS `claude`.
+        Some("t3-code") => matches!(agent, Agent::ClaudeCode | Agent::T3Code),
+        Some(want) => agent.as_str() == want,
+    }
+}
+
+/// Is `agent` inside the install's remembered scope? Every writer that runs
+/// outside `tokenade install` (self-heal, SessionStart scaffold) asks this
+/// before touching an agent's files: `--only codex` is a promise that nothing
+/// is written for the other agents, on any later run either (#19).
+pub fn install_covers(home: &Path, agent: crate::detect::Agent) -> bool {
+    only_covers(saved_only(home).as_deref(), agent)
+}
+
 /// Clear the install sentinel + self-heal stamp so a later session does
 /// NOT resurrect the hooks. Called by `tokenade uninstall`.
 pub fn clear_install_state(home: &Path) {

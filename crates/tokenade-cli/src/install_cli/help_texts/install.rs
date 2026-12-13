@@ -233,7 +233,9 @@ FLAGS:
   --yes, -y                assume yes for destructive cleanup prompts
   --dry-run                print what would be done, change nothing
   --only <agent>           restrict install to a single agent
-                           (claude-code, cursor, codex, kilo-code, copilot, droid, …)
+                           (claude-code, cursor, codex, kilo-code, copilot, droid, …):
+                           no hook, rule file, MCP wrap or status line for the
+                           others, on this run or any later self-repair
   --per-project            install into ./.<agent>/ instead of global
   --profile <name>         use a domain-tailored CLAUDE.md template
   --no-cleanup             skip the incompatible-tools fix-up pass

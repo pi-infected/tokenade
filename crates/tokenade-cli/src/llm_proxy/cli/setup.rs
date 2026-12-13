@@ -563,7 +563,9 @@ pub(crate) fn ensure_installed_for(agents: &[Agent]) -> Vec<AutoOutcome> {
     let mut applied: Vec<(String, String)> = Vec::new();
     for &agent in agents {
         let gains = super::features::gains(agent);
-        if gains.is_empty() {
+        // The daily pass and `upgrade` hand every detected agent: an
+        // `install --only` leaves the others' configs alone (#19).
+        if gains.is_empty() || !tokenade_core::install_state::install_covers(&home, agent) {
             continue;
         }
         if install::is_declined(&home, agent) {

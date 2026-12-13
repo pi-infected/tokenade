@@ -139,7 +139,8 @@ is partial on some); the others get part of them, more with the LLM proxy.
 The per-agent, per-feature matrix is at
 <https://tokenade.net/en/docs/compatibility>.
 
-`tokenade install --only <agent>` limits the install to one agent;
+`tokenade install --only <agent>` limits the install to one agent: hooks,
+rule files, MCP wrapping and status line, now and on every later self-repair;
 `tokenade uninstall` removes everything it added.
 
 ## Network access

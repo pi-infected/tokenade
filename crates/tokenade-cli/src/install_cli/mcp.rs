@@ -31,6 +31,8 @@ pub(super) struct InstallPlan<'a> {
     /// `install_claude_code_hooks` is the only function that writes `settings.json`.
     pub(super) autocompact_pct: Option<u32>,
     pub(super) no_autocompact: bool,
+    /// `--only <agent>`: what this install may write for is that agent alone.
+    pub(super) only: Option<&'a str>,
 }
 
 pub(super) fn install_mcp_for_targets(targets: &[detect::Agent], plan: &InstallPlan) -> usize {
@@ -46,6 +48,7 @@ pub(super) fn install_mcp_for_targets(targets: &[detect::Agent], plan: &InstallP
         install_brevity,
         profile,
         dry_run,
+        only,
         ..
     } = plan;
     // Wrap-only agents have no output hook and no MCP — surface the
@@ -272,7 +275,7 @@ pub(super) fn install_mcp_for_targets(targets: &[detect::Agent], plan: &InstallP
     // status line to attach to, and the next `install` (or session self-heal)
     // picks it up once it does. See `install/statusline_hosts.rs` for what was
     // measured, host by host, and for the measured negatives.
-    for line in crate::install::wire_statusline_hosts(home, exe, dry_run) {
+    for line in crate::install::wire_statusline_hosts(home, exe, dry_run, only) {
         match line {
             Ok(msg) => println!(
                 "  {} {}{msg}",

@@ -5,6 +5,7 @@
 //! will read.
 
 use super::*;
+use crate::detect::Agent;
 
 /// One FILE to scaffold, and every rule-file name that reaches it.
 pub(super) struct RuleTarget {
@@ -97,12 +98,30 @@ pub(super) fn resolve_rule_targets(
 ///
 /// `CLAUDE.md` and `AGENTS.md` are written unconditionally (see
 /// [`PRIMARY_AGENT_FILES`]) since they're the cross-agent standards.
+/// `CLAUDE.md` + `AGENTS.md`, the files written whatever the agents. Under
+/// `install --only <agent>`, `CLAUDE.md` only when that agent is Claude Code
+/// (or T3 Code, which runs it): `AGENTS.md` is the file the others share.
+pub(super) fn primary_rule_files(root: &Path, home: Option<&Path>) -> Vec<PathBuf> {
+    let claude = home.is_none_or(|h| crate::install_state::install_covers(h, Agent::ClaudeCode));
+    PRIMARY_AGENT_FILES
+        .iter()
+        .filter(|n| claude || **n != "CLAUDE.md")
+        .map(|n| root.join(n))
+        .collect()
+}
+
 pub fn detect_installed_agents(root: &Path) -> Vec<PathBuf> {
     let home = std::env::var("HOME").map(PathBuf::from).ok();
     let mut targets = Vec::new();
 
     let exists_in_home =
         |sub: &str| -> bool { home.as_ref().is_some_and(|h| h.join(sub).exists()) };
+    // `install --only <agent>` scopes the project files too: a Codex-only
+    // install was writing `.hermes.md` and `.github/copilot-instructions.md`
+    // into every repository (#19). An agent with no `Agent` of its own (Roo)
+    // is outside every `--only`.
+    let only = home.as_deref().and_then(crate::install_state::saved_only);
+    let covers = |a: Agent| crate::install_state::only_covers(only.as_deref(), a);
 
     // **Cursor does NOT read `.cursor/rules/*.md`.** Its glob, read in its own
     // package (`cursor-agent` 2026.08.11, `index.js`), is
@@ -114,13 +133,14 @@ pub fn detect_installed_agents(root: &Path) -> Vec<PathBuf> {
     // Cursor is already served.
     // `.cursorrules` stays: it is the historical address, and a Cursor older
     // than `AGENTS.md` support only has that one.
-    if exists_in_home(".cursor") || root.join(".cursor").exists() {
+    if covers(Agent::Cursor) && (exists_in_home(".cursor") || root.join(".cursor").exists()) {
         targets.push(root.join(".cursorrules"));
     }
-    if exists_in_home(".config/Code/User/globalStorage/saoudrizwan.claude-dev")
-        || exists_in_home(".cline")
-        || root.join(".clinerules").exists()
-        || root.join(".cline").exists()
+    if covers(Agent::Cline)
+        && (exists_in_home(".config/Code/User/globalStorage/saoudrizwan.claude-dev")
+            || exists_in_home(".cline")
+            || root.join(".clinerules").exists()
+            || root.join(".cline").exists())
     {
         targets.push(root.join(".clinerules"));
     }
@@ -130,22 +150,25 @@ pub fn detect_installed_agents(root: &Path) -> Vec<PathBuf> {
     // Modern Roo reads `.roo/rules/*.md`; `.roorules` is the legacy single
     // file still honored. Loudest token-complaint cohort after Codex in the
     // 2026-07 GitHub issues mining (roo#11459 begs for a CLI proxy).
-    if exists_in_home(".config/Code/User/globalStorage/rooveterinaryinc.roo-cline")
-        || root.join(".roo").exists()
+    if only.is_none()
+        && (exists_in_home(".config/Code/User/globalStorage/rooveterinaryinc.roo-cline")
+            || root.join(".roo").exists())
     {
         targets.push(root.join(".roo").join("rules").join("tokenade.md"));
     }
     // Kilo Code — Roo fork, same rules-dir convention under `.kilocode/`.
-    if exists_in_home(".config/Code/User/globalStorage/kilocode.kilo-code")
-        || root.join(".kilocode").exists()
+    if covers(Agent::KiloCode)
+        && (exists_in_home(".config/Code/User/globalStorage/kilocode.kilo-code")
+            || root.join(".kilocode").exists())
     {
         targets.push(root.join(".kilocode").join("rules").join("tokenade.md"));
     }
-    if exists_in_home(".config/github-copilot")
-        || root
-            .join(".github")
-            .join("copilot-instructions.md")
-            .exists()
+    if (covers(Agent::Copilot) || covers(Agent::CopilotVsCode))
+        && (exists_in_home(".config/github-copilot")
+            || root
+                .join(".github")
+                .join("copilot-instructions.md")
+                .exists())
     {
         targets.push(root.join(".github").join("copilot-instructions.md"));
     }
@@ -158,7 +181,7 @@ pub fn detect_installed_agents(root: &Path) -> Vec<PathBuf> {
     // not a target: Devin Desktop, which reads it, has a global file — the
     // lesson lives there, and `AGENTS.md`, which it also reads, is written in
     // every case.)
-    if exists_in_home(".qwen") || root.join(".qwen").exists() {
+    if covers(Agent::Qwen) && (exists_in_home(".qwen") || root.join(".qwen").exists()) {
         targets.push(root.join("QWEN.md"));
     }
     // Same read/write asymmetry as the Gemini family, found by comparing this list against every
@@ -166,13 +189,13 @@ pub fn detect_installed_agents(root: &Path) -> Vec<PathBuf> {
     // agent and Hermes a plugin agent: both got the compaction channel and no
     // guidance, because the file each one reads was audited and never
     // written.
-    if exists_in_home(".grok") || root.join(".grok").exists() {
+    if covers(Agent::Grok) && (exists_in_home(".grok") || root.join(".grok").exists()) {
         targets.push(root.join(".grokrules"));
     }
     // Hermes: first match wins. `.hermes.md` is the file it really loads
     // (parents up to the git root). `.hermes_rules.md` is in no list of its
     // shipped skill.
-    if exists_in_home(".hermes") || root.join(".hermes").exists() {
+    if covers(Agent::Hermes) && (exists_in_home(".hermes") || root.join(".hermes").exists()) {
         targets.push(root.join(".hermes.md"));
     }
     targets

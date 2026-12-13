@@ -2476,3 +2476,62 @@ mod tests {
     }
 }
 
+
+/// `install --only <agent>` scopes the rule files too, on every later run (#19).
+#[cfg(test)]
+mod an_only_install_writes_rules_for_that_agent_alone {
+    use super::*;
+    use crate::detect::Agent;
+
+    fn only(home: &Path, agent: &str) {
+        std::fs::create_dir_all(home.join(".tokenade")).unwrap();
+        std::fs::write(
+            crate::install_state::install_options_path(home),
+            format!(r#"{{"args":["--per-project","--only","{agent}"]}}"#),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn the_global_lesson_goes_to_the_chosen_agent_only() {
+        let home = crate::platform::ScratchHome::new("only_globals_");
+        for dir in [".codex", ".qwen", ".grok", ".cursor", ".claude"] {
+            std::fs::create_dir_all(home.path().join(dir)).unwrap();
+        }
+        only(home.path(), "codex");
+        let written = ensure_global_rules(Some(home.path()));
+        let codex = global_rule_file(Agent::Codex, home.path()).unwrap();
+        assert_eq!(written, vec![codex.clone()], "{written:?}");
+        for agent in [Agent::Qwen, Agent::Grok, Agent::Cursor, Agent::ClaudeCode] {
+            let f = effective_global_file(agent, home.path()).unwrap();
+            assert!(!file_has_lecture(&f), "{agent:?} got the lesson: {f:?}");
+        }
+        // Deleted, it stays deleted for the others; the chosen one is healed.
+        std::fs::remove_file(&codex).unwrap();
+        assert_eq!(ensure_global_rules(Some(home.path())), vec![codex]);
+    }
+
+    #[test]
+    fn the_project_files_of_other_agents_are_not_written() {
+        // `ScratchHome` holds the env lock and already points HOME at itself.
+        let home = crate::platform::ScratchHome::new("only_project_");
+        for dir in [".hermes", ".qwen", ".config/github-copilot", ".cursor"] {
+            std::fs::create_dir_all(home.path().join(dir)).unwrap();
+        }
+        let root = home.path().join("proj");
+        std::fs::create_dir_all(&root).unwrap();
+        only(home.path(), "codex");
+        let got = detect_installed_agents(&root);
+        assert!(got.is_empty(), "{got:?}");
+        assert_eq!(
+            primary_rule_files(&root, Some(home.path())),
+            vec![root.join("AGENTS.md")]
+        );
+        only(home.path(), "hermes");
+        let got = detect_installed_agents(&root);
+        assert_eq!(got, vec![root.join(".hermes.md")]);
+        only(home.path(), "t3-code");
+        assert!(primary_rule_files(&root, Some(home.path())).contains(&root.join("CLAUDE.md")));
+    }
+
+}

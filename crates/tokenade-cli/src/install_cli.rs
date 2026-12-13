@@ -260,6 +260,7 @@ pub(crate) fn cmd_install(rest: &[String]) -> i32 {
             dry_run,
             autocompact_pct,
             no_autocompact,
+            only: only.as_deref(),
         },
     );
 
@@ -320,7 +321,7 @@ pub(crate) fn cmd_install(rest: &[String]) -> i32 {
 
     // L71 — auto-wrap third-party MCP servers found in the agent
     // configs. Skip if `--no-wrap-mcps`. Idempotent + reversible.
-    wrap_configured_mcps(wrap_mcps, dry_run);
+    wrap_configured_mcps(wrap_mcps, dry_run, only.as_deref());
 
     offer_llm_proxy(&targets, dry_run);
     let rc = print_install_report(mcp_ok, mcp_fail, dry_run);

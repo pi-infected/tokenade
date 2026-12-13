@@ -510,7 +510,11 @@ pub(crate) fn set_statusline_enabled(home: Option<&Path>, enabled: bool) -> Resu
     let mut also: Vec<String> = Vec::new();
     if enabled {
         let exe = crate::install_cli::stable_hook_exe();
-        for msg in crate::install::wire_statusline_hosts(home, &exe, false)
+        let only = home
+            .map(|h| h.to_path_buf())
+            .or_else(tokenade_core::platform::home_dir)
+            .and_then(|h| tokenade_core::install_state::saved_only(&h));
+        for msg in crate::install::wire_statusline_hosts(home, &exe, false, only.as_deref())
             .into_iter()
             .flatten()
         {

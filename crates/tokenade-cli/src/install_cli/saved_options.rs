@@ -31,22 +31,12 @@ const REMEMBERED_VALUE: &[&str] = &["--profile", "--debug-log", "--only"];
 pub(crate) const RESET_FLAG: &str = "--defaults";
 
 fn options_path(home: &Path) -> PathBuf {
-    home.join(".tokenade").join("install-options.json")
+    tokenade_core::install_state::install_options_path(home)
 }
 
 /// The remembered argv, empty when none was ever saved (or it is unreadable).
 pub(crate) fn saved_install_args(home: &Path) -> Vec<String> {
-    std::fs::read_to_string(options_path(home))
-        .ok()
-        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-        .and_then(|v| {
-            v["args"].as_array().map(|a| {
-                a.iter()
-                    .filter_map(|x| x.as_str().map(str::to_string))
-                    .collect()
-            })
-        })
-        .unwrap_or_default()
+    tokenade_core::install_state::saved_install_args(home)
 }
 
 pub(crate) fn save_install_args(home: &Path, effective: &[String]) {
@@ -149,15 +139,7 @@ impl SavedInstallChoices {
     /// Did the user's install cover `agent`? `--only` is the one restriction;
     /// its deprecated aliases resolve as the installer resolves them.
     pub(crate) fn covers(&self, agent: tokenade_core::detect::Agent) -> bool {
-        match self.only.as_deref() {
-            None => true,
-            Some("windsurf" | "devin") => agent.as_str() == "devin-desktop",
-            // `--only t3-code` wires Claude Code: T3's driver IS `claude`.
-            Some("t3-code") => {
-                agent == tokenade_core::detect::Agent::ClaudeCode || agent.as_str() == "t3-code"
-            }
-            Some(want) => agent.as_str() == want,
-        }
+        tokenade_core::install_state::only_covers(self.only.as_deref(), agent)
     }
 }
 
