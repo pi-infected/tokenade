@@ -86,7 +86,7 @@ jobs:
           version: ${{ env.ZIG_VERSION }}
           use-cache: false
       - if: matrix.kind == 'zig'
-        uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: cargo-zigbuild
       - name: lld (host linker for the x86_64-gnu target, .cargo/config.toml)
