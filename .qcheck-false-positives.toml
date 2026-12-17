@@ -1697,3 +1697,9 @@ id = "5136d9f946897830"
 rule = "architecture:same-name-function"
 file = "crates/tokenade-core/src/semantic_db.rs:343"
 reason = "même texte, autres fonctions appelées : semantic_db.rs:344-348 lit et oublie les projets de l'index sémantique (semantic_db::list_projects, semantic_db::forget), index_db.rs:248-252 ceux de l'index de symboles ; deux bases, deux schémas"
+
+[[false_positive]]
+id = "cc881c0136d3078d"
+rule = "knip:unlisted"
+file = "crates/tokenade-cli/assets/cline_plugin/tokenade.ts:18"
+reason = "`import type` (tokenade.ts:18) : types du SDK de l'hôte, effacés à la compilation, résolus par Cline qui charge le greffon (package.json \"cline\".plugins) ; le déclarer en dépendance ferait installer @cline/core pour rien"
