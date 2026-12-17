@@ -691,7 +691,12 @@ mod a_bridge_is_only_firing_if_it_fired_recently {
     /// decades silent — the fix living in a line no test crosses.
     #[test]
     fn the_hermes_marker_age_reaches_the_rule() {
-        let home = std::env::temp_dir().join(format!("tokenade-hermes-{}", std::process::id()));
+        // `hermes_home_dir` reads the process-global HERMES_HOME, which the
+        // Hermes install test sets: hold the env lock so they never interleave.
+        let _env = tokenade_core::platform::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        let home =std::env::temp_dir().join(format!("tokenade-hermes-{}", std::process::id()));
         let dir = crate::install_cli::hermes_home_dir(&home)
             .join("plugins")
             .join("tokenade");

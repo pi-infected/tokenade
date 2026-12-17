@@ -514,7 +514,7 @@ fn account_home() -> Option<std::path::PathBuf> {
 fn account_home() -> Option<std::path::PathBuf> {
     // Windows has no passwd file; `USERPROFILE` is the closest stable answer
     // and a test that overrides it is doing the right thing anyway.
-    std::env::var_os("USERPROFILE").map(std::path::PathBuf::from)
+    crate::platform::user_profile_var().map(std::path::PathBuf::from)
 }
 #[cfg(test)]
 include!("paths_tests.rs");

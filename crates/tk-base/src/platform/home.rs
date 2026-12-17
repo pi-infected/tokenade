@@ -8,6 +8,18 @@
 
 use super::*;
 
+/// `%USERPROFILE%`, an empty value counted as unset. The one reader of it.
+pub fn user_profile_var() -> Option<std::ffi::OsString> {
+    std::env::var_os("USERPROFILE").filter(|v| !v.is_empty())
+}
+
+/// `%LOCALAPPDATA%`, an empty value counted as unset. The one reader of it.
+pub fn local_app_data_dir() -> Option<PathBuf> {
+    std::env::var_os("LOCALAPPDATA")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+}
+
 /// Pure home-resolution policy, split out so BOTH platforms' ordering is
 /// unit-testable on any host (the real `home_dir` only exercises one `cfg`).
 pub(super) fn pick_home(
@@ -50,7 +62,7 @@ pub(super) fn pick_home(
 /// state across. Windows-only, best-effort, idempotent.
 #[cfg(windows)]
 pub fn migrate_windows_home_once() {
-    let (Some(h), Some(up)) = (std::env::var_os("HOME"), std::env::var_os("USERPROFILE")) else {
+    let (Some(h), Some(up)) = (std::env::var_os("HOME"), user_profile_var()) else {
         return;
     };
     if h == up {
@@ -185,13 +197,13 @@ pub fn cache_dir() -> Option<PathBuf> {
     if let Some(p) = var("XDG_CACHE_HOME") {
         return Some(p);
     }
-    if let Some(p) = var("LOCALAPPDATA") {
+    if let Some(p) = local_app_data_dir() {
         return Some(p);
     }
     if let Some(p) = var("HOME") {
         return Some(p.join(".cache"));
     }
-    if let Some(p) = var("USERPROFILE") {
+    if let Some(p) = user_profile_var().map(PathBuf::from) {
         return Some(p.join("AppData").join("Local"));
     }
     None

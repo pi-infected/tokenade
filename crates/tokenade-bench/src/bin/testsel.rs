@@ -71,7 +71,7 @@ fn changed_files() -> Vec<String> {
 /// cover what was changed. MEASURED on `archetypes.rs`: 974
 /// dependents, 30 shown.
 fn dependents(file: &str) -> Vec<String> {
-    let exe = std::env::var("TOKENADE_BENCH_EXE").unwrap_or_else(|_| "tokenade".into());
+    let exe = tokenade_bench::exe_override().unwrap_or_else(|| "tokenade".into());
     let Ok(out) = Command::new(&exe).args(["impact", "--json", file]).output() else {
         return Vec::new();
     };

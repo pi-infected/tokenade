@@ -130,7 +130,7 @@ pub fn config_dir() -> PathBuf {
     if let Some(p) = std::env::var_os("HOME") {
         return PathBuf::from(p).join(".config");
     }
-    if let Some(p) = std::env::var_os("USERPROFILE") {
+    if let Some(p) = user_profile_var() {
         return PathBuf::from(p).join("AppData").join("Roaming");
     }
     PathBuf::from(".")

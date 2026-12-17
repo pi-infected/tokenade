@@ -87,8 +87,7 @@ fn main() {
     // flag — otherwise a typo silently measures something other than
     // what was asked — and refuses to run stale.
     tokenade_bench::reject_unknown_args(&["--prompt"], &args);
-    let exe =
-        std::env::var("TOKENADE_BENCH_EXE").unwrap_or_else(|_| "target/release/tokenade".into());
+    let exe = tokenade_bench::exe_override().unwrap_or_else(|| "target/release/tokenade".into());
     let mut targets: Vec<PathBuf> = Vec::new();
     for a in args.iter().filter(|a| !a.starts_with("--")) {
         let p = PathBuf::from(a);

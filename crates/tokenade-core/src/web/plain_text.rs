@@ -165,9 +165,9 @@ pub fn text_body_to_markdown(body: &str, content_type: Option<&str>) -> String {
     html_to_markdown(body)
 }
 
-/// [`distill_text_with_savings`] when the caller has ALREADY counted `body`.
-/// Tokenising a full page costs ~4 ms; the pipeline had counted the same bytes
-/// twice before reaching here.
+/// [`distill_text`] plus its savings, for a caller that has ALREADY counted
+/// `body` (`before`). Tokenising a full page costs ~4 ms; the pipeline had
+/// counted the same bytes twice before reaching here.
 pub fn distill_text_with_savings_from(
     body: &str,
     content_type: Option<&str>,

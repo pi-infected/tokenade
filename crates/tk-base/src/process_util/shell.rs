@@ -42,7 +42,7 @@ pub fn git_bash() -> Option<PathBuf> {
         .filter_map(std::env::var_os)
         .map(|d| PathBuf::from(d).join("Git"))
         .collect();
-    if let Some(l) = std::env::var_os("LOCALAPPDATA") {
+    if let Some(l) = crate::platform::local_app_data_dir() {
         roots.push(PathBuf::from(l).join("Programs").join("Git"));
     }
     roots.push(PathBuf::from(r"C:\Program Files\Git"));

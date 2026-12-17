@@ -105,7 +105,7 @@ pub fn ensure_parent_dir(path: &std::path::Path) -> bool {
 pub fn home_dir() -> Option<PathBuf> {
     pick_home(
         std::env::var_os("HOME"),
-        std::env::var_os("USERPROFILE"),
+        user_profile_var(),
         cfg!(windows),
     )
 }

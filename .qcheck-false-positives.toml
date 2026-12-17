@@ -34,9 +34,9 @@ paths = ["npm/**", "crates/tokenade-cli/assets/**", "crates/tokenade-core/src/js
 reason = "replis voulus : l'installeur npm ne doit jamais faire échouer npm (uninstall.js:75 sort toujours 0), une passerelle ne lève jamais dans l'hôte, harvest.js lit des objets de page dont Object.keys peut lever (proxys)"
 
 [[ignore]]
-rules = ["dependency-cruiser:*", "deptry:*"]
+rules = ["dependency-cruiser:*", "deptry:*", "ast-grep:*", "eslint:*", "knip:*", "jscpd:*", "opinions:*", "architecture:*", "test-proof:*", "test-reach:*", "similarity:*", "aislop:*"]
 paths = ["benchmarks/fixtures/**"]
-reason = "mini-projets de banc sans dépendances installées : ils servent d'entrée à `tokenade map`/`skeleton`, jamais construits"
+reason = "mini-projets de banc sans dépendances installées : ils servent d'entrée à `tokenade map`/`skeleton` (données lues, jamais construites ni exécutées) ; leur forme imite du code réel, défauts compris (ex. `expect(true).toBe(true)` de nextjs-mini/__tests__/page.test.tsx:30)"
 
 [[ignore]]
 rules = ["aislop:ai-slop/meta-comment"]
@@ -57,6 +57,12 @@ reason = "image de démo reconstruite à la main pour enregistrer la vidéo ; po
 rules = ["cargo-shear:shear/unlinked_files"]
 paths = ["crates/tokenade-core/tests/support/**", "crates/tokenade-cli/src/tests/mod.rs"]
 reason = "montés par `#[path = \"../support/…\"] mod …;` (tests/fold/main.rs:22, tests/web/main.rs:12, tests/hostile/main.rs:12) et par include!(\"main_tests.rs\") (main.rs:706)"
+
+[[ack]]
+rules = ["cargo-deny:license-rejected"]
+paths = ["Cargo.lock"]
+reason = "wreq-util (GPL-3.0) n'entre que par la fonction optionnelle `impersonate` (crates/tokenade-core/Cargo.toml:36), absente du défaut (crates/tokenade-core/Cargo.toml:25) et de toute construction publiée (.github/workflows/release.yml ne passe aucun --features) : aucun binaire distribué ne la contient ; qui l'active construit un binaire sous GPL-3.0"
+expires = 2027-06-30
 
 [[false_positive]]
 id = "17cc144a2307be1b"
@@ -1657,3 +1663,15 @@ file = "crates/tokenade-cli/src/install/gemini_hooks/register.rs:194"
 reason = "`root` est la racine du document JSON des réglages Gemini : le nom dit ce que c'est"
 by = "agent"
 date = "2026-11-26"
+
+[[false_positive]]
+id = "93593625dae7a415"
+rule = "consistency:identical-branches"
+file = "crates/tk-fold/src/archetypes.rs:276"
+reason = "les deux branches diffèrent : `\" \"` (une espace) contre `\"  \"` (deux espaces, la marque de colonne gardée) ; l'outil normalise les blancs dans les littéraux"
+
+[[false_positive]]
+id = "b021a6d0cba33412"
+rule = "consistency:identical-branches"
+file = "crates/tk-fold/src/archetypes/padding.rs:447"
+reason = "les deux branches diffèrent : `\"  \"` (deux espaces entre colonnes d'un tableau) contre `\" \"` ; l'outil normalise les blancs dans les littéraux"

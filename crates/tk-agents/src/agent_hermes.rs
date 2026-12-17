@@ -26,19 +26,23 @@ use std::path::{Path, PathBuf};
 
 pub struct Parser;
 
-/// Resolve Hermes' state.db. `$HERMES_HOME` wins (Hermes honours it, incl.
-/// the `active_profile` redirect); else the platform default home.
-fn state_db_path(home_dir: &Path) -> PathBuf {
+/// Hermes' home: `$HERMES_HOME` (Hermes honours it, incl. the
+/// `active_profile` redirect) › `%LOCALAPPDATA%\hermes` (Windows) ›
+/// `~/.hermes`. The one resolver: the usage reader and the installer share it.
+pub fn hermes_home_dir(home: &Path) -> PathBuf {
     if let Some(h) = std::env::var_os("HERMES_HOME") {
-        return PathBuf::from(h).join("state.db");
+        return PathBuf::from(h);
     }
     if cfg!(windows) {
-        let base = std::env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| home_dir.join("AppData").join("Local"));
-        return base.join("hermes").join("state.db");
+        return tk_base::platform::local_app_data_dir()
+            .unwrap_or_else(|| home.join("AppData").join("Local"))
+            .join("hermes");
     }
-    home_dir.join(".hermes").join("state.db")
+    home.join(".hermes")
+}
+
+fn state_db_path(home_dir: &Path) -> PathBuf {
+    hermes_home_dir(home_dir).join("state.db")
 }
 
 /// Open the db read-only. Returns None if absent/unreadable (graceful — the

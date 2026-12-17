@@ -10,20 +10,7 @@
 
 use super::*;
 
-/// Resolve Hermes' home dir for install (mirrors agent_hermes' reader):
-/// `$HERMES_HOME` › `%LOCALAPPDATA%\hermes` (Windows) › `~/.hermes`.
-pub(crate) fn hermes_home_dir(home: &Path) -> PathBuf {
-    if let Some(h) = std::env::var_os("HERMES_HOME") {
-        return PathBuf::from(h);
-    }
-    if cfg!(windows) {
-        return std::env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| home.join("AppData").join("Local"))
-            .join("hermes");
-    }
-    home.join(".hermes")
-}
+pub(crate) use tokenade_core::agent_hermes::hermes_home_dir;
 
 /// Install the Hermes read_file/MCP compaction plugin: drop the stdlib bridge
 /// into `~/.hermes/plugins/tokenade/` and add `tokenade` to `plugins.enabled`

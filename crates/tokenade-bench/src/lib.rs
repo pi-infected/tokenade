@@ -37,6 +37,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
+/// `TOKENADE_BENCH_EXE`: the binary a bench measures instead of the tree's
+/// own build. The one reader of that variable, for the library and the bins.
+pub fn exe_override() -> Option<PathBuf> {
+    std::env::var_os("TOKENADE_BENCH_EXE").map(PathBuf::from)
+}
+
 // The end-to-end bench stays here. Four topics move out, and `pub use` puts them
 // back at the `tokenade_bench::` path that the eleven binaries already spell.
 mod captures;
@@ -261,8 +267,7 @@ impl Bench {
     }
 
     fn resolve_exe() -> (PathBuf, Profile, bool) {
-        if let Some(p) = std::env::var_os("TOKENADE_BENCH_EXE") {
-            let p = PathBuf::from(p);
+        if let Some(p) = exe_override() {
             let profile = if tokenade_core::platform::path_has_segment(&p, "release") {
                 Profile::Release
             } else {
