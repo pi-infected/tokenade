@@ -18,4 +18,4 @@ disable = ["short-comments", "no-history-comments"]
 
 # Les tests du dépôt, comme la CI les lance (.github/workflows/ci.yml) : nextest, un processus par test.
 [exec.test]
-rust = { command = "cargo nextest run --workspace --locked --profile ci {tests} && cp target/nextest/ci/junit.xml {junit}", runner = "nextest" }
+rust = { command = "cargo nextest run --workspace --locked --profile ci {tests}; s=$?; cp target/nextest/ci/junit.xml {junit}; exit $s", runner = "nextest" }
