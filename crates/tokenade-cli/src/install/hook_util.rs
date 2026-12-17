@@ -42,6 +42,27 @@ pub(crate) fn is_hook_opted_out() -> bool {
     tokenade_core::env_compat::is_truthy("TOKENADE_NO_HOOK", "STS_NO_HOOK")
 }
 
+/// The `hooks` object of a Claude Code settings document, created when it is
+/// absent or not an object, after carrying `debug_log_path` into the global
+/// `env` block: on Windows the hook commands are direct exe calls with no
+/// inline `set`, see `build_hook_command`. Idempotent; the `env` step is a
+/// no-op on Unix and when no debug-log path was requested.
+pub(crate) fn claude_hooks_object<'a>(
+    settings: &'a mut serde_json::Value,
+    debug_log_path: Option<&str>,
+) -> &'a mut serde_json::Map<String, serde_json::Value> {
+    ensure_debug_log_env(settings, debug_log_path);
+    let hooks = settings
+        .as_object_mut()
+        .unwrap()
+        .entry("hooks")
+        .or_insert(serde_json::json!({}));
+    if !hooks.is_object() {
+        *hooks = serde_json::json!({});
+    }
+    hooks.as_object_mut().unwrap()
+}
+
 /// Merge a `PostToolUse` Bash hook into `<root>/.claude/settings.json` that
 /// pipes each Bash tool result through `tokenade hookwrap` for compression.
 /// Preserves any existing hooks (incl. rtk / codegraph) — purely additive.

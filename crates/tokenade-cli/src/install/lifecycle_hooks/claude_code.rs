@@ -37,22 +37,8 @@ pub(crate) fn install_claude_code_lsp_enforcement_hook(
             path.display()
         ));
     }
-    // On Windows the hook commands are direct exe calls (no inline `set`
-    // env injection — see build_hook_command), so the debug-log path is
-    // carried by the settings.json global `env` block instead. Idempotent;
-    // a no-op on Unix and when no debug-log path was requested.
-    ensure_debug_log_env(&mut settings, debug_log_path);
-    let hooks = settings
-        .as_object_mut()
-        .unwrap()
-        .entry("hooks")
-        .or_insert(serde_json::json!({}));
-    // #486: clobber non-object `hooks` with `{}` so the entry()
-    // recursion below has a real map to insert into.
-    if !hooks.is_object() {
-        *hooks = serde_json::json!({});
-    }
-    let pre_array = ensure_array_entry(hooks.as_object_mut().unwrap(), "PreToolUse");
+    let hooks = claude_hooks_object(&mut settings, debug_log_path);
+    let pre_array = ensure_array_entry(hooks, "PreToolUse");
     // Migration: old installs used `_tag: "tokenade-lsp"` for a
     // Grep/Glob/Read-only matcher. If we find one, drop it so we can
     // install the new wider `Bash|Grep|Glob|Read` matcher under the
@@ -311,16 +297,8 @@ pub(crate) fn install_claude_code_posttool_hook(
         Ok(v) => v,
         Err(o) => return o,
     };
-    ensure_debug_log_env(&mut settings, debug_log_path);
-    let hooks = settings
-        .as_object_mut()
-        .unwrap()
-        .entry("hooks")
-        .or_insert(serde_json::json!({}));
-    if !hooks.is_object() {
-        *hooks = serde_json::json!({});
-    }
-    let post_array = ensure_array_entry(hooks.as_object_mut().unwrap(), "PostToolUse");
+    let hooks = claude_hooks_object(&mut settings, debug_log_path);
+    let post_array = ensure_array_entry(hooks, "PostToolUse");
     let canonical_command = build_hook_command(exe, sub, debug_log_path);
     let mut stale_idx: Option<usize> = None;
     let mut already = false;

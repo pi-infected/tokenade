@@ -19,21 +19,8 @@ pub(crate) fn install_claude_code_index_hook(
         Ok(v) => v,
         Err(o) => return o,
     };
-    // On Windows the hook commands are direct exe calls (no inline `set`
-    // env injection — see build_hook_command), so the debug-log path is
-    // carried by the settings.json global `env` block instead. Idempotent;
-    // a no-op on Unix and when no debug-log path was requested.
-    ensure_debug_log_env(&mut settings, debug_log_path);
-    let hooks = settings
-        .as_object_mut()
-        .unwrap()
-        .entry("hooks")
-        .or_insert(serde_json::json!({}));
-    // #486 defensive: handle non-object hooks.
-    if !hooks.is_object() {
-        *hooks = serde_json::json!({});
-    }
-    let post_array = ensure_array_entry(hooks.as_object_mut().unwrap(), "PostToolUse");
+    let hooks = claude_hooks_object(&mut settings, debug_log_path);
+    let post_array = ensure_array_entry(hooks, "PostToolUse");
     // #561/#562 — content-aware idempotency (same as install_claude_code_hook).
     let canonical_matcher = "Edit|Write|MultiEdit";
     let canonical_command = build_hook_command(exe, "index-touch", debug_log_path);
@@ -154,21 +141,8 @@ pub(crate) fn install_claude_code_postread_hook(
         Ok(v) => v,
         Err(e) => return HookOutcome::Failed(e),
     };
-    // On Windows the hook commands are direct exe calls (no inline `set`
-    // env injection — see build_hook_command), so the debug-log path is
-    // carried by the settings.json global `env` block instead. Idempotent;
-    // a no-op on Unix and when no debug-log path was requested.
-    ensure_debug_log_env(&mut settings, debug_log_path);
-    let hooks = settings
-        .as_object_mut()
-        .unwrap()
-        .entry("hooks")
-        .or_insert(serde_json::json!({}));
-    // #486 defensive: handle non-object hooks.
-    if !hooks.is_object() {
-        *hooks = serde_json::json!({});
-    }
-    let post_array = ensure_array_entry(hooks.as_object_mut().unwrap(), "PostToolUse");
+    let hooks = claude_hooks_object(&mut settings, debug_log_path);
+    let post_array = ensure_array_entry(hooks, "PostToolUse");
     // #561/#562 — content-aware idempotency (same as install_claude_code_hook).
     // Grep joins Read: both stage a compacted view at PreToolUse that this hook
     // delivers as additionalContext. Glob joins them for a different reason —
@@ -258,16 +232,8 @@ pub(crate) fn install_claude_code_postwebfetch_hook(
         Ok(v) => v,
         Err(o) => return o,
     };
-    ensure_debug_log_env(&mut settings, debug_log_path);
-    let hooks = settings
-        .as_object_mut()
-        .unwrap()
-        .entry("hooks")
-        .or_insert(serde_json::json!({}));
-    if !hooks.is_object() {
-        *hooks = serde_json::json!({});
-    }
-    let post_array = ensure_array_entry(hooks.as_object_mut().unwrap(), "PostToolUse");
+    let hooks = claude_hooks_object(&mut settings, debug_log_path);
+    let post_array = ensure_array_entry(hooks, "PostToolUse");
     let canonical_matcher = "WebFetch";
     let canonical_command = build_hook_command(exe, "hookwrap-postwebfetch", debug_log_path);
     let mut stale_idx: Option<usize> = None;
@@ -344,20 +310,8 @@ pub(crate) fn install_claude_code_pre_edit_hook(
         Ok(v) => v,
         Err(o) => return o,
     };
-    // On Windows the hook commands are direct exe calls (no inline `set`
-    // env injection — see build_hook_command), so the debug-log path is
-    // carried by the settings.json global `env` block instead. Idempotent;
-    // a no-op on Unix and when no debug-log path was requested.
-    ensure_debug_log_env(&mut settings, debug_log_path);
-    let hooks = settings
-        .as_object_mut()
-        .unwrap()
-        .entry("hooks")
-        .or_insert(serde_json::json!({}));
-    if !hooks.is_object() {
-        *hooks = serde_json::json!({});
-    }
-    let pre_array = ensure_array_entry(hooks.as_object_mut().unwrap(), "PreToolUse");
+    let hooks = claude_hooks_object(&mut settings, debug_log_path);
+    let pre_array = ensure_array_entry(hooks, "PreToolUse");
     let canonical_matcher = "Edit|Write|MultiEdit";
     let canonical_command = build_hook_command(exe, "pre-edit-snapshot", debug_log_path);
     let mut stale_idx: Option<usize> = None;
@@ -457,21 +411,8 @@ pub(crate) fn install_claude_code_hook(
         Ok(v) => v,
         Err(e) => return HookOutcome::Failed(e),
     };
-    // On Windows the hook commands are direct exe calls (no inline `set`
-    // env injection — see build_hook_command), so the debug-log path is
-    // carried by the settings.json global `env` block instead. Idempotent;
-    // a no-op on Unix and when no debug-log path was requested.
-    ensure_debug_log_env(&mut settings, debug_log_path);
-    let hooks = settings
-        .as_object_mut()
-        .unwrap()
-        .entry("hooks")
-        .or_insert(serde_json::json!({}));
-    // #486 defensive: handle non-object hooks.
-    if !hooks.is_object() {
-        *hooks = serde_json::json!({});
-    }
-    let post_array = ensure_array_entry(hooks.as_object_mut().unwrap(), "PostToolUse");
+    let hooks = claude_hooks_object(&mut settings, debug_log_path);
+    let post_array = ensure_array_entry(hooks, "PostToolUse");
 
     // #561/#562 — canonical entry the install path WANTS. Compare an
     // existing `tokenade`-tagged entry against this; match → bail

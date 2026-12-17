@@ -35,20 +35,8 @@ pub(crate) fn install_claude_code_passive_hooks(
         Ok(v) => v,
         Err(o) => return o,
     };
-    // On Windows the hook commands are direct exe calls (no inline `set`
-    // env injection — see build_hook_command), so the debug-log path is
-    // carried by the settings.json global `env` block instead. Idempotent;
-    // a no-op on Unix and when no debug-log path was requested.
-    ensure_debug_log_env(&mut settings, debug_log_path);
-    let hooks = settings
-        .as_object_mut()
-        .unwrap()
-        .entry("hooks")
-        .or_insert(serde_json::json!({}));
-    if !hooks.is_object() {
-        *hooks = serde_json::json!({});
-    }
-    let hooks_obj = hooks.as_object_mut().unwrap();
+    let hooks = claude_hooks_object(&mut settings, debug_log_path);
+    let hooks_obj = hooks;
     // Same content-aware upsert pattern as #564. Returns true if a
     // stale entry was replaced; false otherwise (already canonical OR
     // freshly pushed — both subsumed under "no refresh needed" for
