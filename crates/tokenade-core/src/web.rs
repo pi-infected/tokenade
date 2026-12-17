@@ -36,7 +36,7 @@ use code_blocks::*;
 use elements::*;
 pub(crate) use elements::{cell_align_marker, md_link};
 use entities::*;
-pub(crate) use link_pruning::*;
+use link_pruning::*;
 mod a11y;
 mod plain_text;
 mod selectors;

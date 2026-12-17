@@ -1,4 +1,7 @@
-#![allow(unused_imports)]
+#![allow(
+    unused_imports,
+    reason = "split module: it keeps its parent's glob imports so its handlers and tests see the namespace they had before the split"
+)]
 //! The Antigravity CLI (`agy`) hook dialect.
 //!
 //! Antigravity ships two unrelated products. The IDE is the one this matrix

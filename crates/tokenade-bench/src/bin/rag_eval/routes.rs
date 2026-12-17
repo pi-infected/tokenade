@@ -2,8 +2,6 @@
 //! document, real agent questions replayed, and questions about a
 //! command's output (the store).
 
-#[allow(unused_imports)]
-use super::*;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 

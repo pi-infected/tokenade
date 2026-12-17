@@ -234,7 +234,6 @@ mod string_awareness_tests {
     /// just on the cases someone thought to write down — a comment stripper
     /// that silently eats code is the failure mode this repo has already paid
     /// for once (45 % of a `.tf` lost with no marker, 2026-08-04).
-    #[allow(dead_code)]
     fn reference_strip(line: &str) -> String {
         let bytes = line.as_bytes();
         let mut in_string: Option<u8> = None;

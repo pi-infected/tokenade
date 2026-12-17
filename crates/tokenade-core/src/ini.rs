@@ -202,7 +202,6 @@ mod tests {
     /// Same reason as `hcl`/`proto`/`sql_source` : a comment
     /// stripper that eats content fails silently, and this repo has already
     /// lost 45 % of a `.tf` that way. The generic must agree line for line.
-    #[allow(dead_code)]
     fn reference_compact(text: &str) -> String {
         let mut out = String::with_capacity(text.len());
         let mut blank_run = 0usize;

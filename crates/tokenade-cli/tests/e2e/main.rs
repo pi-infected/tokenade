@@ -209,7 +209,6 @@ fn e2e_env<'a>(cmd: &'a mut Command, home: &Path) -> &'a mut Command {
 /// `from_utf8_lossy`, which is precisely the transformation the byte-fidelity
 /// tests exist to detect — asserting through it would compare our substitution
 /// against itself and pass in both worlds.
-#[allow(dead_code)]
 fn run_bytes(args: &[&str], home: &Path) -> (Vec<u8>, Vec<u8>, i32) {
     let out = tokenade_core::process_util::retry_while_text_file_busy(|| {
         let mut cmd = Command::new(binary());
@@ -695,7 +694,6 @@ fn run_hook(args: &[&str], home: &Path, stdin_payload: &str) -> (String, String,
 /// (codex, droid, grok) carry no per-agent entry point, so
 /// attribution falls to `detect::from_env()`. A test that left it to inference
 /// would be asserting against whatever spawned the test binary.
-#[allow(dead_code)]
 fn run_hook_as(
     agent: Option<&str>,
     args: &[&str],

@@ -1,8 +1,6 @@
 //! **Where the labels come from.** Commit message → files touched,
 //! a file's header sentence, and the PARAPHRASED variant of it.
 
-#[allow(unused_imports)]
-use super::*;
 use std::collections::BTreeSet;
 use std::path::Path;
 use tokenade_core::semantic;

@@ -78,7 +78,7 @@ const OVERSIZED: &[(&str, usize)] = &[
     // `auto_cmd.rs` crossed 800 in small touches. To be split first in the
     // next cycle.
     ("tokenade-core/src/gain/record.rs", 831),
-    ("tokenade-core/src/gain/scan.rs", 846),
+    ("tokenade-core/src/gain/scan.rs", 842),
     ("tokenade-core/src/filter/dispatch.rs", 829),
     ("tokenade-core/src/auto/detectors.rs", 823),
     ("tokenade-cli/src/compactors/auto_cmd.rs", 814),

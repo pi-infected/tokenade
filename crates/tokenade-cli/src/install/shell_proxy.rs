@@ -1,4 +1,7 @@
-#![allow(unused_imports)]
+#![allow(
+    unused_imports,
+    reason = "split module: it keeps its parent's glob imports so its handlers and tests see the namespace they had before the split"
+)]
 //! Shell proxy (aliases) — no longer INSTALLED by anything (since
 //! 2026-07: the alias proxy and the PATH shim are both out of the product).
 //! `tokenade install` never writes an rc alias line, and an upgrade rips out

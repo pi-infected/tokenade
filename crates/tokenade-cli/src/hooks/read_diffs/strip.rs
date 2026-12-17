@@ -26,7 +26,10 @@ use tokenade_core::read_view::{
     a_skeleton_that_wins_by_far, the_better_ordinary_mode, SKELETON_MIN_SIZE,
 };
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate input of one decision, passed through from the caller"
+)]
 pub(crate) fn try_code_strip(
     req: &ReadRequest<'_>,
     path: &std::path::Path,
@@ -255,7 +258,10 @@ pub(crate) fn try_code_strip(
 /// cache-stable temp-redirect. Returns `(early_exit, read_kind_folds_values)`:
 /// the bool is computed unconditionally (the terminal disclose phase consumes
 /// it) and `Some(0)` is set only when a compacted view is emitted.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate input of one decision, passed through from the caller"
+)]
 pub(crate) fn try_auto_compact(
     req: &ReadRequest<'_>,
     editable_source_guard: bool,

@@ -68,7 +68,6 @@ pub fn pack_item_unit(
     if !p.covered.contains(&i) {
         new_tokens += crate::tokenizer::estimate(&text) + 1;
     }
-    #[allow(unused_assignments)]
     let heading = last_heading[i].filter(|h| !p.covered.contains(h));
     if let Some(h) = heading {
         new_tokens += crate::tokenizer::estimate(lines[h]) + 1;

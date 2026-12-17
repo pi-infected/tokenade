@@ -43,7 +43,7 @@ pub fn git_bash() -> Option<PathBuf> {
         .map(|d| PathBuf::from(d).join("Git"))
         .collect();
     if let Some(l) = crate::platform::local_app_data_dir() {
-        roots.push(PathBuf::from(l).join("Programs").join("Git"));
+        roots.push(l.join("Programs").join("Git"));
     }
     roots.push(PathBuf::from(r"C:\Program Files\Git"));
     roots

@@ -1,5 +1,8 @@
 //! `tokenade exec` — capped subprocess, only stdout comes back.
-#![allow(unused_imports)]
+#![allow(
+    unused_imports,
+    reason = "split module: it keeps its parent's glob imports so its handlers and tests see the namespace they had before the split"
+)]
 use super::*;
 use crate::hooks::*;
 use crate::wrap::*;

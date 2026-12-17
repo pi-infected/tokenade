@@ -322,7 +322,7 @@ fn note_session_ref(hash: &str) {
 /// done by named hash, never by « everything this session folded ».
 /// Kept because it is the only view that would make an argument-less
 /// `expand-ref` possible.
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn session_ref_hashes(session: &str) -> Vec<String> {
     session_ref_hashes_in(&crate::session::sessions_dir(), session)
 }

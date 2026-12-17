@@ -1,4 +1,7 @@
-#![allow(unused_imports)]
+#![allow(
+    unused_imports,
+    reason = "split module: it keeps its parent's glob imports so its handlers and tests see the namespace they had before the split"
+)]
 //! AfterTool compactor for Gemini CLI's web tools
 //! (`tokenade gemini-afterhook`).
 //!

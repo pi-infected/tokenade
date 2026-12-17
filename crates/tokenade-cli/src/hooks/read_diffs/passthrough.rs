@@ -15,7 +15,10 @@ use super::*;
 /// >5k-token raw content (unless value-folding or editable source), snapshot the
 /// > delivered line range for range-coverage dedup, log the miss, and return the
 /// > final code (0 = pass through, or 0 from a disclose emit).
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate input of one decision, passed through from the caller"
+)]
 pub(crate) fn emit_passthrough_with_disclosure(
     parsed: &serde_json::Value,
     file_path: &str,

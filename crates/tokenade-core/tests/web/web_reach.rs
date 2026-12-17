@@ -33,7 +33,7 @@ enum Expect {
     /// rule below (never invent a URL) outranks the wish for a full table, and
     /// a challenge target has to be found by hand and hit at least once before
     /// it can be asserted on.
-    #[allow(dead_code)]
+    #[allow(dead_code, reason = "no target of this class is known yet (see above)")]
     WalledByChallenge,
     /// Answers 200 with a shell; the content needs JS.
     JsShell,

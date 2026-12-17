@@ -373,7 +373,10 @@ pub(crate) fn note_if_nothing_indexed(files_indexed: usize) {
 /// It must stay valid JSON carrying the counts: `--json` exists so a script can
 /// parse it, and a caller that only wanted `files_indexed` must not have to
 /// follow the ref to get it.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate input of one decision, passed through from the caller"
+)]
 pub(crate) fn truncated_map_envelope(
     root: &str,
     framework: &str,

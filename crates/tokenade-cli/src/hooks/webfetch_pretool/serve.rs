@@ -297,7 +297,10 @@ pub(crate) fn webfetch_recover_advice(hash: &str, tokens: usize, path: &std::pat
 /// or an unanchored prompt the native scoped summary is strictly better
 /// (MEASURED). The old outline+stash route is gone from this path: it
 /// never contained the answer and only ever bought a second turn.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate input of one decision, passed through from the caller"
+)]
 /// **The question is asked of the PAGE, not of the capped view.** `compact`
 /// is what is left after the hard cap (50 000 tokens, headings kept and bodies
 /// dropped); a term that lives only in a dropped body was searched for where

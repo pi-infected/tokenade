@@ -4,7 +4,10 @@
 //! an order that goes from the most structural to the most incidental, then
 //! renders them as text or JSON. A report that starts with the disk footprint
 //! and ends with "the hook is not installed" reads backwards.
-#![allow(unused_imports)]
+#![allow(
+    unused_imports,
+    reason = "split module: it keeps its parent's glob imports so its handlers and tests see the namespace they had before the split"
+)]
 mod audit;
 mod checks;
 mod stale_mcp;

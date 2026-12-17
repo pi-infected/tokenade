@@ -110,7 +110,7 @@ const ENGINE_STACK: usize = 16 * 1024 * 1024;
 /// against the other two constants, not to be read at run time. Annotated so
 /// the warning baseline stays meaningful — a permanently-unfixable warning
 /// trains the reader to skip the list, and that is how a real one gets missed.
-#[allow(dead_code)]
+#[cfg(test)]
 const WORST_US_PER_KB: usize = 400;
 
 /// Size ceiling, derived from [`BUDGET`] rather than guessed: admitting a page

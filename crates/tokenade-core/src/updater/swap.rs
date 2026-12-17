@@ -238,7 +238,10 @@ pub(crate) fn extract_and_swap_locked(
 /// apply an ad-hoc signature (`codesign --sign -`). A still-broken binary is
 /// caught by the caller's `--version` probe, which refuses the swap. No-op on
 /// non-macOS.
-#[allow(unused_variables)]
+#[cfg_attr(
+    not(target_os = "macos"),
+    allow(unused_variables, reason = "only macOS reads `path`")
+)]
 pub(crate) fn ensure_macos_runnable(path: &Path) {
     #[cfg(target_os = "macos")]
     {

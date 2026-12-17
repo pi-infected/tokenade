@@ -81,8 +81,6 @@ pub fn padding_is_decorative(text: &str) -> bool {
         return padding_is_decorative(&body);
     }
     let mut labelled_rows = 0usize;
-    #[allow(unused_assignments)]
-    let mut interior = 0usize;
     let mut total = 0usize;
     let mut column_lines = 0usize;
 
@@ -128,7 +126,7 @@ pub fn padding_is_decorative(text: &str) -> bool {
     // rewrite nevertheless reduces to one space. A decision that estimates what
     // another function will do ends up estimating something else; it is the
     // "single declarer" rule applied to a number.
-    interior = text
+    let interior = text
         .len()
         .saturating_sub(collapse_alignment_padding(text).len());
 

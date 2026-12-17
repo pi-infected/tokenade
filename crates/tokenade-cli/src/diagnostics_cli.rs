@@ -1,7 +1,10 @@
 //! Diagnostics + lifecycle-adjacent CLI commands: detect-competitors,
 //! detect, hooks/hooks-status/hooks-tail, discover, and the uninstall
 //! cleanup helpers (perform_cleanup, remove_*). Extracted from main.rs.
-#![allow(unused_imports)]
+#![allow(
+    unused_imports,
+    reason = "split module: it keeps its parent's glob imports so its handlers and tests see the namespace they had before the split"
+)]
 use crate::hooks::*;
 use crate::install::*;
 use crate::wrap::*;

@@ -27,10 +27,6 @@ use std::path::{Path, PathBuf};
 /// it is the default that diverges.
 const SEVERAL_READERS_ON_PURPOSE: &[(&str, &str)] = &[
     (
-        "TOKENADE_BENCH_EXE",
-        "the measurement harness: its library and its binaries",
-    ),
-    (
         "TOKENADE_CRASH_PROBE",
         "two DIFFERENT probes on the same variable: `abort` in `wrap`, `panic` in `filter`",
     ),

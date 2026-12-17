@@ -16,7 +16,7 @@ use super::*;
 /// blocks extracted from web pages or PDFs onto a blind 12-line window.
 /// **DECLARED RESERVE**, like this whole module: the `file-search` verb no
 /// longer exists and nothing writes to the store (see the `file_search` header).
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn chunk_file(path: &std::path::Path, text: &str) -> Vec<(usize, usize, String)> {
     match detect_language(path, text) {
         Some(lang) => chunk_ast(text, lang),

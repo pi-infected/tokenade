@@ -93,18 +93,6 @@ pub fn limit_nesting(html: &str) -> Cow<'_, str> {
     Cow::Owned(rewrite(html))
 }
 
-/// One open element: its name, and whether we emitted it. A suppressed element
-/// stays on the stack so its end tag can be suppressed with it.
-///
-/// Nothing constructs it any more — the rewriter above tracks the same state in
-/// a tuple. Kept because it names the two things that stack entry IS, which the
-/// tuple does not; annotated so it stops costing a warning on every build.
-#[allow(dead_code)]
-struct Open<'a> {
-    name: &'a str,
-    emitted: bool,
-}
-
 /// What the scanner found at a `<`.
 enum Tag<'a> {
     /// A comment, doctype or processing instruction — copied, never counted.

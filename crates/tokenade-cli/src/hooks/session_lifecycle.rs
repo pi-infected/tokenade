@@ -1,4 +1,7 @@
-#![allow(unused_imports)]
+#![allow(
+    unused_imports,
+    reason = "split module: it keeps its parent's glob imports so its handlers and tests see the namespace they had before the split"
+)]
 //! Session/PreCompact/UserPrompt lifecycle hook handlers, split out of the
 //! monolithic `hooks.rs` (mechanical module split, no behaviour change).
 //! Wired back into the `hooks` namespace by mod.rs via `pub(crate) use session_lifecycle::*;`.

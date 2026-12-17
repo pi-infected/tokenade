@@ -2,8 +2,6 @@
 //! query expansion, French stemming, and a home-made BM25 used only to
 //! compare two LEVELS of chunking with the same implementation.
 
-#[allow(unused_imports)]
-use super::*;
 use std::collections::HashMap;
 use std::path::Path;
 use tokenade_core::semantic;

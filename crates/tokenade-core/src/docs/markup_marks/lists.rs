@@ -467,7 +467,10 @@ fn ooxml_level_formats(
 /// it belongs to and whether that start comes from a `startOverride`. Two hops:
 /// `w:num` links the identifier the paragraph cites to a `w:abstractNum`,
 /// which carries the levels.
-#[allow(clippy::type_complexity)]
+#[allow(
+    clippy::type_complexity,
+    reason = "tuple read in one place, right below; a named type would add a definition for a single use"
+)]
 pub(in crate::docs) fn ooxml_level_details(
     numbering_xml: &str,
 ) -> std::collections::HashMap<String, (String, Option<String>, Option<usize>, String, bool)> {

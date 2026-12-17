@@ -1,4 +1,8 @@
 # Tokenade — what's new
+## Unreleased
+- Reading `.docx`, `.xlsx`, `.pptx`, `.epub` and other zip-based documents now uses `zip` 9 and `calamine` 0.40, which fix published vulnerabilities in the archive reader (RUSTSEC-2026-0367, -0368, -0369, -0429, -0436). The new reader also refuses an archive entry that expands past the size it declares, on top of Tokenade's own decompression budget.
+- Dependencies with published advisories or withdrawn versions updated: `tokio` (an unsound constructor), `quinn-proto`, `cookie`, `url`, `chacha20`, `pin-project-lite`, `spin`.
+- The release workflow no longer lets a cache be restored into the build that publishes signed binaries.
 ## 2.0.17
 - `tokenade install --only <agent>` now limits everything Tokenade writes to that agent, on this run and on every later self-repair. The hooks were already limited; the rest was not. A Codex-only install still got the Tokenade lesson in the global rule files of every other agent on the machine (`GEMINI.md`, `~/.pi/agent/AGENTS.md`, `~/.factory/AGENTS.md`, Cline rules, Copilot instructions), and it came back after being deleted, even after a plain `tokenade --version`. It also got the other agents' project rule files in each repository (`.hermes.md`, `.github/copilot-instructions.md`, `.cursorrules`, …), the MCP servers in their configs wrapped, the savings ticker in their status line, and the local LLM proxy set up for them after an upgrade. Now each of those is written only for the chosen agent. In a project, `AGENTS.md` is still written, and `CLAUDE.md` only when the chosen agent is Claude Code or T3 Code. Files written for other agents by earlier versions are left in place, not removed (#19).
 ## 2.0.16

@@ -618,7 +618,6 @@ Increase the statement_timeout setting to resolve the migration hang.\n\
 # Billing\n\
 Invoices are generated on the first day of each month in euros.\n\
 A late invoice payment incurs a two percent monthly surcharge.\n";
-    #[allow(unused_imports)]
     use crate::disclose::*;
 
     /// Over a record stream the answer must arrive NEAR THE TOP and small.

@@ -86,7 +86,7 @@ fn no_test_is_ignored_without_saying_why() {
 #[test]
 fn no_dead_code_allowance_is_silent() {
     let mut silent: Vec<String> = Vec::new();
-    let mut reasoned = 0usize;
+    let mut swept = 0usize;
     let mut stack = vec![crates_dir()];
     while let Some(d) = stack.pop() {
         for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
@@ -109,9 +109,12 @@ fn no_dead_code_allowance_is_silent() {
             let Ok(s) = std::fs::read_to_string(&p) else {
                 continue;
             };
+            swept += 1;
             let lines: Vec<&str> = s.lines().collect();
             for (i, line) in lines.iter().enumerate() {
                 let t = line.trim();
+                // `#[allow(dead_code, reason = "…")]` carries its reason inline
+                // (clippy's `allow_attributes_without_reason`): never matched here.
                 if t != concat!("#[allow(dead", "_code)]")
                     && t != concat!("#![allow(dead", "_code)]")
                 {
@@ -134,9 +137,7 @@ fn no_dead_code_allowance_is_silent() {
                     }
                     break prev.starts_with("//");
                 };
-                if has_reason {
-                    reasoned += 1;
-                } else {
+                if !has_reason {
                     let rel = p.strip_prefix(crates_dir()).unwrap_or(&p);
                     silent.push(format!("    {}:{}", rel.display(), i + 1));
                 }
@@ -144,8 +145,8 @@ fn no_dead_code_allowance_is_silent() {
         }
     }
     assert!(
-        reasoned >= 25,
-        "only {reasoned} reasoned allowances read — the sweep got lost"
+        swept >= 500,
+        "only {swept} Rust files read — the sweep got lost"
     );
     assert!(
         silent.is_empty(),

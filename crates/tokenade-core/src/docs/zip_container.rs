@@ -62,9 +62,7 @@ pub(crate) fn format_from_zip_seek<R: std::io::Read + std::io::Seek>(reader: R) 
             }
         }
     }
-    let names: Vec<String> = entry_names(&zip)
-        .into_iter()
-        .collect();
+    let names: Vec<String> = entry_names(&zip).into_iter().collect();
     let has = |p: &str| names.iter().any(|n| n == p);
     let any_under = |p: &str| names.iter().any(|n| n.starts_with(p));
     if has("word/document.xml") {

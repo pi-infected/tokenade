@@ -21,7 +21,7 @@ use super::*;
 /// that moving the URLs out of the running text saved −302 bytes and dropped
 /// the richness ratchet from 1.0000 to 0.7122. Kept WITH its measurement, so
 /// that nobody ports it again.
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn linkify_to_citations(md: &str) -> String {
     let link_re = re(r"\[([^\]]+)\]\(([^)]+)\)");
     let matches: Vec<_> = link_re.captures_iter(md).collect();

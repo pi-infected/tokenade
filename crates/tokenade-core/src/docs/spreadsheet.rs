@@ -137,7 +137,7 @@ pub(super) fn extract_xls(bytes: &[u8]) -> String {
                 }
             }
             if let calamine::Sheets::Xls(xls) = &wb {
-                if let Some(merges) = xls.worksheet_merge_cells(&name) {
+                if let Ok(merges) = xls.merge_cells_by_sheet_name(&name) {
                     let index: std::collections::HashMap<usize, usize> =
                         (0..rows.len()).map(|i| (row0 + i, i)).collect();
                     let regions = merges.iter().filter_map(|d| {

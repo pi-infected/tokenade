@@ -164,7 +164,6 @@ fn reject_blank_positional(a: &str, cmd: &str, positional_name: &str) -> Result<
 }
 
 /// return type stable across all `single_positional` callers).
-#[allow(dead_code)]
 pub(crate) fn validate_single_positional_with_values(
     rest: &[String],
     cmd: &str,

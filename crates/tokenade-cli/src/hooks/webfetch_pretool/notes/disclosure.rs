@@ -378,36 +378,6 @@ pub(crate) fn provenance_for_body<'a>(prefix: &'a str, body: &str) -> std::borro
     std::borrow::Cow::Borrowed(prefix)
 }
 
-/// True when `web::distill_text` would have sent this body down the JSON
-/// outline path.
-///
-/// Deliberately mirrors that function's decision verbatim (content-type OR a
-/// `{`/`[` first char, AND it actually parses) rather than re-deciding: the
-/// recovery pointer must be attached exactly when records were dropped, and
-/// never on an HTML body that merely starts with a brace.
-/// **Not currently called.** It was written as the mirror described above and
-/// the path that would use it took another shape; the doc says what it is FOR,
-/// which read as a description of live behaviour. Left in place because the
-/// decision it encodes is still the right one if that pointer is ever attached
-/// here — but nobody should read the paragraphs above as a statement about what
-/// the product does today.
-#[allow(dead_code)]
-pub(crate) fn body_took_the_json_outline(body: &str, ct: Option<&str>) -> bool {
-    let ct_json = ct
-        .map(|c| {
-            let mime = c
-                .split(';')
-                .next()
-                .unwrap_or("")
-                .trim()
-                .to_ascii_lowercase();
-            mime == "application/json" || mime.ends_with("+json")
-        })
-        .unwrap_or(false);
-    (ct_json || body.trim_start().starts_with(['{', '[']))
-        && serde_json::from_str::<serde_json::Value>(body).is_ok()
-}
-
 /// What the hook needs from a WebFetch call once every reason to leave it to
 /// native has been ruled out. Borrows `parsed` so the rest of the pipeline
 /// keeps the `&str` it always had.

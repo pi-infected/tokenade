@@ -1,6 +1,9 @@
 //! Per-format compaction command handlers (`tokenade web|csv|json|yaml|
 //! logs|...|snapshot`). Leaf commands extracted from main.rs (refactor).
-#![allow(unused_imports)]
+#![allow(
+    unused_imports,
+    reason = "split module: it keeps its parent's glob imports so its handlers and tests see the namespace they had before the split"
+)]
 mod nudges;
 mod web_batch;
 use crate::wrap::*;

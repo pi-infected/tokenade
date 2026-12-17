@@ -437,7 +437,7 @@ fn attributable_share(after: Reminder, d: usize) -> f64 {
 /// total from `lifetime_models_by_day` (see `digest_all_agents`), so nothing
 /// calls this per-session read any more. It stays because it answers
 /// a question the aggregate does not ask: what THIS session produced.
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn session_output_tokens(transcript_path: &Path) -> u64 {
     session_estimate(transcript_path).0
 }

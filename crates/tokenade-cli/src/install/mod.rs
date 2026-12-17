@@ -2,7 +2,10 @@
 //! Extracted from main.rs (refactor split). Descendant module → can read
 //! private crate-root items; moved items are pub(crate) so the root + sibling
 //! modules can call them.
-#![allow(unused_imports)]
+#![allow(
+    unused_imports,
+    reason = "split module: it keeps its parent's glob imports so its handlers and tests see the namespace they had before the split"
+)]
 use crate::hooks::*;
 use crate::wrap::*;
 use crate::*;

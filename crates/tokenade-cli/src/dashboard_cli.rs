@@ -1,6 +1,9 @@
 //! Dashboard / gain / statusline CLI commands (`tokenade dashboard|gain|
 //! statusline` + webdash payload). Extracted from main.rs (refactor).
-#![allow(unused_imports)]
+#![allow(
+    unused_imports,
+    reason = "split module: it keeps its parent's glob imports so its handlers and tests see the namespace they had before the split"
+)]
 mod statusline;
 mod webdash_payload;
 use crate::wrap::*;

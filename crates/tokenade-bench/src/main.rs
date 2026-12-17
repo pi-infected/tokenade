@@ -65,7 +65,10 @@ fn measure(input: &str, compact: fn(&str) -> (String, Savings)) -> (String, Savi
     (out, sav, st.elapsed().as_millis())
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate input of one decision, passed through from the caller"
+)]
 fn record(
     results: &mut Vec<RunResult>,
     task: &str,

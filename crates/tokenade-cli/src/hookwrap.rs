@@ -1,6 +1,9 @@
 //! `tokenade hookwrap` PostToolUse dispatcher + bypass helpers + read/edit
 //! post-tool handlers. Extracted from main.rs (refactor split).
-#![allow(unused_imports)]
+#![allow(
+    unused_imports,
+    reason = "split module: it keeps its parent's glob imports so its handlers and tests see the namespace they had before the split"
+)]
 use crate::hooks::*;
 use crate::install::*;
 use crate::wrap::*;

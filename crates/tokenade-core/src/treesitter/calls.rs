@@ -9,7 +9,10 @@ use super::*;
 /// Variant of [`walk`] that also harvests call edges. Threads
 /// `current_caller` through recursion so each call site is tagged
 /// with the function/method that contains it.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate input of one decision, passed through from the caller"
+)]
 pub(super) fn walk_with_calls(
     node: Node<'_>,
     src: &[u8],

@@ -309,7 +309,10 @@ impl Caps {
     };
 }
 
-#[allow(clippy::type_complexity)]
+#[allow(
+    clippy::type_complexity,
+    reason = "tuple read in one place, right below; a named type would add a definition for a single use"
+)]
 fn build(
     files_sorted: &[(&String, &Vec<(u32, String)>)],
     total_matches: usize,
@@ -360,7 +363,10 @@ fn build(
     }
 }
 
-#[allow(clippy::type_complexity)]
+#[allow(
+    clippy::type_complexity,
+    reason = "tuple read in one place, right below; a named type would add a definition for a single use"
+)]
 fn render(
     files_sorted: &[(&String, &Vec<(u32, String)>)],
     total_matches: usize,

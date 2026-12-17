@@ -731,9 +731,8 @@ fn kill_tree(child: &mut std::process::Child) {
         unsafe {
             libc_kill(-pid, 9);
         }
-        return;
     }
-    #[allow(unreachable_code)]
+    #[cfg(not(unix))]
     {
         let _ = child.kill();
     }

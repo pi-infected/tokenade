@@ -42,7 +42,10 @@ pub(crate) const fn pkg_credited(
 /// Currently UNUSED by [`TABLE`], and that is the point — every row is measured
 /// today. It stays because the next uncovered agent will need it, and because
 /// the alternative to a labelled guess is an unlabelled one.
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "no row borrows a peer value today; the next unmeasured agent will"
+)]
 pub(crate) const fn peer(limit: Limit, because: &'static str) -> Cap {
     Cap {
         limit,

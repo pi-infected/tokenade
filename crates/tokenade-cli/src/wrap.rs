@@ -2,7 +2,10 @@
 //! (ShellKind, spawn_wrapped, fail-open logging, bypass nudges). Extracted
 //! from main.rs (refactor split). Holds several cross-module helpers
 //! (hook_disabled_by_env) used by the hook modules.
-#![allow(unused_imports)]
+#![allow(
+    unused_imports,
+    reason = "split module: it keeps its parent's glob imports so its handlers and tests see the namespace they had before the split"
+)]
 mod bypass;
 mod dedup;
 mod range_read;

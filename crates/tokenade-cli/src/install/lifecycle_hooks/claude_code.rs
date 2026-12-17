@@ -292,7 +292,10 @@ pub(crate) fn install_claude_code_websearch_post_hook(
 /// idempotence label). It served ONE caller and serves two since the MCP
 /// hook; writing the same hundred lines a second time would have made the
 /// two diverge at the first fix.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate input of one decision, passed through from the caller"
+)]
 pub(crate) fn install_claude_code_posttool_hook(
     root: &Path,
     exe: &str,

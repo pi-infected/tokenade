@@ -5,6 +5,7 @@
 //! must count once — so the deduplication key is the normalised address, not
 //! the title.
 
+#[cfg(test)]
 use super::*;
 
 /// Reciprocal Rank Fusion (searxng-rust, MIT). `score = Σ 1/(60 + (rank+1))`,
@@ -13,7 +14,7 @@ use super::*;
 /// **DECLARED RESERVE**: one of the three comparison formulas. The product
 /// applies a different one; these stay because their value lies in being
 /// COMPARABLE, and a removed formula can no longer be compared.
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn rank_rrf(per_engine: &[Vec<serp::Result>]) -> Vec<serp::Result> {
     let mut acc: std::collections::HashMap<String, (f64, usize, serp::Result)> =
         std::collections::HashMap::new();
@@ -46,7 +47,7 @@ pub(crate) fn rank_rrf(per_engine: &[Vec<serp::Result>]) -> Vec<serp::Result> {
 /// (our engine weights are all 1, so `weight = engine_count`), then
 /// `score = Σ_positions weight/position`. Agreement is quadratic, no `k` damping.
 /// **DECLARED RESERVE**: see [`rank_rrf`].
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn rank_searxng(per_engine: &[Vec<serp::Result>]) -> Vec<serp::Result> {
     let mut acc: std::collections::HashMap<String, (usize, f64, usize, serp::Result)> =
         std::collections::HashMap::new();
@@ -81,7 +82,7 @@ pub(crate) fn rank_searxng(per_engine: &[Vec<serp::Result>]) -> Vec<serp::Result
 /// ddgs (MIT). `100·agreement + 50·(host has wikipedia.org) + 20·(query token in
 /// title) + 10·(query token in body)`.
 /// **DECLARED RESERVE**: see [`rank_rrf`].
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn rank_ddgs(per_engine: &[Vec<serp::Result>], query: &str) -> Vec<serp::Result> {
     let needles = needles_for(query);
     let mut acc: std::collections::HashMap<String, (usize, usize, serp::Result)> =

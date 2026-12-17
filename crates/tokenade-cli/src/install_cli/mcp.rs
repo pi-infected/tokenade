@@ -7,7 +7,10 @@
 
 use super::*;
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate input of one decision, passed through from the caller"
+)]
 /// What one `tokenade install` run was asked to do.
 ///
 /// These twelve values were twelve positional parameters — five of them

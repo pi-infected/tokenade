@@ -109,7 +109,7 @@ pub fn skeleton_yaml(text: &str) -> String {
 /// **DECLARED RESERVE**: the variant that COUNTS. The dispatcher calls the
 /// bare form; this one exists for the caller that must report, and all three
 /// formats carry it together so that none is the exception.
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn skeleton_yaml_with_savings(text: &str) -> (String, crate::Savings) {
     let before = tokenizer::estimate(text);
     let s = skeleton_yaml(text);
@@ -191,7 +191,7 @@ pub fn skeleton_markdown(text: &str) -> String {
 }
 
 /// **DECLARED RESERVE**: see [`skeleton_yaml_with_savings`].
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn skeleton_markdown_with_savings(text: &str) -> (String, crate::Savings) {
     let before = tokenizer::estimate(text);
     let s = skeleton_markdown(text);
@@ -255,7 +255,7 @@ pub fn skeleton_terraform(text: &str) -> String {
 }
 
 /// **DECLARED RESERVE**: see [`skeleton_yaml_with_savings`].
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn skeleton_terraform_with_savings(text: &str) -> (String, crate::Savings) {
     let before = tokenizer::estimate(text);
     let s = skeleton_terraform(text);

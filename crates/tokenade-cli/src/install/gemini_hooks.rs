@@ -1,4 +1,7 @@
-#![allow(unused_imports)]
+#![allow(
+    unused_imports,
+    reason = "split module: it keeps its parent's glob imports so its handlers and tests see the namespace they had before the split"
+)]
 //! Mechanical module split of install.rs (no behaviour change). Wired
 //! back into the `install` namespace by mod.rs via `pub(crate) use <name>::*;`.
 use super::*;

@@ -76,7 +76,7 @@ pub fn cascade_paths(start: &Path, home: Option<&Path>) -> Vec<PathBuf> {
 /// Claude Code's cascade today. The other agents' table is
 /// kept because it is the SURVEY of their conventions — redoing it costs
 /// a read of each agent, keeping it costs 200 lines.
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn rules_files_for_agent(
     agent: &crate::detect::Agent,
     start: &Path,

@@ -51,7 +51,7 @@ pub(crate) fn chunk_lines(text: &str) -> Vec<(usize, usize, String)> {
 /// just means we fall back to the fixed window.
 /// **DECLARED RESERVE**: only `expand_to_balanced_region`, itself in
 /// reserve, uses it.
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn strip_noise(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
     let mut chars = line.chars().peekable();
@@ -102,7 +102,7 @@ pub(crate) fn strip_noise(line: &str) -> String {
 /// enclosing block.
 /// **DECLARED RESERVE**, like this whole module: no caller left since the
 /// `file-search` verb was removed.
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn expand_to_balanced_region(
     content: &str,
     line_start: usize,

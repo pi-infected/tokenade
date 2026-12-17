@@ -360,7 +360,7 @@ impl LedgerScan {
 /// **DECLARED RESERVE.** The ledger scan now reads its rows through its own
 /// path; this function is the PURE half, kept because it is the only form
 /// testable without writing a file.
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn scan_row(scan: &mut LedgerScan, v: &serde_json::Value, window_cutoff: u64) {
     scan_row_windowed(scan, v, window_cutoff, 0);
 }

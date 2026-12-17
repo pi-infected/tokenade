@@ -1,7 +1,10 @@
 //! Feature commands: judge, read-mode, pack, review-context, mcp-stats,
 //! mistake, disclose, turn-summary, receipt, cache-note, measure, execute
 //! (+ their repo-walk/skill helpers). Extracted from main.rs.
-#![allow(unused_imports)]
+#![allow(
+    unused_imports,
+    reason = "split module: it keeps its parent's glob imports so its handlers and tests see the namespace they had before the split"
+)]
 mod add_compactor;
 mod execute;
 mod judge_cli;

@@ -270,7 +270,7 @@ pub(crate) fn sheet_tables(bytes: &[u8], fmt: Format) -> Option<Vec<(String, Vec
                     })
                     .collect();
                 let mut paths: Vec<String> = crate::docs::zip_container::entry_names(&zip)
-        .into_iter()
+                    .into_iter()
                     .filter(|n| n.starts_with("xl/worksheets/sheet") && n.ends_with(".xml"))
                     .collect();
                 paths.sort_by_key(|n| (slide_number(n), n.clone()));

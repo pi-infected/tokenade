@@ -332,7 +332,7 @@ pub fn truncate_to_max_tokens(html: &str, max_input_tokens: usize) -> &str {
 /// **DECLARED RESERVE.** Bounding now happens UPSTREAM, on the fetched bytes,
 /// so nobody calls the budgeted variant any more. It stays because it is the
 /// only one that tells the rendering it was TRUNCATED.
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn html_to_markdown_capped(
     html: &str,
     max_input_tokens: usize,

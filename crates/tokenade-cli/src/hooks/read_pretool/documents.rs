@@ -193,7 +193,10 @@ pub(crate) fn serve_document_text(
 ///
 /// `Some(rc)` = answered here. `None` = this format was not served (native-PDF
 /// passthrough, extraction failure, …) and the caller should keep looking.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate input of one decision, passed through from the caller"
+)]
 pub(crate) fn serve_extracted_document(
     parsed: &serde_json::Value,
     file_path: &str,
@@ -246,7 +249,10 @@ pub(crate) fn serve_extracted_document(
 
 /// A file whose bytes are AUDIO or VIDEO: answer with what it IS and how to ask
 /// what is SAID in it (~100 tokens), never with its bytes.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate input of one decision, passed through from the caller"
+)]
 pub(crate) fn serve_media_summary(
     parsed: &serde_json::Value,
     file_path: &str,
@@ -322,7 +328,10 @@ pub(crate) fn serve_media_summary(
 /// Never yields content to the caller: every path here answers the agent
 /// directly (extracted document, media summary, or passthrough) and returns
 /// `Err(0)` so the hook stops.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate input of one decision, passed through from the caller"
+)]
 pub(crate) fn serve_non_text_file(
     parsed: &serde_json::Value,
     file_path: &str,

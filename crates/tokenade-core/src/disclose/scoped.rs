@@ -71,7 +71,7 @@ pub const MAX_SCOPED_PROMPTS: usize = 128;
 /// Value-only view of [`split_scoped_prompts_counted`], kept for the tests
 /// that cover the split itself. `cargo build` calls it dead because it does
 /// not compile the test cfg.
-#[allow(dead_code)]
+#[cfg(test)]
 pub(super) fn split_scoped_prompts(prompt: &str) -> Vec<String> {
     split_scoped_prompts_counted(prompt).0
 }

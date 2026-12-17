@@ -1,6 +1,9 @@
 //! Code-intelligence CLI commands: expand-ref/search-stash/expand-fold +
 //! query/impact/map/skeleton. Extracted from main.rs (refactor split).
-#![allow(unused_imports)]
+#![allow(
+    unused_imports,
+    reason = "split module: it keeps its parent's glob imports so its handlers and tests see the namespace they had before the split"
+)]
 mod args;
 pub(crate) mod expand_ref;
 mod output;

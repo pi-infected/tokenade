@@ -274,7 +274,7 @@ fn table_exists(conn: &rusqlite::Connection, name: &str) -> bool {
 /// hash that appears in `§ref:HASH§` markers.
 /// **DECLARED RESERVE**, like this whole module: nothing indexes any more, so
 /// nothing has a hash to match against a `§ref:HASH§`.
-#[allow(dead_code)]
+#[cfg(test)]
 pub(crate) fn hash_file(content: &str) -> String {
     crate::dedup_ref::hash_content(content.as_bytes())
 }

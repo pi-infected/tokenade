@@ -64,7 +64,10 @@ pub(crate) fn query_db<T>(
 }
 
 /// Fold one session's totals into the per-cwd aggregate.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate input of one decision, passed through from the caller"
+)]
 pub(crate) fn add(
     by_cwd: &mut HashMap<String, ProjectUsage>,
     cwd: String,

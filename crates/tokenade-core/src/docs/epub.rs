@@ -226,9 +226,7 @@ fn first_line_is(text: &str, title: &str) -> bool {
 pub(super) fn epub_reading_order<R: std::io::Read + std::io::Seek>(
     zip: &mut ZipArchive<R>,
 ) -> Vec<String> {
-    let entries: Vec<String> = super::zip_container::entry_names(zip)
-        .into_iter()
-        .collect();
+    let entries: Vec<String> = super::zip_container::entry_names(zip).into_iter().collect();
     let is_chapter =
         |n: &String| n.ends_with(".xhtml") || n.ends_with(".html") || n.ends_with(".htm");
     let ordered = (|| {
