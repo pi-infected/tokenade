@@ -738,7 +738,7 @@ fn run_hook_as(
 /// says how to turn them off.
 #[test]
 fn an_install_without_a_terminal_asks_nothing_and_says_how_to_turn_updates_off() {
-    let h = tempfile::tempdir().unwrap();
+    let h = TempHome::new("auto-update-unattended");
     let (out, err, code) = run(&["install"], h.path());
     assert_eq!(code, 0, "install failed:\n{out}\n{err}");
     let all = format!("{out}\n{err}");
