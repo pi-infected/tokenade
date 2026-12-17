@@ -494,8 +494,8 @@ pub(super) fn extract_glob<R: std::io::Read + std::io::Seek>(
     schema: Schema,
     declared: &[String],
 ) -> String {
-    let mut names: Vec<String> = (0..zip.len())
-        .filter_map(|i| zip.by_index(i).ok().map(|f| f.name().to_string()))
+    let mut names: Vec<String> = super::zip_container::entry_names(zip)
+        .into_iter()
         .filter(|n| n.starts_with(prefix) && n.ends_with(suffix))
         .collect();
     // Numeric, not lexicographic: slide10 must not sort before slide2 — a deck

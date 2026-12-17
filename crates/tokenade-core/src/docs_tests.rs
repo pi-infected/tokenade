@@ -1777,6 +1777,25 @@ pub(crate) mod tests {
     /// to skip work. Real producers never do this; an attacker does.
     fn make_lying_deck(slides: usize, each: usize) -> Vec<u8> {
         const DECLARED: u32 = 1024;
+        let (mut buf, real) = make_deck(slides, each);
+        // Rewrite the uncompressed size in every CENTRAL DIRECTORY record
+        // (`PK\x01\x02`, field at +24). The local headers keep the truth, which
+        // is what makes this a lie rather than a corrupt file.
+        let mut i = 0usize;
+        while i + 28 <= buf.len() {
+            if &buf[i..i + 4] == b"PK\x01\x02"
+                && u32::from_le_bytes(buf[i + 24..i + 28].try_into().unwrap()) == real
+            {
+                buf[i + 24..i + 28].copy_from_slice(&DECLARED.to_le_bytes());
+            }
+            i += 1;
+        }
+        buf
+    }
+
+    /// A truthful deck: `slides` parts of `each` bytes, sizes declared as they
+    /// are. Returns the archive and the size of one part.
+    fn make_deck(slides: usize, each: usize) -> (Vec<u8>, u32) {
         let mut buf = Vec::new();
         let body = "A".repeat(each);
         let part = format!(
@@ -1792,20 +1811,7 @@ pub(crate) mod tests {
             }
             w.finish().unwrap();
         }
-        // Rewrite the uncompressed size in every CENTRAL DIRECTORY record
-        // (`PK\x01\x02`, field at +24). The local headers keep the truth, which
-        // is what makes this a lie rather than a corrupt file.
-        let real = part.len() as u32;
-        let mut i = 0usize;
-        while i + 28 <= buf.len() {
-            if &buf[i..i + 4] == b"PK\x01\x02"
-                && u32::from_le_bytes(buf[i + 24..i + 28].try_into().unwrap()) == real
-            {
-                buf[i + 24..i + 28].copy_from_slice(&DECLARED.to_le_bytes());
-            }
-            i += 1;
-        }
-        buf
+        (buf, part.len() as u32)
     }
 
     /// The budget is the ARCHIVE's, not each entry's.
@@ -1837,7 +1843,9 @@ pub(crate) mod tests {
 
         // Anti-vacuity: a deck that fits must still come back whole. A bound
         // that refused everything would pass the assertion above.
-        let honest = make_lying_deck(2, 128 * 1024);
+        // Since zip 9 the archive reader itself refuses an entry that expands
+        // past its declared size, so the honest deck must declare the truth.
+        let (honest, _) = make_deck(2, 128 * 1024);
         let out = extract(&honest, Format::Pptx);
         assert!(
             out.len() > 128 * 1024,

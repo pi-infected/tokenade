@@ -62,8 +62,8 @@ pub(crate) fn format_from_zip_seek<R: std::io::Read + std::io::Seek>(reader: R) 
             }
         }
     }
-    let names: Vec<String> = (0..zip.len())
-        .filter_map(|i| zip.by_index(i).ok().map(|f| f.name().to_string()))
+    let names: Vec<String> = entry_names(&zip)
+        .into_iter()
         .collect();
     let has = |p: &str| names.iter().any(|n| n == p);
     let any_under = |p: &str| names.iter().any(|n| n.starts_with(p));
@@ -137,6 +137,14 @@ thread_local! {
     /// apart. Thread-local because a batch extracts in parallel and each
     /// document is entitled to its own budget, not a share of one.
     static ZIP_BUDGET_LEFT: std::cell::Cell<u64> = const { std::cell::Cell::new(MAX_ZIP_TOTAL_BYTES) };
+}
+
+/// Entry names in archive order. A name that is not valid UTF-8 is skipped:
+/// nothing downstream can match it against a known path anyway.
+pub(crate) fn entry_names<R: std::io::Read + std::io::Seek>(zip: &ZipArchive<R>) -> Vec<String> {
+    zip.file_names()
+        .filter_map(|n| n.ok().map(std::borrow::Cow::into_owned))
+        .collect()
 }
 
 /// Open a document container, refusing one that declares more expansion than

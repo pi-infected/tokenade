@@ -5,6 +5,7 @@ FROM ghcr.io/charmbracelet/vhs:v0.12.1
 # Same uid as the recording user, so the mounted Claude Code login is readable.
 ARG UID=1000
 RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends nodejs npm python3-pytest git less \
  && rm -rf /var/lib/apt/lists/* \
  && npm install -g @anthropic-ai/claude-code \

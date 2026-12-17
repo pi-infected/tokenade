@@ -703,7 +703,7 @@ fn probe_documents(home: &Path) -> Verdict {
         return Verdict::Unproven("could not create the fixture");
     };
     let mut z = zip::ZipWriter::new(f);
-    let opts: zip::write::FileOptions<'_, ()> =
+    let opts: zip::write::SimpleFileOptions =
         zip::write::FileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     let ok = z
         .start_file("word/document.xml", opts)

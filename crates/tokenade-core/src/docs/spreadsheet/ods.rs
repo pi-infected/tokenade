@@ -269,8 +269,8 @@ pub(crate) fn sheet_tables(bytes: &[u8], fmt: Format) -> Option<Vec<(String, Vec
                         Some((decode_entities(&name), hidden))
                     })
                     .collect();
-                let mut paths: Vec<String> = (0..zip.len())
-                    .filter_map(|i| zip.by_index(i).ok().map(|f| f.name().to_string()))
+                let mut paths: Vec<String> = crate::docs::zip_container::entry_names(&zip)
+        .into_iter()
                     .filter(|n| n.starts_with("xl/worksheets/sheet") && n.ends_with(".xml"))
                     .collect();
                 paths.sort_by_key(|n| (slide_number(n), n.clone()));
@@ -324,8 +324,8 @@ pub(crate) fn formula_patterns(bytes: &[u8], fmt: Format) -> Option<String> {
         return None;
     }
     let mut zip = ZipArchive::new(Cursor::new(bytes)).ok()?;
-    let paths: Vec<String> = (0..zip.len())
-        .filter_map(|i| zip.by_index(i).ok().map(|f| f.name().to_string()))
+    let paths: Vec<String> = crate::docs::zip_container::entry_names(&zip)
+        .into_iter()
         .filter(|n| n.starts_with("xl/worksheets/sheet") && n.ends_with(".xml"))
         .collect();
     let cell_re = re(r#"(?s)<c\b([^>]*)>(.*?)</c>"#);

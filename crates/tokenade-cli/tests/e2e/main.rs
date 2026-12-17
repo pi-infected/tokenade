@@ -513,7 +513,7 @@ fn tiny_docx(body_text: &str) -> Vec<u8> {
     let mut buf = Vec::new();
     {
         let mut z = zip::ZipWriter::new(std::io::Cursor::new(&mut buf));
-        let o: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default();
+        let o = zip::write::SimpleFileOptions::default();
         z.start_file("[Content_Types].xml", o).unwrap();
         z.write_all(br#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#).unwrap();
         z.start_file("word/document.xml", o).unwrap();

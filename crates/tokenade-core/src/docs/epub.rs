@@ -32,8 +32,8 @@ pub(super) fn extract_epub<R: std::io::Read + std::io::Seek>(zip: &mut ZipArchiv
     let nav_titles: std::collections::HashSet<String> = toc.values().map(|t| squeeze(t)).collect();
     let declared_nav = epub_declared_nav(zip);
     // The classes the book's style sheets hide (`css.rs`).
-    let stylesheets: Vec<String> = (0..zip.len())
-        .filter_map(|i| zip.by_index(i).ok().map(|f| f.name().to_string()))
+    let stylesheets: Vec<String> = super::zip_container::entry_names(zip)
+        .into_iter()
         .filter(|n| n.to_ascii_lowercase().ends_with(".css"))
         .collect();
     let mut hidden_classes = std::collections::HashSet::new();
@@ -226,8 +226,8 @@ fn first_line_is(text: &str, title: &str) -> bool {
 pub(super) fn epub_reading_order<R: std::io::Read + std::io::Seek>(
     zip: &mut ZipArchive<R>,
 ) -> Vec<String> {
-    let entries: Vec<String> = (0..zip.len())
-        .filter_map(|i| zip.by_index(i).ok().map(|f| f.name().to_string()))
+    let entries: Vec<String> = super::zip_container::entry_names(zip)
+        .into_iter()
         .collect();
     let is_chapter =
         |n: &String| n.ends_with(".xhtml") || n.ends_with(".html") || n.ends_with(".htm");
@@ -304,8 +304,8 @@ pub(super) fn epub_toc_titles<R: std::io::Read + std::io::Seek>(
     zip: &mut ZipArchive<R>,
 ) -> std::collections::HashMap<String, String> {
     let mut out: std::collections::HashMap<String, String> = Default::default();
-    let Some(ncx_path) = (0..zip.len())
-        .filter_map(|i| zip.by_index(i).ok().map(|f| f.name().to_string()))
+    let Some(ncx_path) = super::zip_container::entry_names(zip)
+        .into_iter()
         .find(|n| n.ends_with(".ncx"))
     else {
         return out;

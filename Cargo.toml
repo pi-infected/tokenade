@@ -31,7 +31,7 @@ regex = "1"
 # Lightweight ZIP reader (Office Open XML containers: docx/xlsx/pptx, odt, epub).
 # Default features disabled to avoid pulling in optional codecs; we only need
 # DEFLATE (which is baked in) and STORED.
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 # Pure-Rust PDF text extraction (MIT). Heavier than the rest of the stack
 # (~5 MB compiled) but PDF is a mission-priority case for Claude Code.
 pdf-extract = "0.12"
@@ -125,7 +125,7 @@ base64 = "0.22"
 # lean; resize lives in core `image`.
 # Legacy Office spreadsheets (.xls BIFF, .xlsb). Pure Rust: no runtime binary,
 # so it works on every platform we ship — unlike a libreoffice shell-out.
-calamine = { version = "0.26", default-features = false, features = ["dates"] }
+calamine = { version = "0.40", default-features = false, features = ["dates"] }
 cfb = { version = "0.15", default-features = false }
 image = { version = "0.25", default-features = false, features = [
     # Decode+re-encode set. Wider than png/jpeg because an image the agent
