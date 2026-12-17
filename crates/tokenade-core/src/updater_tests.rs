@@ -654,3 +654,130 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod the_user_decides_on_auto_update {
+    use super::*;
+
+    fn home() -> crate::platform::ScratchHome {
+        crate::platform::ScratchHome::new("auto-update-consent")
+    }
+
+    // qcheck-test: family=functional item=405 covers=updater/2
+    #[test]
+    fn an_interactive_install_asks_once_and_records_the_answer() {
+        assert!(install_asks(Consent::Unset, InstallFlag::None, true));
+        assert_eq!(consent_after_install(Consent::Unset, InstallFlag::None, true, Some("")), Ok(Consent::On));
+        assert_eq!(consent_after_install(Consent::Unset, InstallFlag::None, true, Some("n")), Ok(Consent::Off));
+        // Answered once: never asked again, whatever the recorded answer.
+        assert!(!install_asks(Consent::On, InstallFlag::None, true));
+        assert!(!install_asks(Consent::Off, InstallFlag::None, true));
+        assert_eq!(consent_after_install(Consent::Off, InstallFlag::None, true, None), Ok(Consent::Off));
+    }
+
+    // qcheck-test: family=functional item=405 covers=updater/3
+    #[test]
+    fn the_install_flags_record_the_choice_without_asking() {
+        for interactive in [true, false] {
+            for current in [Consent::Unset, Consent::On, Consent::Off] {
+                assert!(!install_asks(current, InstallFlag::On, interactive));
+                assert!(!install_asks(current, InstallFlag::Off, interactive));
+                assert_eq!(consent_after_install(current, InstallFlag::On, interactive, None), Ok(Consent::On));
+                assert_eq!(consent_after_install(current, InstallFlag::Off, interactive, None), Ok(Consent::Off));
+            }
+        }
+    }
+
+    // qcheck-test: family=functional item=405 covers=updater/5
+    #[test]
+    fn upgrade_on_and_off_switch_the_recorded_choice() {
+        let _h = home();
+        assert_eq!(consent(), Consent::Unset);
+        set_consent(Consent::Off).unwrap();
+        assert_eq!(consent(), Consent::Off);
+        assert!(opt_out_sentinel().is_file() && !opt_in_marker().exists(), "never both markers");
+        set_consent(Consent::On).unwrap();
+        assert_eq!(consent(), Consent::On);
+        assert!(opt_in_marker().is_file() && !opt_out_sentinel().exists(), "never both markers");
+    }
+
+    // qcheck-test: family=functional item=405 covers=updater/6
+    #[test]
+    fn the_daily_check_installs_nothing_while_the_choice_is_off() {
+        let _h = home();
+        set_consent(Consent::Off).unwrap();
+        assert!(is_opted_out(), "an off choice stops the daily check before any download");
+        set_consent(Consent::On).unwrap();
+        assert!(!is_opted_out());
+    }
+
+    // The spec's `post_consent_install`, transcribed: the oracle the code must
+    // agree with on EVERY input, not only the cases written above.
+    fn spec_install(current: Consent, flag: InstallFlag, interactive: bool, answer: &str) -> Result<Consent, ConflictingFlags> {
+        match flag {
+            InstallFlag::Both => Err(ConflictingFlags),
+            InstallFlag::On => Ok(Consent::On),
+            InstallFlag::Off => Ok(Consent::Off),
+            InstallFlag::None if interactive && current == Consent::Unset => {
+                Ok(if answer.trim().to_ascii_lowercase().starts_with('n') { Consent::Off } else { Consent::On })
+            }
+            InstallFlag::None => Ok(current),
+        }
+    }
+
+    // qcheck-test: family=formal item=405 covers=updater/2
+    #[test]
+    fn the_consent_decision_matches_the_spec_on_every_input() {
+        let consents = [Consent::Unset, Consent::On, Consent::Off];
+        let flags = [InstallFlag::None, InstallFlag::On, InstallFlag::Off, InstallFlag::Both];
+        for current in consents {
+            for flag in flags {
+                for interactive in [true, false] {
+                    let asks = flag == InstallFlag::None && interactive && current == Consent::Unset;
+                    assert_eq!(install_asks(current, flag, interactive), asks, "{current:?} {flag:?} {interactive}");
+                    for answer in ["", "y", "Yes", "n", "No", "NO", " n "] {
+                        let got = consent_after_install(current, flag, interactive, asks.then_some(answer));
+                        assert_eq!(got, spec_install(current, flag, interactive, answer), "{current:?} {flag:?} {interactive} {answer:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    // qcheck-test: family=adversarial item=405 covers=updater/3
+    #[test]
+    fn both_install_flags_together_are_refused_and_change_nothing() {
+        for current in [Consent::Unset, Consent::On, Consent::Off] {
+            assert!(!install_asks(current, InstallFlag::Both, true));
+            assert_eq!(consent_after_install(current, InstallFlag::Both, true, None), Err(ConflictingFlags));
+        }
+    }
+
+    // qcheck-test: family=adversarial item=405 covers=updater/1
+    #[test]
+    fn an_off_choice_wins_when_both_markers_are_on_disk() {
+        let _h = home();
+        set_consent(Consent::On).unwrap();
+        std::fs::write(opt_out_sentinel(), b"1").unwrap();
+        assert_eq!(consent(), Consent::Off, "a damaged state errs on the side of not replacing the binary");
+        assert!(is_opted_out());
+    }
+
+    // qcheck-test: family=interaction item=405 covers=updater/1
+    #[test]
+    fn the_marker_older_versions_wrote_still_turns_updates_off() {
+        let _h = home();
+        std::fs::create_dir_all(opt_out_sentinel().parent().unwrap()).unwrap();
+        std::fs::write(opt_out_sentinel(), b"1").unwrap();
+        assert_eq!(consent(), Consent::Off);
+    }
+
+    // qcheck-test: family=interaction item=405 covers=updater/6
+    #[test]
+    fn the_environment_variable_still_wins_over_an_on_choice() {
+        let mut h = home();
+        set_consent(Consent::On).unwrap();
+        h.env().set("TOKENADE_NO_AUTO_UPDATE", "1");
+        assert!(is_opted_out());
+    }
+}

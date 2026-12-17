@@ -223,3 +223,60 @@ pub(crate) fn ttl_cache_fresh(now: u64, last_check: u64, ttl_ms: u64) -> bool {
     }
     now - last_check < ttl_ms
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// The user's choice about automatic updates (updater/CDC.md, decision of
+// 17/12, delivery-os item 405, #17).
+// ─────────────────────────────────────────────────────────────────────────
+
+/// What the user answered about automatic updates (CDC rule 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Consent {
+    /// Never answered: updates stay on, and an interactive install asks.
+    Unset,
+    On,
+    Off,
+}
+
+/// `--auto-update` / `--no-auto-update` on `tokenade install` (CDC rule 3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstallFlag {
+    None,
+    On,
+    Off,
+    Both,
+}
+
+/// `--auto-update` and `--no-auto-update` given together.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ConflictingFlags;
+
+/// The marker of an `on` answer, beside [`opt_out_sentinel`].
+pub fn opt_in_marker() -> PathBuf {
+    todo!()
+}
+
+/// The recorded choice.
+pub fn consent() -> Consent {
+    todo!()
+}
+
+/// Record a choice: one marker written, the other removed.
+pub fn set_consent(_c: Consent) -> std::io::Result<()> {
+    todo!()
+}
+
+/// Whether `tokenade install` asks the question (CDC rule 2).
+pub fn install_asks(_current: Consent, _flag: InstallFlag, _interactive: bool) -> bool {
+    todo!()
+}
+
+/// The choice after `tokenade install` (CDC rules 2 to 4).
+pub fn consent_after_install(
+    _current: Consent,
+    _flag: InstallFlag,
+    _interactive: bool,
+    _answer: Option<&str>,
+) -> Result<Consent, ConflictingFlags> {
+    todo!()
+}

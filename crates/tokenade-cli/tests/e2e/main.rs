@@ -731,3 +731,24 @@ fn run_hook_as(
         out.status.code().unwrap_or(-1),
     )
 }
+
+// qcheck-test: family=behavioral item=405 covers=updater/4
+/// An agent installs Tokenade with no one at the screen: no question blocks the
+/// run, the auto-update choice stays unanswered (updates stay on), and the run
+/// says how to turn them off.
+#[test]
+fn an_install_without_a_terminal_asks_nothing_and_says_how_to_turn_updates_off() {
+    let h = tempfile::tempdir().unwrap();
+    let (out, err, code) = run(&["install"], h.path());
+    assert_eq!(code, 0, "install failed:\n{out}\n{err}");
+    let all = format!("{out}\n{err}");
+    assert!(
+        all.contains("tokenade upgrade --off"),
+        "the run must say how to turn automatic updates off:\n{all}"
+    );
+    let state = h.path().join(".tokenade");
+    assert!(
+        !state.join("auto-update-on").exists() && !state.join("auto-update-off").exists(),
+        "an unattended install records no answer for the user"
+    );
+}
