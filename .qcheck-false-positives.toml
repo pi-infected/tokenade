@@ -1675,3 +1675,13 @@ id = "b021a6d0cba33412"
 rule = "consistency:identical-branches"
 file = "crates/tk-fold/src/archetypes/padding.rs:447"
 reason = "les deux branches diffèrent : `\"  \"` (deux espaces entre colonnes d'un tableau) contre `\" \"` ; l'outil normalise les blancs dans les littéraux"
+
+[[ignore]]
+rules = ["skylos:SKY-D226"]
+paths = ["crates/tk-agents/src/webdash/dashboard.js"]
+reason = "chaque chaîne venue des données passe par esc() (dashboard.js:196, échappe & < > \") avant innerHTML : noms des lignes (dashboard.js:670, :733, :745), notes de couverture (:760), ligne de période (:391) ; le reste est numérique (fmt, toFixed) ou vient des tables de traduction statiques du fichier (t, tf)"
+
+[[ignore]]
+rules = ["skylos:SKY-D202"]
+paths = ["crates/tokenade-core/src/js/driver.js"]
+reason = "exécuter les scripts en ligne d'une page est la fonction de ce pilote (js_render.rs:25) : il tourne dans un moteur QuickJS embarqué (js_render.rs:20) borné dans le temps (js_render.rs:266), dont l'hôte n'expose que now, random, btoa et atob (js_render.rs:274-290) : ni fichier, ni réseau, ni processus"

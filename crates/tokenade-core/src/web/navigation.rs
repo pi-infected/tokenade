@@ -99,7 +99,7 @@ pub(super) fn nav_main_char_split(html: &str) -> (usize, usize) {
 /// no transport hook to escalate through (that lives in `web_pipeline.rs`,
 /// out of scope here), so that rung folds into "insufficient" — the caller
 /// still has `nav_ratio` to explain why.
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 pub(super) fn content_sufficiency(main_chars: usize, total_chars: usize, nav_chars: usize) -> bool {
     const CONTENT_SUFFICIENT_CHARS: usize = 1000;
     if main_chars > CONTENT_SUFFICIENT_CHARS {

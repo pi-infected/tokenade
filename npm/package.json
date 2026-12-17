@@ -21,9 +21,6 @@
     "postinstall": "node install.js",
     "preuninstall": "node uninstall.js"
   },
-  "dependencies": {
-    "tar": "^7.5.16"
-  },
   "optionalDependencies": {
     "@tokenade/cli-linux-x64": "2.0.17",
     "@tokenade/cli-linux-x64-musl": "2.0.17",
@@ -37,6 +34,7 @@
     "bin/",
     "platform.js",
     "install.js",
+    "untar.js",
     "uninstall.js",
     "README.md",
     "LICENSE-MIT",

@@ -83,7 +83,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 20
-      - run: node --check npm/install.js && node --check npm/platform.js && node --check npm/uninstall.js && node --check npm/bin/tokenade.js
+      - run: node --check npm/install.js && node --check npm/untar.js && node --check npm/platform.js && node --check npm/uninstall.js && node --check npm/bin/tokenade.js
+      - run: node --test npm/untar.test.js
       - run: node scripts/ci/release.mjs check-version --tag "v$(node -p 'require(`./npm/package.json`).version')"
       - name: npm pack (dry run)
         working-directory: npm

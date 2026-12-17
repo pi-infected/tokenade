@@ -1,0 +1,11 @@
+# Réglages qcheck propres à tokenade (voir docs/configuration.md de qcheck).
+
+[[exclusion]]
+kind = "lab"
+paths = ["benchmarks/fixtures/**"]
+reason = "mini-projets d'entrée des bancs (`tokenade map`, `skeleton`, `tokenade-bench`) : lus comme des fichiers, jamais construits, installés ni livrés ; leurs défauts imitent du code réel exprès"
+
+[[exclusion]]
+kind = "lab"
+paths = ["docs/demo/**"]
+reason = "décor de l'enregistrement de la vidéo de démo (image vhs lancée à la main, docs/demo/README) : jamais construit en CI ni livré"

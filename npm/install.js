@@ -41,6 +41,7 @@ const {
 } = require("./platform.js");
 
 const { version: PKG_VERSION } = require("./package.json");
+const { extractBinary } = require("./untar.js");
 
 const RELEASES = "https://github.com/pi-infected/tokenade/releases";
 const DOWNLOADS_BASE = (
@@ -395,23 +396,13 @@ async function main() {
 		);
 	}
 
-	// require("tar") lazily: a missing/half-installed dep should surface its own
-	// clear error here, not masquerade as a download failure at module load.
-	let tar;
-	try {
-		tar = require("tar");
-	} catch (e) {
-		fs.rmSync(tmp, { force: true });
-		throw new Error(
-			`download succeeded but the 'tar' dependency is missing (${e.message}); ` +
-				"reinstall without --ignore-scripts / --no-optional",
-		);
-	}
-
 	fs.rmSync(VENDOR, { recursive: true, force: true });
 	fs.mkdirSync(VENDOR, { recursive: true });
-	await tar.x({ file: tmp, cwd: VENDOR });
-	fs.rmSync(tmp, { force: true });
+	try {
+		extractBinary(tmp, VENDOR);
+	} finally {
+		fs.rmSync(tmp, { force: true });
+	}
 
 	if (process.platform !== "win32") {
 		for (const name of ["tokenade"]) {

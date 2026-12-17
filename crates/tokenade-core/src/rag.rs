@@ -508,7 +508,7 @@ fn section_block(sec: &Section) -> String {
 /// section whose level is `<=` this section's level (a sibling or ancestor),
 /// or `n`. A level-0 intro owns nothing (its "subtree" is just itself).
 /// (Packing moved to group granularity; kept for the structural tests.)
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 fn subtree_end(sections: &[Section], idx: usize) -> usize {
     let level = sections[idx].level;
     if level == 0 {

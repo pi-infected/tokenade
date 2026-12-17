@@ -48,7 +48,7 @@ use tokenade_core::disclose::GrepMatcher as Matcher;
 
 /// Kept as the spelling the unit tests read; the behaviour lives in
 /// [`tokenade_core::disclose::GrepMatcher`], shared with the stash path.
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 pub(crate) fn line_matches(line: &str, pat: &str, ignore_case: bool) -> bool {
     Matcher::new(pat, ignore_case).is_match(line)
 }
