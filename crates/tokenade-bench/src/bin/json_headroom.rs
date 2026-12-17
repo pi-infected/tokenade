@@ -18,6 +18,7 @@
 //! `cargo run -q -p tokenade-bench --bin json_headroom [--limit N]`
 
 use std::path::{Path, PathBuf};
+use tokenade_bench::thousands;
 
 /// Beyond this, it is no longer a document an agent reads: it is a build
 /// artifact, and the read ceiling deals with it before the compactor.
@@ -62,18 +63,6 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
             out.push(p);
         }
     }
-}
-
-fn thousands(n: usize) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push(' ');
-        }
-        out.push(c);
-    }
-    out
 }
 
 fn main() {

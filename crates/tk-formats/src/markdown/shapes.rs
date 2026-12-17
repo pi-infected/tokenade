@@ -177,13 +177,7 @@ fn strip_one_indent(line: &str) -> &str {
     }
 }
 
-/// ATX heading: 1–6 `#` then a space or end of line. Leaf block, so the
-/// next indented run is code even without a blank line.
-pub(super) fn is_atx_heading(line: &str) -> bool {
-    let t = line.trim_start();
-    let n = t.bytes().take_while(|&b| b == b'#').count();
-    (1..=6).contains(&n) && (t.len() == n || t.as_bytes().get(n) == Some(&b' '))
-}
+pub(super) use tk_fold::fold_gate::is_atx_heading;
 
 /// Return the indent (in spaces) if `line` looks like a list-item start.
 pub(super) fn list_marker(line: &str) -> Option<usize> {

@@ -1685,3 +1685,15 @@ reason = "chaque chaîne venue des données passe par esc() (dashboard.js:196, �
 rules = ["skylos:SKY-D202"]
 paths = ["crates/tokenade-core/src/js/driver.js"]
 reason = "exécuter les scripts en ligne d'une page est la fonction de ce pilote (js_render.rs:25) : il tourne dans un moteur QuickJS embarqué (js_render.rs:20) borné dans le temps (js_render.rs:266), dont l'hôte n'expose que now, random, btoa et atob (js_render.rs:274-290) : ni fichier, ni réseau, ni processus"
+
+[[false_positive]]
+id = "c46220c5475c1416"
+rule = "architecture:same-name-function"
+file = "crates/tokenade-core/src/index_db.rs:247"
+reason = "même texte, autres fonctions appelées : index_db.rs:248-252 lit et oublie les projets de l'index de symboles (index_db::list_projects, index_db::forget), semantic_db.rs:344-348 ceux de l'index sémantique (semantic_db::list_projects, semantic_db::forget) ; deux bases, deux schémas"
+
+[[false_positive]]
+id = "5136d9f946897830"
+rule = "architecture:same-name-function"
+file = "crates/tokenade-core/src/semantic_db.rs:343"
+reason = "même texte, autres fonctions appelées : semantic_db.rs:344-348 lit et oublie les projets de l'index sémantique (semantic_db::list_projects, semantic_db::forget), index_db.rs:248-252 ceux de l'index de symboles ; deux bases, deux schémas"

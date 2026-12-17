@@ -24,6 +24,7 @@
 //! `heaviest_day_share`: an operation concentrated on a single day AND little
 //! used is noise I made.
 
+use tokenade_bench::thousands;
 use tokenade_bench::Bench;
 // `portrait` and not `focus`: the view is named after the `focus` function,
 // and a module of the same name would make `focus(name)` unreachable from the trunk.
@@ -672,18 +673,6 @@ fn aggregate_by_cmd(text: &str) -> (Vec<(String, String, u64, u64, u64)>, u64, u
     out.sort_by_key(|b| std::cmp::Reverse(b.3));
     probe_rows.sort();
     (out, rolled_up_after, probe_after, probe_rows)
-}
-
-fn thousands(n: u64) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push(' ');
-        }
-        out.push(c);
-    }
-    out
 }
 
 #[cfg(test)]

@@ -18,6 +18,7 @@
 //! `cargo run -q -p tokenade-bench --bin read_view_headroom [--limit N]`
 
 use std::path::{Path, PathBuf};
+use tokenade_bench::thousands;
 use tokenade_core::code_strip::{language_for_extension, strip, StripMode};
 
 /// The product's threshold: below it, the skeleton is not offered.
@@ -147,18 +148,6 @@ fn measure_slice(paths: &[PathBuf], root: &Path) -> Vec<Row> {
         });
     }
     rows
-}
-
-fn thousands(n: usize) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push(' ');
-        }
-        out.push(c);
-    }
-    out
 }
 
 fn main() {

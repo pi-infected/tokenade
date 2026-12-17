@@ -82,14 +82,7 @@ struct Task {
     must_survive: &'static [&'static str],
 }
 
-fn contains_ci(haystack: &str, needle: &str) -> bool {
-    if let Some(pat) = needle.strip_prefix("re:") {
-        return regex::Regex::new(pat)
-            .map(|re| re.is_match(haystack))
-            .unwrap_or(false);
-    }
-    haystack.to_lowercase().contains(&needle.to_lowercase())
-}
+use tokenade_core::judge::contains_ci;
 // `#[path]` because this file is the ROOT of its binary: `mod x;` would
 // look for `src/bin/x.rs` there, next to the other benches.
 #[path = "accuracy/corpus.rs"]

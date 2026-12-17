@@ -137,7 +137,7 @@ impl Measured {
 
 /// Groups digits by thousands, with the thin space this repo uses
 /// everywhere. Written here because three instruments each carried a copy.
-pub fn thousands(n: u64) -> String {
+pub fn thousands(n: impl ToString) -> String {
     let s = n.to_string();
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {

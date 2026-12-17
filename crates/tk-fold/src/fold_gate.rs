@@ -158,7 +158,10 @@ pub(crate) fn is_list_item(line: &str) -> bool {
     }
 }
 
-pub(crate) fn is_atx_heading(line: &str) -> bool {
+/// ATX heading: 1–6 `#` then a space or end of line. Leaf block, so the
+/// next indented run is code even without a blank line. The one copy:
+/// `tk_formats::markdown` reads it from here.
+pub fn is_atx_heading(line: &str) -> bool {
     let t = line.trim_start();
     let n = t.bytes().take_while(|&b| b == b'#').count();
     (1..=6).contains(&n) && (t.len() == n || t.as_bytes().get(n) == Some(&b' '))

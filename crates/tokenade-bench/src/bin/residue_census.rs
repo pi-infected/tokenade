@@ -46,6 +46,7 @@
 //! shapes by remaining bytes, all compactors combined.
 
 use std::collections::BTreeMap;
+use tokenade_bench::thousands;
 use tokenade_bench::{captures_on, Route, Stages};
 
 /// The shape of a line: what remains when the VALUES are erased.
@@ -106,18 +107,6 @@ struct Group {
     /// that question BEFORE writing the code.
     files: std::collections::BTreeSet<String>,
     example: String,
-}
-
-fn thousands(n: usize) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push(' ');
-        }
-        out.push(c);
-    }
-    out
 }
 
 /// **What the product returns ALMOST WHOLE.**
