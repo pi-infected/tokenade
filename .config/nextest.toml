@@ -27,3 +27,8 @@ test-threads = "num-cpus"
 slow-timeout = { period = "60s", terminate-after = 8 }
 failure-output = "immediate-final"
 fail-fast = false
+
+# qcheck reads the run from this report (`.qcheck.toml`, `[exec.test]`):
+# target/nextest/ci/junit.xml.
+[profile.ci.junit]
+path = "junit.xml"
