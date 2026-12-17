@@ -194,41 +194,35 @@ pub(super) fn crates_io_plan(path: &str) -> Option<Plan> {
 pub(super) fn hf_dataset_plan(path: &str) -> Option<Plan> {
     let c = re(r"^/datasets/([^/]+)/([^/]+?)/?$").captures(path)?;
     let (owner, name) = (c.get(1)?.as_str(), c.get(2)?.as_str());
-    Some(
-        Plan::get(
-            format!("https://huggingface.co/api/datasets/{owner}/{name}"),
-            Kind::HuggingFaceRepo,
-            "huggingface.co/api",
-        )
-        .with_aux(format!(
-            "https://huggingface.co/datasets/{owner}/{name}/raw/main/README.md"
-        )),
+    Some(hf_plan(
+        &format!("datasets/{owner}/{name}"),
+        &format!("datasets/{owner}/{name}"),
+    ))
+}
+
+/// A Hugging Face page read through its API (`api/<api_path>`), with the
+/// README of the page itself (`<page_path>/raw/main/README.md`) alongside.
+fn hf_plan(api_path: &str, page_path: &str) -> Plan {
+    Plan::get(
+        format!("https://huggingface.co/api/{api_path}"),
+        Kind::HuggingFaceRepo,
+        "huggingface.co/api",
     )
+    .with_aux(format!(
+        "https://huggingface.co/{page_path}/raw/main/README.md"
+    ))
 }
 
 pub(super) fn hf_org_plan(path: &str) -> Option<Plan> {
     let name = re(r"^/([^/]+?)/?$").captures(path)?.get(1)?.as_str();
-    Some(
-        Plan::get(
-            format!("https://huggingface.co/api/models/{name}"),
-            Kind::HuggingFaceRepo,
-            "huggingface.co/api",
-        )
-        .with_aux(format!("https://huggingface.co/{name}/raw/main/README.md")),
-    )
+    Some(hf_plan(&format!("models/{name}"), name))
 }
 
 pub(super) fn hf_repo_plan(path: &str) -> Option<Plan> {
     let c = re(r"^/([^/]+)/([^/]+?)/?$").captures(path)?;
     let (owner, name) = (c.get(1)?.as_str(), c.get(2)?.as_str());
-    Some(
-        Plan::get(
-            format!("https://huggingface.co/api/models/{owner}/{name}"),
-            Kind::HuggingFaceRepo,
-            "huggingface.co/api",
-        )
-        .with_aux(format!(
-            "https://huggingface.co/{owner}/{name}/raw/main/README.md"
-        )),
-    )
+    Some(hf_plan(
+        &format!("models/{owner}/{name}"),
+        &format!("{owner}/{name}"),
+    ))
 }

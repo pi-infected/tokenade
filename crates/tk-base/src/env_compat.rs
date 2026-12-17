@@ -55,6 +55,15 @@ fn matches_truthy(v: &str) -> bool {
 /// for the env-var surface, where erroring would break dotfile-set
 /// values across every binary invocation.
 pub fn parse_usize_or(name: &str, default: usize) -> usize {
+    parse_or(name, default)
+}
+
+/// [`parse_usize_or`] for any number type: unset, empty or unparsable falls
+/// back to `default`, the last one logged.
+pub fn parse_or<T>(name: &str, default: T) -> T
+where
+    T: std::str::FromStr + serde::Serialize,
+{
     let Ok(raw) = std::env::var(name) else {
         return default;
     };
@@ -62,7 +71,7 @@ pub fn parse_usize_or(name: &str, default: usize) -> usize {
     if trimmed.is_empty() {
         return default;
     }
-    match trimmed.parse::<usize>() {
+    match trimmed.parse::<T>() {
         Ok(n) => n,
         Err(_) => {
             crate::debug_log::log(
@@ -131,6 +140,41 @@ mod tests {
 
     // Serialise env mutation across tests (process-wide state).
     static LOCK: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn parse_or_reads_a_number_and_falls_back_on_anything_else() {
+        let _g = LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let k = "TOKENADE_TEST_PARSE_OR";
+        std::env::remove_var(k);
+        assert_eq!(parse_or::<u64>(k, 60), 60, "unset");
+        for (raw, want) in [(" 90 ", 90), ("", 60), ("   ", 60), ("5k", 60), ("-1", 60)] {
+            std::env::set_var(k, raw);
+            assert_eq!(parse_or::<u64>(k, 60), want, "raw {raw:?}");
+        }
+        std::env::remove_var(k);
+    }
+
+    #[test]
+    fn a_store_path_override_is_honoured_unless_it_is_a_boolean_typo() {
+        let _g = LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let k = "TOKENADE_TEST_STORE_PATH";
+        std::env::set_var(k, "/elsewhere/store.db");
+        assert_eq!(
+            crate::platform::tokenade_home_path(k, "store.db"),
+            std::path::PathBuf::from("/elsewhere/store.db")
+        );
+        // `=1` used to become a relative file named `1` in the caller's CWD.
+        for typo in ["1", "", "  "] {
+            std::env::set_var(k, typo);
+            let p = crate::platform::tokenade_home_path(k, "store.db");
+            assert!(
+                p.ends_with(".tokenade/store.db"),
+                "{typo:?} gave {}",
+                p.display()
+            );
+        }
+        std::env::remove_var(k);
+    }
 
     #[test]
     fn prefers_new_over_legacy() {

@@ -6,13 +6,7 @@ use super::*;
 /// Directory for the tiny per-session webfetch URL→stash index. Env
 /// override `TOKENADE_WEBFETCH_CACHE_DIR` for test isolation.
 pub(crate) fn webfetch_cache_dir() -> std::path::PathBuf {
-    if let Some(p) = tokenade_core::env_compat::path_from_env("TOKENADE_WEBFETCH_CACHE_DIR") {
-        return p;
-    }
-    tokenade_core::platform::home_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join(".tokenade")
-        .join("sessions")
+    tokenade_core::platform::tokenade_home_path("TOKENADE_WEBFETCH_CACHE_DIR", "sessions")
 }
 
 pub(crate) fn webfetch_cache_path(session_id: &str) -> std::path::PathBuf {

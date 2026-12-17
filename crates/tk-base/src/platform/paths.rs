@@ -270,6 +270,18 @@ pub(super) fn is_executable_file(p: &std::path::Path) -> bool {
     std::fs::metadata(p).map(|m| m.is_file()).unwrap_or(false)
 }
 
+/// `~/.tokenade/<rel>`, unless `override_var` names a usable path (tests and
+/// benches isolate one store this way). Six stores spelled this out by hand,
+/// and four of them honoured `TOKENADE_X=1` as a relative file named `1`.
+pub fn tokenade_home_path(override_var: &str, rel: &str) -> PathBuf {
+    crate::env_compat::path_from_env(override_var).unwrap_or_else(|| {
+        home_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join(".tokenade")
+            .join(rel)
+    })
+}
+
 /// Tokenade's own state directory (`~/.tokenade`): update cache, opt-out
 /// sentinel, migration stamps. `TOKENADE_CONFIG_DIR` overrides it (benches,
 /// tests); a boolean-typo or empty value is ignored so the

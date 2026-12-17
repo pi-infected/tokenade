@@ -27,10 +27,8 @@ pub(crate) const READ_PENDING_TTL_SECS: u64 = 600;
 /// Override with `TOKENADE_READ_RECENCY_SECS` (0 disables the gate = old
 /// always-dedup behaviour).
 pub(crate) fn read_context_recency_secs() -> u64 {
-    std::env::var("TOKENADE_READ_RECENCY_SECS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(900) // 15 min — a session's active-context window
+    tokenade_core::env_compat::parse_or::<u64>("TOKENADE_READ_RECENCY_SECS", 900)
+    // 15 min — a session's active-context window
 }
 
 /// Written by `tokenade install` (global) once the PostToolUse Read
@@ -115,13 +113,7 @@ pub(crate) use tokenade_core::session::read_pending_dir;
 /// written so the agent can read them back as an ordinary file. See
 /// `stage_read_temp_file` for the why.
 pub(crate) fn read_temp_dir() -> std::path::PathBuf {
-    if let Some(p) = tokenade_core::env_compat::path_from_env("TOKENADE_READ_TEMP_DIR") {
-        return p;
-    }
-    tokenade_core::platform::home_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join(".tokenade")
-        .join("read-temp")
+    tokenade_core::platform::tokenade_home_path("TOKENADE_READ_TEMP_DIR", "read-temp")
 }
 
 /// True iff `file_path` is one of OUR own compacted-view temp files. Such a

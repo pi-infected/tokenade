@@ -13,13 +13,7 @@ use super::*;
 /// Path to the global dedup DB. Honours `TOKENADE_DEDUP_DB` env
 /// override (used by tests for isolation).
 pub fn db_path() -> PathBuf {
-    if let Some(p) = std::env::var_os("TOKENADE_DEDUP_DB") {
-        return PathBuf::from(p);
-    }
-    crate::platform::home_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(".tokenade")
-        .join("dedup.db")
+    crate::platform::tokenade_home_path("TOKENADE_DEDUP_DB", "dedup.db")
 }
 
 /// Open the DB and ensure schema. Safe to call repeatedly — each

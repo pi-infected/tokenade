@@ -43,12 +43,18 @@ pub fn dispatch(argv: &[String], output: &str) -> String {
 }
 
 pub fn name_only(output: &str) -> String {
+    nonblank_lines(output, 20)
+}
+
+/// The non-blank lines, middle-truncated to 80 with `tail` kept at the end
+/// (a `--stat` ends on its summary line, a name list on nothing special).
+fn nonblank_lines(output: &str, tail: usize) -> String {
     let s = strip_ansi(output);
     let lines: Vec<&str> = s.lines().filter(|l| !l.trim().is_empty()).collect();
     if lines.is_empty() {
         return "no changes".to_string();
     }
-    truncate_middle(&lines.join("\n"), 80, 20)
+    truncate_middle(&lines.join("\n"), 80, tail)
 }
 
 pub fn name_status(output: &str) -> String {
@@ -57,12 +63,7 @@ pub fn name_status(output: &str) -> String {
 }
 
 pub fn stat(output: &str) -> String {
-    let s = strip_ansi(output);
-    let lines: Vec<&str> = s.lines().filter(|l| !l.trim().is_empty()).collect();
-    if lines.is_empty() {
-        return "no changes".to_string();
-    }
-    truncate_middle(&lines.join("\n"), 80, 5)
+    nonblank_lines(output, 5)
 }
 
 /// A `--stat` row's bar (`23 ++++++++++++++++++++-`) is git's DRAWING of its

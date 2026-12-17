@@ -254,10 +254,7 @@ pub(crate) fn websearch_state_dir() -> PathBuf {
     if let Some(p) = tokenade_core::env_compat::path_from_env("TOKENADE_WEBSEARCH_STATE_DIR") {
         return p;
     }
-    tokenade_core::platform::home_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(".tokenade")
-        .join("sessions")
+    tokenade_core::session::sessions_dir()
 }
 
 pub(crate) fn websearch_seen_path(state_dir: &Path, session_id: &str) -> PathBuf {

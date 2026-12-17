@@ -39,10 +39,7 @@ use std::path::PathBuf;
 /// variable end up no longer saying the same thing, and it happened that very
 /// day to another environment variable.
 pub fn max_age_secs() -> u64 {
-    std::env::var("TOKENADE_REPLAY_MAX_AGE_SECS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(300)
+    crate::env_compat::parse_or::<u64>("TOKENADE_REPLAY_MAX_AGE_SECS", 300)
 }
 
 /// Below this, saying "you already have it" costs more than saying it again.
@@ -61,12 +58,7 @@ pub fn min_tokens_to_fold() -> usize {
 /// Where the per-session records live. The pure core below takes this as a
 /// parameter: a test that mutates `HOME` passes alone and lies in company, and
 /// this suite runs in parallel.
-fn sessions_dir() -> PathBuf {
-    crate::platform::home_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(".tokenade")
-        .join("sessions")
-}
+use crate::session::sessions_dir;
 
 fn state_path(dir: &std::path::Path, session: &str, url_hash: &str) -> PathBuf {
     dir.join(format!("webreplay-{session}-{url_hash}"))

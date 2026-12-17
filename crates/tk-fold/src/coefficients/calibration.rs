@@ -28,11 +28,15 @@ pub(crate) fn read_f64(key: &str) -> Option<f64> {
 /// input rate). Override with TOKENADE_PRICE_INPUT_PER_MTOK. Same defaults as
 /// the server's admin costing so dashboard and server agree.
 pub fn price_input_per_mtok() -> f64 {
-    std::env::var("TOKENADE_PRICE_INPUT_PER_MTOK")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .filter(|v: &f64| *v >= 0.0)
-        .unwrap_or(3.0)
+    price_override("TOKENADE_PRICE_INPUT_PER_MTOK", 3.0)
+}
+
+/// A price knob: a non-negative number in `var`, else `default` (a negative
+/// price would turn every saving into a cost).
+fn price_override(var: &str, default: f64) -> f64 {
+    Some(crate::env_compat::parse_or::<f64>(var, default))
+        .filter(|v| *v >= 0.0)
+        .unwrap_or(default)
 }
 
 /// $ per 1M CACHE-READ tokens (default: Claude-class cache-read rate = 10%
@@ -40,22 +44,14 @@ pub fn price_input_per_mtok() -> f64 {
 /// the re-read context it avoids would have been billed as cache reads, not
 /// fresh input. Override with TOKENADE_PRICE_CACHE_PER_MTOK.
 pub fn price_cache_per_mtok() -> f64 {
-    std::env::var("TOKENADE_PRICE_CACHE_PER_MTOK")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .filter(|v: &f64| *v >= 0.0)
-        .unwrap_or(0.30)
+    price_override("TOKENADE_PRICE_CACHE_PER_MTOK", 0.30)
 }
 
 /// $ per 1M OUTPUT tokens (default: blended Claude-class output rate — ~5x
 /// input, which is WHY savings must be split by direction before pricing).
 /// Override with TOKENADE_PRICE_OUTPUT_PER_MTOK.
 pub fn price_output_per_mtok() -> f64 {
-    std::env::var("TOKENADE_PRICE_OUTPUT_PER_MTOK")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .filter(|v: &f64| *v >= 0.0)
-        .unwrap_or(15.0)
+    price_override("TOKENADE_PRICE_OUTPUT_PER_MTOK", 15.0)
 }
 
 /// Saved output tokens per produced output token. Uses the calibrated value

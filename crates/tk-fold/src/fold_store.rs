@@ -91,13 +91,7 @@ pub fn template_id(template: &str) -> String {
 }
 
 pub fn db_path() -> PathBuf {
-    if let Some(p) = std::env::var_os("TOKENADE_FOLD_STORE_DB") {
-        return PathBuf::from(p);
-    }
-    crate::platform::home_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(".tokenade")
-        .join("fold_store.db")
+    crate::platform::tokenade_home_path("TOKENADE_FOLD_STORE_DB", "fold_store.db")
 }
 
 /// VACUUM the fold store. Returns `(before, after)` file sizes.

@@ -1703,3 +1703,171 @@ id = "cc881c0136d3078d"
 rule = "knip:unlisted"
 file = "crates/tokenade-cli/assets/cline_plugin/tokenade.ts:18"
 reason = "`import type` (tokenade.ts:18) : types du SDK de l'hôte, effacés à la compilation, résolus par Cline qui charge le greffon (package.json \"cline\".plugins) ; le déclarer en dépendance ferait installer @cline/core pour rien"
+
+[[false_positive]]
+id = "9e78288f18c1ba6a"
+rule = "literal-only-clone"
+file = "crates/tokenade-core/src/gain/weigh.rs:130"
+reason = "accesseur nommé d'un fichier d'état (~/.tokenade/io-weights.json) : rendre None sans HOME est voulu, un nom par fichier"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6995ad742750299e"
+rule = "literal-only-clone"
+file = "crates/tokenade-core/src/proto.rs:114"
+reason = "strip_only par langage : seul le marqueur de commentaire change (« // »), le mécanisme est déjà partagé dans code_strip::strip_block_language ; chaque langage garde son point d'entrée public testé"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b2022f9178bc5757"
+rule = "literal-only-clone"
+file = "crates/tokenade-core/src/sql_source.rs:227"
+reason = "strip_only par langage : seul le marqueur de commentaire change (« -- »), le mécanisme est déjà partagé dans code_strip::strip_block_language ; chaque langage garde son point d'entrée public testé"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3b3040768b4cb932"
+rule = "literal-only-clone"
+file = "crates/tk-fold/src/read_mode.rs:82"
+reason = "deux accesseurs d'une même énumération (échelle numérique et libellé) : un match par propriété, rien à factoriser"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "717d93fae46ec738"
+rule = "literal-only-clone"
+file = "crates/tk-fold/src/read_mode.rs:92"
+reason = "deux accesseurs d'une même énumération (échelle numérique et libellé) : un match par propriété, rien à factoriser"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ea26dafb9a832e63"
+rule = "literal-only-clone"
+file = "crates/tk-formats/src/logs/template.rs:30"
+reason = "deux accesseurs de SlotKind (nom et marqueur affiché) qui rendent des &'static str : un match par propriété, rien à factoriser"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5c36e843f050eaef"
+rule = "literal-only-clone"
+file = "crates/tk-formats/src/logs/template.rs:40"
+reason = "deux accesseurs de SlotKind (nom et marqueur affiché) qui rendent des &'static str : un match par propriété, rien à factoriser"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b6bedcd240ca7807"
+rule = "literal-only-clone"
+file = "crates/tokenade-bench/src/bin/hostile_scale.rs:271"
+reason = "deux générateurs de fixtures de banc qui diffèrent par leurs paramètres à dessein : chacun nomme le cas qu'il produit"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e3a8bf5186f668f0"
+rule = "literal-only-clone"
+file = "crates/tokenade-bench/src/bin/hostile_scale.rs:460"
+reason = "deux générateurs de fixtures de banc qui diffèrent par leurs paramètres à dessein : chacun nomme le cas qu'il produit"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "25c49d3c47ac9274"
+rule = "literal-only-clone"
+file = "crates/tokenade-cli/src/hooks/nudges.rs:41"
+reason = "enveloppes nommées d'un même batching_family_nudge partagé : seuls la famille et le texte changent"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a9bc3cae4fcc7c80"
+rule = "literal-only-clone"
+file = "crates/tokenade-cli/src/hooks/nudges.rs:55"
+reason = "enveloppes nommées d'un même batching_family_nudge partagé : seuls la famille et le texte changent"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "95a7a126b2f795f7"
+rule = "literal-only-clone"
+file = "crates/tokenade-cli/src/hooks/session_lifecycle/credit.rs:566"
+reason = "accesseurs nommés d'un fichier de session (sessions_dir().join(<clé>-<suffixe>)) : un nom par fichier, le dossier est déjà partagé"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ddb57867bbead33d"
+rule = "literal-only-clone"
+file = "crates/tokenade-cli/src/hooks/session_lifecycle/credit.rs:762"
+reason = "accesseurs nommés d'un fichier de session (sessions_dir().join(<clé>-<suffixe>)) : un nom par fichier, le dossier est déjà partagé"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4d2f5197dd7d0d63"
+rule = "literal-only-clone"
+file = "crates/tokenade-cli/src/hooks/session_lifecycle/tool_tick.rs:6"
+reason = "accesseur nommé d'un fichier de session (sessions_dir().join(<clé>-ticked)) : un nom par fichier, le dossier est déjà partagé"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "df0614dac1b4d156"
+rule = "literal-only-clone"
+file = "crates/tokenade-cli/src/llm_proxy/autostart.rs:414"
+reason = "deux questions différentes au superviseur (est-il actif / pourquoi a-t-il échoué) : seules les commandes systemctl diffèrent, la forme est un match par plateforme"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "2f0ca8fb8e990257"
+rule = "literal-only-clone"
+file = "crates/tokenade-cli/src/llm_proxy/autostart.rs:426"
+reason = "deux questions différentes au superviseur (est-il actif / pourquoi a-t-il échoué) : seules les commandes systemctl diffèrent, la forme est un match par plateforme"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a1cc3f63a586b486"
+rule = "literal-only-clone"
+file = "crates/tokenade-core/src/cmd/linux/diff_r.rs:13"
+reason = "un module par commande (diff -r / diff -u) : détecteur, seuils et libellés diffèrent ; le mécanisme est déjà partagé dans archetypes::form_aware"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a99e4ee6bcc301fc"
+rule = "literal-only-clone"
+file = "crates/tokenade-core/src/cmd/linux/diff_u.rs:13"
+reason = "un module par commande (diff -u / diff -r) : détecteur, seuils et libellés diffèrent ; le mécanisme est déjà partagé dans archetypes::form_aware"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5709751cca75758b"
+rule = "literal-only-clone"
+file = "crates/tokenade-core/src/cmd/linux/git/reflog.rs:7"
+reason = "un module par commande : compact est le point d'entrée nommé de chaque commande, le mécanisme est déjà partagé ; seules les constantes de la commande changent"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "44855a9e8db3c180"
+rule = "literal-only-clone"
+file = "crates/tokenade-core/src/cmd/linux/git/tag.rs:7"
+reason = "un module par commande : compact est le point d'entrée nommé de chaque commande, le mécanisme est déjà partagé ; seules les constantes de la commande changent"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e0f48d07ee66068a"
+rule = "literal-only-clone"
+file = "crates/tokenade-core/src/rate_history.rs:24"
+reason = "accesseur nommé d'un fichier d'état (~/.tokenade/rate-history.jsonl) : rendre None sans HOME est voulu, un nom par fichier"
+by = "agent"
+date = "2026-12-18"

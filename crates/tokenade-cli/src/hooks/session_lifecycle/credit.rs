@@ -19,14 +19,10 @@ pub(crate) fn record_userprompt_estimates(parsed: &serde_json::Value) {
     let Some(home) = tokenade_core::platform::home_dir() else {
         return;
     };
-    let est_state = tokenade_core::platform::home_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join(".tokenade")
-        .join("sessions")
-        .join(format!(
-            "{}-upest.json",
-            tokenade_core::dedup_ref::hash_content(transcript_path.as_bytes())
-        ));
+    let est_state = tokenade_core::session::sessions_dir().join(format!(
+        "{}-upest.json",
+        tokenade_core::dedup_ref::hash_content(transcript_path.as_bytes())
+    ));
     let _p_est = tokenade_core::profile::phase("sessionstart:transcript_estimate");
     let parts = tokenade_core::claudecode_transcript::session_parts_cached(
         std::path::Path::new(transcript_path),
@@ -564,11 +560,7 @@ pub(crate) fn compound_by_proxy(
 /// Where a session's cumulative overhead re-bill is remembered, so the
 /// horizon below can be enforced across turns.
 pub(crate) fn overhead_rebilled_path(skey: &str) -> std::path::PathBuf {
-    tokenade_core::platform::home_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join(".tokenade")
-        .join("sessions")
-        .join(format!("{skey}-overhead-rebilled"))
+    tokenade_core::session::sessions_dir().join(format!("{skey}-overhead-rebilled"))
 }
 
 /// A session's overhead re-bill, bounded the way its credit already is.
@@ -760,11 +752,7 @@ fn overhead_counter_sum(skey: &str) -> u64 {
 /// The overhead counter at the time of the last compaction: what was injected
 /// BEFORE left the window along with the summary.
 pub(crate) fn overhead_at_compaction_path(skey: &str) -> std::path::PathBuf {
-    tokenade_core::platform::home_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join(".tokenade")
-        .join("sessions")
-        .join(format!("{skey}-ovh-at-compact"))
+    tokenade_core::session::sessions_dir().join(format!("{skey}-ovh-at-compact"))
 }
 
 /// PreCompact: freezes the baseline of the next window.

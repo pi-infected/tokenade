@@ -77,10 +77,7 @@ fn engine_budget(e: Engine) -> u32 {
 /// The budget window in seconds; every engine's counter resets once this
 /// elapses since the window opened. Env-tunable.
 fn window_secs() -> u64 {
-    std::env::var("TOKENADE_ENGINE_WINDOW_SECS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(60)
+    crate::env_compat::parse_or::<u64>("TOKENADE_ENGINE_WINDOW_SECS", 60)
 }
 
 /// Minimum gap in MILLIS between two calls to the SAME engine, fleet-wide. The
@@ -88,10 +85,7 @@ fn window_secs() -> u64 {
 /// 429 do so on rapid back-to-back queries, not on their per-minute total.
 /// Default 1000 ms; env-tunable.
 fn min_interval_ms() -> u64 {
-    std::env::var("TOKENADE_ENGINE_MIN_INTERVAL_MS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(1000)
+    crate::env_compat::parse_or::<u64>("TOKENADE_ENGINE_MIN_INTERVAL_MS", 1000)
 }
 
 /// Unix time in milliseconds — the resolution the min-interval needs (the

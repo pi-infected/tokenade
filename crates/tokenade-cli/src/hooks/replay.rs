@@ -184,11 +184,7 @@ fn replay_state_path(skey: &str, key_hash: &str) -> std::path::PathBuf {
 /// session's compaction). Guard 1 had been fixed for the same split; this is
 /// the other reader of it.
 pub(crate) fn compact_ts_path(skey: &str) -> std::path::PathBuf {
-    tokenade_core::platform::home_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join(".tokenade")
-        .join("sessions")
-        .join(format!("{}-compact-ts", session_of(skey)))
+    tokenade_core::session::sessions_dir().join(format!("{}-compact-ts", session_of(skey)))
 }
 
 /// PreCompact marks the session: prior outputs are no longer in context.

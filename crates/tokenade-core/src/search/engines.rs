@@ -369,10 +369,7 @@ pub fn rotation_order(health: &Health, now: u64) -> Vec<Engine> {
 pub fn health_path() -> std::path::PathBuf {
     let dir = match std::env::var_os("TOKENADE_WEBSEARCH_STATE_DIR") {
         Some(p) => std::path::PathBuf::from(p),
-        None => crate::platform::home_dir()
-            .unwrap_or_else(|| std::path::PathBuf::from("."))
-            .join(".tokenade")
-            .join("sessions"),
+        None => crate::session::sessions_dir(),
     };
     dir.join("websearch-engines.json")
 }

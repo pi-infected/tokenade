@@ -219,13 +219,7 @@ impl Style {
 /// 2026-09-02: the message named the repository, the bytes landed in `$HOME`,
 /// and the directory it named did not exist afterwards.
 pub fn config_path(_root: &Path) -> PathBuf {
-    if let Some(p) = std::env::var_os("TOKENADE_STYLE_PATH") {
-        return PathBuf::from(p);
-    }
-    crate::platform::home_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(".tokenade")
-        .join("style.json")
+    crate::platform::tokenade_home_path("TOKENADE_STYLE_PATH", "style.json")
 }
 
 /// Load the persisted style. Falls back to [`Style::default`] on

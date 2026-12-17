@@ -71,8 +71,10 @@ mod tests {
                 .map(|r| crate::source_guard::module_family(r, stem))
                 .next()
                 .unwrap_or_else(|| panic!("{file} not found in the source roots"));
+            // Directly, or through the shared resolver that honours it.
             assert!(
-                src.contains(&format!("var_os(\"{var}\")")),
+                src.contains(&format!("var_os(\"{var}\")"))
+                    || src.contains(&format!("tokenade_home_path(\"{var}\"")),
                 "src/{file} builds a store path with no `{var}` escape hatch — \
                  its tests can only run against the developer's real store"
             );

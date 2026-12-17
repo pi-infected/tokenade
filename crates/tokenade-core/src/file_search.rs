@@ -141,13 +141,7 @@ pub const CACHE_TTL_SECS: u64 = 7 * 86_400;
 
 /// DB path. Honours `TOKENADE_FILE_SEARCH_DB` env override (tests).
 pub fn db_path() -> PathBuf {
-    if let Some(p) = std::env::var_os("TOKENADE_FILE_SEARCH_DB") {
-        return PathBuf::from(p);
-    }
-    crate::platform::home_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(".tokenade")
-        .join("file_search.db")
+    crate::platform::tokenade_home_path("TOKENADE_FILE_SEARCH_DB", "file_search.db")
 }
 
 fn open() -> Result<Connection, FileSearchError> {

@@ -68,7 +68,7 @@ const LIMIT: usize = 800;
 const OVERSIZED: &[(&str, usize)] = &[
     // 2.0.0: the one-off `cargo fmt --all` pass pushed these over 800.
     ("tokenade-core/src/command_rewrite/segment.rs", 861),
-    ("tokenade-cli/src/hooks/session_lifecycle/credit.rs", 829),
+    ("tokenade-cli/src/hooks/session_lifecycle/credit.rs", 817),
     ("tokenade-cli/src/llm_proxy/server.rs", 821),
     ("tokenade-cli/src/llm_proxy/wire.rs", 811),
     ("tokenade-core/src/docs/rtf.rs", 810),

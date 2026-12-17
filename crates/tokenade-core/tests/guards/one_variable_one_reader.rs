@@ -53,6 +53,30 @@ fn crates_dir() -> PathBuf {
 }
 
 /// `variable -> module families that read it`, on the production half.
+/// Whether the call that opens just before `("TOKENADE_…` reads the variable:
+/// `std::env::var`, or one of the readers that own a default (`parse_or`,
+/// `tokenade_home_path`, …), turbofish included. A reader moved behind a
+/// helper is still a reader, and a sweep that only knew `env::var` lost ten
+/// of them the day they were factored.
+fn is_a_read(before: &str) -> bool {
+    let mut call = before.strip_suffix("(\"").unwrap_or(before);
+    if call.ends_with('>') {
+        if let Some(at) = call.rfind("::<") {
+            call = &call[..at];
+        }
+    }
+    let name = call
+        .rsplit(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .next()
+        .unwrap_or("");
+    match name {
+        // `set_var("X")` is a write: its name is `set_var`, not `var`.
+        "var" | "var_os" => call.ends_with(&format!("::{name}")),
+        "parse_or" | "parse_usize_or" | "tokenade_home_path" => true,
+        _ => false,
+    }
+}
+
 fn readers() -> BTreeMap<String, BTreeSet<String>> {
     let mut out: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for krate in std::fs::read_dir(crates_dir())
@@ -110,7 +134,7 @@ fn readers() -> BTreeMap<String, BTreeSet<String>> {
                     // A READ, not a write: `set_var("X")` also ends with
                     // `var("`, and counting it made two variables nobody reads
                     // twice stand accused.
-                    if !before.ends_with("::var(\"") && !before.ends_with("::var_os(\"") {
+                    if !is_a_read(before) {
                         continue;
                     }
                     out.entry(var)

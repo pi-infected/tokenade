@@ -4,11 +4,7 @@
 
 use super::*;
 pub(crate) fn ticked_path(safe: &str) -> std::path::PathBuf {
-    tokenade_core::platform::home_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join(".tokenade")
-        .join("sessions")
-        .join(format!("{safe}-ticked"))
+    tokenade_core::session::sessions_dir().join(format!("{safe}-ticked"))
 }
 
 pub(crate) fn dir_ticked(safe: &str) -> bool {
