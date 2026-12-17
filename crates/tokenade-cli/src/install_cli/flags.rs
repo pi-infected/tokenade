@@ -30,6 +30,8 @@ pub(crate) const INSTALL_BOOL_FLAGS: &[&str] = &[
     "--no-debug-log",
     "--no-autocompact",
     "--defaults",
+    "--auto-update",
+    "--no-auto-update",
 ];
 // `--ref` stays accepted (and ignored): install commands copied from older
 // referral pages still carry it.

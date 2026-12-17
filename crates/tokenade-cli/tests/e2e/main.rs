@@ -739,6 +739,8 @@ fn run_hook_as(
 #[test]
 fn an_install_without_a_terminal_asks_nothing_and_says_how_to_turn_updates_off() {
     let h = TempHome::new("auto-update-unattended");
+    // An agent on the machine, or install stops before its last step.
+    std::fs::create_dir_all(h.path().join(".claude")).unwrap();
     let (out, err, code) = run(&["install"], h.path());
     assert_eq!(code, 0, "install failed:\n{out}\n{err}");
     let all = format!("{out}\n{err}");

@@ -157,8 +157,12 @@ machine. The only network calls are:
   latest GitHub Release and only installs a binary whose signature and
   SHA-256 verify.
 
-Turn auto-update off with `TOKENADE_NO_AUTO_UPDATE=1` (or
-`tokenade upgrade --off`); `tokenade upgrade` updates on demand.
+`tokenade install` run in a terminal asks once whether to keep this on (yes
+by default); an install run by an agent, with no terminal, asks nothing,
+keeps it on and prints how to turn it off. Choose up front with
+`tokenade install --auto-update` / `--no-auto-update`, change your mind
+with `tokenade upgrade --on` / `--off`, or set `TOKENADE_NO_AUTO_UPDATE=1`;
+`tokenade upgrade` updates on demand.
 `TOKENADE_NO_WEBSEARCH=1` / `TOKENADE_NO_WEBFETCH=1` keep your agent's own
 web tools.
 

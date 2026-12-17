@@ -98,49 +98,38 @@ pub(crate) fn cmd_upgrade(rest: &[String]) -> i32 {
     use tokenade_core::updater;
 
     if rest.iter().any(|a| a == "--off") {
-        // #991 — use the canonical sentinel-path helper. Pre-fix, both
-        // arms below inline-constructed the same path that
-        // `updater::is_opted_out()` reads via `opt_out_sentinel()`; a
-        // rename of the filename in updater.rs would silently desync
-        // the CLI from the reader.
-        let path = updater::opt_out_sentinel();
-        if let Some(p) = path.parent() {
-            let _ = std::fs::create_dir_all(p);
-        }
-        match std::fs::write(&path, b"1") {
-            Ok(_) => {
-                println!("✓ Auto-update disabled. (sentinel at {})", path.display());
+        // The recorded choice (updater/CDC.md rule 5): the `off` marker,
+        // which every earlier version also reads, and never the `on` one.
+        match updater::set_consent(updater::Consent::Off) {
+            Ok(()) => {
+                println!(
+                    "✓ Auto-update disabled. (sentinel at {})",
+                    updater::opt_out_sentinel().display()
+                );
                 println!("  Re-enable with: tokenade upgrade --on");
                 0
             }
             Err(e) => {
-                eprintln!("✗ Could not write sentinel: {e}");
+                eprintln!("✗ Could not record the choice: {e}");
                 1
             }
         }
     } else if rest.iter().any(|a| a == "--on") {
-        let path = updater::opt_out_sentinel();
-        // #783 — pre-fix this printed "re-enabled" whether or not the
-        // sentinel existed, so the user couldn't tell if their command
-        // actually flipped anything. Distinguish the two cases.
-        let existed = path.is_file();
-        if existed {
-            match std::fs::remove_file(&path) {
-                Ok(_) => {
-                    println!("✓ Auto-update re-enabled. Next CLI invocation will check (subject to 24h TTL).");
-                    0
-                }
-                Err(e) => {
-                    eprintln!("✗ Could not remove sentinel at {}: {e}", path.display());
-                    1
-                }
+        // #783 — say whether the command flipped anything.
+        let was = updater::consent();
+        match updater::set_consent(updater::Consent::On) {
+            Ok(()) if was == updater::Consent::Off => {
+                println!("✓ Auto-update re-enabled. Next CLI invocation will check (subject to 24h TTL).");
+                0
             }
-        } else {
-            println!(
-                "⊙ Auto-update was already enabled (no opt-out sentinel at {}). Nothing to do.",
-                path.display()
-            );
-            0
+            Ok(()) => {
+                println!("⊙ Auto-update was already enabled. Recorded as your choice.");
+                0
+            }
+            Err(e) => {
+                eprintln!("✗ Could not record the choice: {e}");
+                1
+            }
         }
     } else if rest.iter().any(|a| a == "--check") {
         match updater::check_only() {

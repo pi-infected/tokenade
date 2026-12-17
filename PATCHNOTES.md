@@ -1,5 +1,6 @@
 # Tokenade — what's new
 ## Unreleased
+- `tokenade install` now asks whether Tokenade should keep itself up to date, once, when it runs in a terminal and you have never answered: "Keep Tokenade up to date automatically? [Y/n]". Enter keeps the daily update on; `n` turns it off. An install run by an agent, with no one at the screen, asks nothing, keeps updates on and prints how to turn them off. `--auto-update` / `--no-auto-update` answer up front, and `tokenade upgrade --on` / `--off` change the answer later. Until now updates were on with no question, and you had to know the opt-out existed (#17).
 - Reading `.docx`, `.xlsx`, `.pptx`, `.epub` and other zip-based documents now uses `zip` 9 and `calamine` 0.40, which fix published vulnerabilities in the archive reader (RUSTSEC-2026-0367, -0368, -0369, -0429, -0436). The new reader also refuses an archive entry that expands past the size it declares, on top of Tokenade's own decompression budget.
 - Dependencies with published advisories or withdrawn versions updated: `tokio` (an unsound constructor), `quinn-proto`, `cookie`, `url`, `chacha20`, `pin-project-lite`, `spin`.
 - The release workflow no longer lets a cache be restored into the build that publishes signed binaries.

@@ -23,6 +23,7 @@ pub(crate) use help_texts::*;
 /// preamble modes + the persistence behaviour so users know what
 /// each setting actually injects.
 mod assets;
+mod auto_update_choice;
 mod flags;
 mod hooks;
 mod mcp;
@@ -73,6 +74,10 @@ pub(crate) fn cmd_install(rest: &[String]) -> i32 {
     // /path, --only agent). Anything else starting with `--` is a
     // typo; surface it with a Levenshtein hint (matches #639/#640).
     if let Err(code) = validate_install_flags(rest) {
+        return code;
+    }
+    let auto_update = auto_update_choice::install_flag(rest);
+    if let Some(code) = auto_update_choice::refuse_conflict(auto_update) {
         return code;
     }
     // The choices of the install before this one, unless overridden here:
@@ -328,6 +333,9 @@ pub(crate) fn cmd_install(rest: &[String]) -> i32 {
 
     offer_llm_proxy(&targets, dry_run);
     let rc = print_install_report(mcp_ok, mcp_fail, dry_run);
+    if rc == 0 {
+        auto_update_choice::settle(auto_update, assume_yes, dry_run);
+    }
     if rc == 0 && !dry_run {
         crate::star_invite::maybe_show();
     }

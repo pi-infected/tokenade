@@ -263,6 +263,13 @@ FLAGS:
                            used to gate is now installed by default.
   --with-brevity-skill     terse-response style hint in CLAUDE.md — opt-in
                            (can degrade reasoning on complex tasks)
+  --auto-update            keep Tokenade updated automatically (daily,
+                           signed releases only), without asking
+  --no-auto-update         turn automatic updates off, without asking.
+                           With neither, an install run in a terminal asks
+                           once; an install with no terminal (an agent)
+                           asks nothing and keeps updates on. Change it
+                           later with `tokenade upgrade --on` / `--off`
   --defaults               forget the choices remembered from earlier
                            installs. Otherwise --no-hook, --only, --per-project,
                            --no-debug-log, --debug-log, --no-autocompact,

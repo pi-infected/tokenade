@@ -93,7 +93,7 @@ pub fn opt_out_sentinel() -> PathBuf {
 }
 
 pub(crate) fn is_opted_out() -> bool {
-    crate::env_compat::is_truthy_one("TOKENADE_NO_AUTO_UPDATE") || opt_out_sentinel().is_file()
+    crate::env_compat::is_truthy_one("TOKENADE_NO_AUTO_UPDATE") || consent() == Consent::Off
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -253,30 +253,70 @@ pub struct ConflictingFlags;
 
 /// The marker of an `on` answer, beside [`opt_out_sentinel`].
 pub fn opt_in_marker() -> PathBuf {
-    todo!()
+    license_cache_path_dir().join("auto-update-on")
 }
 
 /// The recorded choice.
+/// The `off` marker wins over a stray `on` one: a damaged state errs on the
+/// side of not replacing the binary.
 pub fn consent() -> Consent {
-    todo!()
+    if opt_out_sentinel().is_file() {
+        Consent::Off
+    } else if opt_in_marker().is_file() {
+        Consent::On
+    } else {
+        Consent::Unset
+    }
 }
 
 /// Record a choice: one marker written, the other removed.
-pub fn set_consent(_c: Consent) -> std::io::Result<()> {
-    todo!()
+pub fn set_consent(c: Consent) -> std::io::Result<()> {
+    let (keep, drop) = match c {
+        Consent::On => (Some(opt_in_marker()), vec![opt_out_sentinel()]),
+        Consent::Off => (Some(opt_out_sentinel()), vec![opt_in_marker()]),
+        Consent::Unset => (None, vec![opt_in_marker(), opt_out_sentinel()]),
+    };
+    if let Some(path) = keep {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::write(path, b"1")?;
+    }
+    for path in drop {
+        match std::fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// Whether `tokenade install` asks the question (CDC rule 2).
-pub fn install_asks(_current: Consent, _flag: InstallFlag, _interactive: bool) -> bool {
-    todo!()
+pub fn install_asks(current: Consent, flag: InstallFlag, interactive: bool) -> bool {
+    flag == InstallFlag::None && interactive && current == Consent::Unset
 }
 
 /// The choice after `tokenade install` (CDC rules 2 to 4).
+/// `answer` is what the user typed to the question; an empty answer takes the
+/// default, yes. Only an answer starting with `n` means no.
 pub fn consent_after_install(
-    _current: Consent,
-    _flag: InstallFlag,
-    _interactive: bool,
-    _answer: Option<&str>,
+    current: Consent,
+    flag: InstallFlag,
+    interactive: bool,
+    answer: Option<&str>,
 ) -> Result<Consent, ConflictingFlags> {
-    todo!()
+    Ok(match flag {
+        InstallFlag::Both => return Err(ConflictingFlags),
+        InstallFlag::On => Consent::On,
+        InstallFlag::Off => Consent::Off,
+        InstallFlag::None if install_asks(current, flag, interactive) => {
+            let no = answer.is_some_and(|a| a.trim().to_ascii_lowercase().starts_with('n'));
+            if no {
+                Consent::Off
+            } else {
+                Consent::On
+            }
+        }
+        InstallFlag::None => current,
+    })
 }
