@@ -48,131 +48,17 @@ pub(super) fn transform_toml_mcp_servers(
             out.push(line.to_string());
             continue;
         };
-        let key = line.split('=').next().unwrap_or("").trim();
-        let has_original = entry.contains_key(ORIGINAL_KEY);
-
-        if wrap {
-            if name == "tokenade" {
-                if key == "command" && !report.skipped_self.contains(&name) {
-                    report.skipped_self.push(name.clone());
-                }
-                out.push(line.to_string());
-                continue;
-            }
-            let kind = classify_command(
-                entry.get("command").and_then(|c| c.as_str()),
-                entry
-                    .get("args")
-                    .and_then(|a| a.as_array())
-                    .and_then(|a| a.first())
-                    .and_then(|v| v.as_str()),
-            );
-            if kind == EntryCommand::HostApp {
-                if key == "command" && !report.skipped_host_app.contains(&name) {
-                    report.skipped_host_app.push(name.clone());
-                }
-                out.push(line.to_string());
-                continue;
-            }
-            if kind == EntryCommand::OurOwn {
-                if key == "command" && !report.skipped_self.contains(&name) {
-                    report.skipped_self.push(name.clone());
-                }
-                out.push(line.to_string());
-                continue;
-            }
-            if has_original || kind == EntryCommand::RoutedByHand {
-                if key == "command" && !report.skipped_already_wrapped.contains(&name) {
-                    report.skipped_already_wrapped.push(name.clone());
-                }
-                out.push(line.to_string());
-                continue;
-            }
-            let Some(orig_bin) = entry.get("command").and_then(|c| c.as_str()) else {
-                if key == "command" && !report.skipped_unrecognised_shape.contains(&name) {
-                    report.skipped_unrecognised_shape.push(name.clone());
-                }
-                out.push(line.to_string());
-                continue;
-            };
-            let orig_args: Vec<String> = entry
-                .get("args")
-                .and_then(|a| a.as_array())
-                .map(|a| {
-                    a.iter()
-                        .map(|v| v.as_str().unwrap_or_default().to_string())
-                        .collect()
-                })
-                .unwrap_or_default();
-            match key {
-                "command" => {
-                    let mut new_args = vec![
-                        WRAPPER_SUBCOMMAND.to_string(),
-                        PROXY_ARGV_SEPARATOR.to_string(),
-                        orig_bin.to_string(),
-                    ];
-                    new_args.extend(orig_args.iter().cloned());
-                    out.push(format!("command = {}", toml_str(&wrapper)));
-                    out.push(format!("args = {}", toml_array(&new_args)));
-                    out.push(format!(
-                        "{ORIGINAL_KEY} = {{ command = {}, args = {} }}",
-                        toml_str(orig_bin),
-                        toml_array(&orig_args)
-                    ));
-                    // The app's name, for the rows; only where the server sets no
-                    // `env` of its own, which this line would collide with.
-                    if let (Some(a), false) = (agent.as_deref(), entry.contains_key("env")) {
-                        out.push(format!("env = {{ {AGENT_ENV} = {} }}", toml_str(a)));
-                    }
-                    changed = true;
-                    report.wrapped.push(name.clone());
-                }
-                // The rewritten `args` was emitted alongside `command`;
-                // drop the user's original line rather than duplicate the key.
-                "args" => {}
-                _ => out.push(line.to_string()),
-            }
-            continue;
-        }
-
-        // unwrap
-        let Some(original) = entry.get(ORIGINAL_KEY).and_then(|v| v.as_table()) else {
-            out.push(line.to_string());
-            continue;
-        };
-        let Some(orig_bin) = original.get("command").and_then(|c| c.as_str()) else {
-            out.push(line.to_string());
-            continue;
-        };
-        let orig_args: Vec<String> = original
-            .get("args")
-            .and_then(|a| a.as_array())
-            .map(|a| {
-                a.iter()
-                    .map(|v| v.as_str().unwrap_or_default().to_string())
-                    .collect()
-            })
-            .unwrap_or_default();
-        // Same rule as the JSON path, and the same declarant behind it: what
-        // the entry launches TODAY beats the snapshot taken when it was
-        // wrapped. Both TOML shapes go through here, so neither can drift.
-        let (orig_bin, orig_args) = toml_live_or_snapshot(entry, orig_bin, orig_args);
-        let orig_bin = orig_bin.as_str();
-        match key {
-            "command" => {
-                out.push(format!("command = {}", toml_str(orig_bin)));
-                out.push(format!("args = {}", toml_array(&orig_args)));
-                changed = true;
-                report.unwrapped.push(name.clone());
-            }
-            "args" => {}
-            "env"
-                if entry
-                    .get("env")
-                    .and_then(|e| e.as_table())
-                    .is_some_and(|t| t.len() == 1 && t.contains_key(AGENT_ENV)) => {}
-            k if k == ORIGINAL_KEY => {}
-            _ => out.push(line.to_string()),
+        if rewrite_entry_line(
+            line,
+            &name,
+            entry,
+            wrap,
+            &wrapper,
+            agent.as_deref(),
+            report,
+            &mut out,
+        ) {
+            changed = true;
         }
     }
 
@@ -250,118 +136,8 @@ pub(super) fn transform_toml_plugins_array(
                 continue;
             }
         }
-        let key = line.split('=').next().unwrap_or("").trim();
-        let has_original = entry.contains_key(ORIGINAL_KEY);
-
-        if wrap {
-            if name == "tokenade" {
-                if key == "command" && !report.skipped_self.contains(&name) {
-                    report.skipped_self.push(name.clone());
-                }
-                out.push(line.to_string());
-                continue;
-            }
-            let kind = classify_command(
-                entry.get("command").and_then(|c| c.as_str()),
-                entry
-                    .get("args")
-                    .and_then(|a| a.as_array())
-                    .and_then(|a| a.first())
-                    .and_then(|v| v.as_str()),
-            );
-            if kind == EntryCommand::HostApp {
-                if key == "command" && !report.skipped_host_app.contains(&name) {
-                    report.skipped_host_app.push(name.clone());
-                }
-                out.push(line.to_string());
-                continue;
-            }
-            if kind == EntryCommand::OurOwn {
-                if key == "command" && !report.skipped_self.contains(&name) {
-                    report.skipped_self.push(name.clone());
-                }
-                out.push(line.to_string());
-                continue;
-            }
-            if has_original || kind == EntryCommand::RoutedByHand {
-                if key == "command" && !report.skipped_already_wrapped.contains(&name) {
-                    report.skipped_already_wrapped.push(name.clone());
-                }
-                out.push(line.to_string());
-                continue;
-            }
-            let Some(orig_bin) = entry.get("command").and_then(|c| c.as_str()) else {
-                if key == "command" && !report.skipped_unrecognised_shape.contains(&name) {
-                    report.skipped_unrecognised_shape.push(name.clone());
-                }
-                out.push(line.to_string());
-                continue;
-            };
-            let orig_args: Vec<String> = entry
-                .get("args")
-                .and_then(|a| a.as_array())
-                .map(|a| {
-                    a.iter()
-                        .map(|v| v.as_str().unwrap_or_default().to_string())
-                        .collect()
-                })
-                .unwrap_or_default();
-            match key {
-                "command" => {
-                    let mut new_args = vec![
-                        WRAPPER_SUBCOMMAND.to_string(),
-                        PROXY_ARGV_SEPARATOR.to_string(),
-                        orig_bin.to_string(),
-                    ];
-                    new_args.extend(orig_args.iter().cloned());
-                    out.push(format!("command = {}", toml_str(&wrapper)));
-                    out.push(format!("args = {}", toml_array(&new_args)));
-                    out.push(format!(
-                        "{ORIGINAL_KEY} = {{ command = {}, args = {} }}",
-                        toml_str(orig_bin),
-                        toml_array(&orig_args)
-                    ));
-                    changed = true;
-                    report.wrapped.push(name.clone());
-                }
-                "args" => {}
-                _ => out.push(line.to_string()),
-            }
-            continue;
-        }
-
-        let Some(original) = entry.get(ORIGINAL_KEY).and_then(|v| v.as_table()) else {
-            out.push(line.to_string());
-            continue;
-        };
-        let Some(orig_bin) = original.get("command").and_then(|c| c.as_str()) else {
-            out.push(line.to_string());
-            continue;
-        };
-        let orig_args: Vec<String> = original
-            .get("args")
-            .and_then(|a| a.as_array())
-            .map(|a| {
-                a.iter()
-                    .map(|v| v.as_str().unwrap_or_default().to_string())
-                    .collect()
-            })
-            .unwrap_or_default();
-        // Same rule as the JSON path, and the same declarant behind it: what
-        // the entry launches TODAY beats the snapshot taken when it was
-        // wrapped. Both TOML shapes go through here, so neither can drift.
-        let (orig_bin, orig_args) = toml_live_or_snapshot(entry, orig_bin, orig_args);
-        let orig_bin = orig_bin.as_str();
-        match key {
-            "command" => {
-                out.push(format!("command = {}", toml_str(orig_bin)));
-                out.push(format!("args = {}", toml_array(&orig_args)));
-                changed = true;
-                report.unwrapped.push(name.clone());
-            }
-            "args" => {}
-            k if k == ORIGINAL_KEY => {}
-            _ => out.push(line.to_string()),
+        if rewrite_entry_line(line, &name, entry, wrap, &wrapper, None, report, &mut out) {
+            changed = true;
         }
     }
 
@@ -373,4 +149,151 @@ pub(super) fn transform_toml_plugins_array(
         result.push('\n');
     }
     Ok(Some(result))
+}
+
+/// Rewrite ONE line of a server entry, for both TOML shapes (the
+/// `[mcp_servers.<name>]` tables and the `[[plugins]]` array): push what the
+/// line becomes onto `out`, and return whether the entry was rewritten (true
+/// on its `command` line, where the wrapped or restored launch is emitted).
+/// `agent` names the app in an `env` line on wrap — only where the shape has
+/// one to give and the server sets no `env` of its own.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a separate input of the line rewrite, passed through from the shape's walker"
+)]
+fn rewrite_entry_line(
+    line: &str,
+    name: &str,
+    entry: &toml::value::Table,
+    wrap: bool,
+    wrapper: &str,
+    agent: Option<&str>,
+    report: &mut WrapReport,
+    out: &mut Vec<String>,
+) -> bool {
+    let key = line.split('=').next().unwrap_or("").trim();
+    let has_original = entry.contains_key(ORIGINAL_KEY);
+
+    if wrap {
+        if name == "tokenade" {
+            if key == "command" && !report.skipped_self.iter().any(|n| n == name) {
+                report.skipped_self.push(name.to_string());
+            }
+            out.push(line.to_string());
+            return false;
+        }
+        let kind = classify_command(
+            entry.get("command").and_then(|c| c.as_str()),
+            entry
+                .get("args")
+                .and_then(|a| a.as_array())
+                .and_then(|a| a.first())
+                .and_then(|v| v.as_str()),
+        );
+        if kind == EntryCommand::HostApp {
+            if key == "command" && !report.skipped_host_app.iter().any(|n| n == name) {
+                report.skipped_host_app.push(name.to_string());
+            }
+            out.push(line.to_string());
+            return false;
+        }
+        if kind == EntryCommand::OurOwn {
+            if key == "command" && !report.skipped_self.iter().any(|n| n == name) {
+                report.skipped_self.push(name.to_string());
+            }
+            out.push(line.to_string());
+            return false;
+        }
+        if has_original || kind == EntryCommand::RoutedByHand {
+            if key == "command" && !report.skipped_already_wrapped.iter().any(|n| n == name) {
+                report.skipped_already_wrapped.push(name.to_string());
+            }
+            out.push(line.to_string());
+            return false;
+        }
+        let Some(orig_bin) = entry.get("command").and_then(|c| c.as_str()) else {
+            if key == "command" && !report.skipped_unrecognised_shape.iter().any(|n| n == name) {
+                report.skipped_unrecognised_shape.push(name.to_string());
+            }
+            out.push(line.to_string());
+            return false;
+        };
+        let orig_args: Vec<String> = entry
+            .get("args")
+            .and_then(|a| a.as_array())
+            .map(|a| {
+                a.iter()
+                    .map(|v| v.as_str().unwrap_or_default().to_string())
+                    .collect()
+            })
+            .unwrap_or_default();
+        match key {
+            "command" => {
+                let mut new_args = vec![
+                    WRAPPER_SUBCOMMAND.to_string(),
+                    PROXY_ARGV_SEPARATOR.to_string(),
+                    orig_bin.to_string(),
+                ];
+                new_args.extend(orig_args.iter().cloned());
+                out.push(format!("command = {}", toml_str(wrapper)));
+                out.push(format!("args = {}", toml_array(&new_args)));
+                out.push(format!(
+                    "{ORIGINAL_KEY} = {{ command = {}, args = {} }}",
+                    toml_str(orig_bin),
+                    toml_array(&orig_args)
+                ));
+                // The app's name, for the rows; only where the server sets no
+                // `env` of its own, which this line would collide with.
+                if let (Some(a), false) = (agent, entry.contains_key("env")) {
+                    out.push(format!("env = {{ {AGENT_ENV} = {} }}", toml_str(a)));
+                }
+                report.wrapped.push(name.to_string());
+            }
+            // The rewritten `args` was emitted alongside `command`;
+            // drop the user's original line rather than duplicate the key.
+            "args" => {}
+            _ => out.push(line.to_string()),
+        }
+        return key == "command";
+    }
+
+    // unwrap
+    let Some(original) = entry.get(ORIGINAL_KEY).and_then(|v| v.as_table()) else {
+        out.push(line.to_string());
+        return false;
+    };
+    let Some(orig_bin) = original.get("command").and_then(|c| c.as_str()) else {
+        out.push(line.to_string());
+        return false;
+    };
+    let orig_args: Vec<String> = original
+        .get("args")
+        .and_then(|a| a.as_array())
+        .map(|a| {
+            a.iter()
+                .map(|v| v.as_str().unwrap_or_default().to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+    // Same rule as the JSON path, and the same declarant behind it: what
+    // the entry launches TODAY beats the snapshot taken when it was
+    // wrapped. Both TOML shapes go through here, so neither can drift.
+    let (orig_bin, orig_args) = toml_live_or_snapshot(entry, orig_bin, orig_args);
+    let orig_bin = orig_bin.as_str();
+    match key {
+        "command" => {
+            out.push(format!("command = {}", toml_str(orig_bin)));
+            out.push(format!("args = {}", toml_array(&orig_args)));
+            report.unwrapped.push(name.to_string());
+        }
+        "args" => {}
+        "env"
+            if entry
+                .get("env")
+                .and_then(|e| e.as_table())
+                .is_some_and(|t| t.len() == 1 && t.contains_key(AGENT_ENV)) => {}
+        k if k == ORIGINAL_KEY => {}
+        _ => out.push(line.to_string()),
+    }
+    key == "command"
 }
