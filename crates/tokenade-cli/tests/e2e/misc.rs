@@ -1303,7 +1303,7 @@ fn doc_dedup_refuses_only_when_refusing_is_cheaper() {
     let home = crate::TempHome::new("doc-dedup-floor");
     let fx = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../testdata/docs-bench/fixture/docs-audit");
-    let decision_on_second_read = |file: &str| -> String {
+    let decision_on_second_read = |file: &str| -> (String, String) {
         let path = fx.join(file);
         assert!(path.exists(), "fixture missing: {}", path.display());
         let payload = format!(
