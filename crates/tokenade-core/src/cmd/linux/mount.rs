@@ -20,7 +20,7 @@ pub fn detect(text: &str) -> bool {
     crate::archetypes::any_output(text)
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 const NOISE_FS: &[&str] = &[
     "proc", "sysfs", "devpts", "securityfs", "debugfs", "tracefs", "cgroup",
@@ -120,9 +120,6 @@ fn fold_option_path_lists(line: &str) -> String {
     format!("{head}{folded})")
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[cfg(test)]
 mod tests {

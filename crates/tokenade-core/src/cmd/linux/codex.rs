@@ -60,7 +60,7 @@ fn is_json_session(text: &str) -> bool {
         .is_some_and(|v| v["type"] == "thread.started")
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 struct Run {
     command: String,
@@ -308,9 +308,6 @@ fn trimmed<'a>(lines: &[&'a str]) -> Vec<&'a str> {
     lines[start..end].to_vec()
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[cfg(test)]
 mod tests {

@@ -53,7 +53,7 @@ fn looks_like_schedule(line: &str) -> bool {
     all_cron_shaped && has_cron_marker
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 pub fn compact(text: &str) -> String {
     let mut out = String::with_capacity(text.len() / 2);
@@ -92,9 +92,6 @@ pub fn compact(text: &str) -> String {
     out.trim_end().to_string()
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[cfg(test)]
 mod tests {

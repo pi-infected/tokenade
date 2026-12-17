@@ -33,7 +33,7 @@ pub fn detect(text: &str) -> bool {
     text.lines().any(is_mem_row)
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 pub fn compact(text: &str) -> String {
     // The rule has nothing specific to `free`: it holds for any aligned
@@ -42,9 +42,6 @@ pub fn compact(text: &str) -> String {
     crate::archetypes::collapse_alignment_padding(text)
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[cfg(test)]
 mod tests {

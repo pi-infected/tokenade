@@ -66,7 +66,7 @@ pub fn detect(text: &str) -> bool {
     blocks >= MIN_BLOCKS
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 pub fn compact(text: &str) -> String {
     let blocks = split_blocks(text);
@@ -160,9 +160,6 @@ pub fn compact(text: &str) -> String {
     out.trim_end().to_string()
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[derive(Default, Debug)]
 struct Stats {

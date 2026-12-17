@@ -21,7 +21,7 @@ pub fn detect(text: &str) -> bool {
     hits >= 3
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 pub fn compact(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -37,9 +37,6 @@ pub fn compact(text: &str) -> String {
     out.trim_end().to_string()
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[cfg(test)]
 mod tests {

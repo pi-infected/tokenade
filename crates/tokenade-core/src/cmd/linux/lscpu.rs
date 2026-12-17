@@ -69,7 +69,7 @@ pub fn detect(text: &str) -> bool {
     arch && rows >= 8
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 /// The processor flags line, recognised by its SHAPE.
 ///
@@ -140,9 +140,6 @@ pub fn compact(text: &str) -> String {
     crate::archetypes::collapse_alignment_padding(&kept)
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[cfg(test)]
 mod tests {

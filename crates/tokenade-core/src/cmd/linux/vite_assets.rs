@@ -54,7 +54,7 @@ pub fn detect(text: &str) -> bool {
     text.lines().filter(|l| asset_row(l).is_some()).count() >= 8
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 fn size(kb: f64) -> String {
     if kb >= 1000.0 {
@@ -109,9 +109,6 @@ pub fn compact(text: &str) -> String {
     out.join("\n")
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[cfg(test)]
 mod tests {

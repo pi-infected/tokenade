@@ -6,18 +6,11 @@ pub fn detect(text: &str) -> bool {
     text.contains("xz: ")
 }
 
-pub fn try_compact(text: &str) -> Option<String> {
-    if !detect(text) { return None; }
-    Some(crate::archetypes::strip_noise(text, &["xz: warning"], "xz warning"))
-}
-
 pub fn compact(text: &str) -> String {
     crate::archetypes::strip_noise(text, &["xz: warning"], "xz warning")
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
+crate::archetypes::detect_gated_entry_points!();
 
 #[cfg(test)]
 mod tests {

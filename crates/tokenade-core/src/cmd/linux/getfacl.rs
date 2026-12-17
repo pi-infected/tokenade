@@ -27,7 +27,7 @@ pub fn detect(text: &str) -> bool {
         && (text.contains("user::") || text.contains("group::") || text.contains("mask::"))
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 /// Distinct ACLs shown in full before the listing tallies the rest, and how
 /// many example paths each one carries.
@@ -128,9 +128,6 @@ pub fn compact(text: &str) -> String {
     )
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[cfg(test)]
 mod tests {

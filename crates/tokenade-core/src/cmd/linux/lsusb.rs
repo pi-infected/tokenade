@@ -11,16 +11,13 @@ pub fn detect(text: &str) -> bool {
     hits >= 2
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 pub fn compact(text: &str) -> String {
     // lsusb output is typically short; passthrough.
     text.trim().to_string()
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[cfg(test)]
 mod tests {

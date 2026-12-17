@@ -451,6 +451,22 @@ macro_rules! detect_gated_try_compact {
 }
 pub use crate::detect_gated_try_compact;
 
+/// The three entry points of a command module whose `compact` is written by
+/// hand: `try_compact` gated on `detect` (see [`detect_gated_try_compact`]) and
+/// `compact_with_savings`. The module keeps `detect` and `compact`; the rest
+/// was the same eight lines in a few hundred files.
+#[macro_export]
+macro_rules! detect_gated_entry_points {
+    () => {
+        $crate::archetypes::detect_gated_try_compact!();
+
+        pub fn compact_with_savings(text: &str) -> (String, $crate::Savings) {
+            $crate::archetypes::savings_of(text, compact)
+        }
+    };
+}
+pub use crate::detect_gated_entry_points;
+
 #[macro_export]
 macro_rules! cmd_entry_points {
     ($fallback:path) => {

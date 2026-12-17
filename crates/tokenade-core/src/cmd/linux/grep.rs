@@ -15,7 +15,7 @@ pub fn detect(text: &str) -> bool {
     crate::archetypes::any_output(text)
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 /// Above this many match lines, the cap alone is not an answer: 200 arbitrary
 /// lines out of several thousand tell the agent nothing about WHERE the hits
@@ -143,9 +143,6 @@ fn file_census(text: &str) -> Option<String> {
     Some(out)
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 /// When ALL non-empty lines start with `<path>:<line>:`, find the
 /// longest path prefix shared by every line and strip it (emit

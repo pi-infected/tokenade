@@ -34,7 +34,7 @@ pub fn detect(text: &str) -> bool {
     head.iter().any(|l| is_wt_line(l)) || head.first().is_some_and(|l| l.trim_start().starts_with("Branch  Status"))
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 /// Worktrunk's lines kept, each hook's output left as it is.
 pub fn compact(text: &str) -> String {
@@ -72,9 +72,6 @@ pub fn compact_with(text: &str, hook: &dyn Fn(&str, &str) -> String) -> String {
     out.join("\n")
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[cfg(test)]
 mod tests {

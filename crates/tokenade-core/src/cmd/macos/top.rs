@@ -48,7 +48,7 @@ pub fn detect(text: &str) -> bool {
     t.starts_with("Processes:") && text.contains("Load Avg:") && text.contains("PhysMem:")
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 pub fn compact(text: &str) -> String {
     // Every column while the snapshot fits: PPID, USER, threads and ports are
@@ -162,9 +162,6 @@ fn mem_bytes(s: &str) -> f64 {
     num.trim_end_matches(['+', '-']).parse::<f64>().unwrap_or(0.0) * mult
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[cfg(test)]
 mod tests {

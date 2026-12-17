@@ -69,7 +69,7 @@ pub fn detect(text: &str) -> bool {
     has_group_sep || grepish * 10 >= nonempty.len() * 7
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 /// Byte length of the longest common prefix of `lines`, backed off to a UTF-8
 /// char boundary of `lines[0]` so the result is always a valid `&str` split.
@@ -210,9 +210,6 @@ pub fn compact(text: &str) -> String {
     out
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[cfg(test)]
 mod tests {

@@ -14,15 +14,12 @@ pub fn detect(text: &str) -> bool {
     hits >= 3
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 pub fn compact(text: &str) -> String {
     crate::archetypes::head_lines_with_tally(text, 50, "device(s) elided")
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[cfg(test)]
 mod tests {

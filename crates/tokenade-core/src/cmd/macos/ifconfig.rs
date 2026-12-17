@@ -34,7 +34,7 @@ pub fn detect(text: &str) -> bool {
     text.contains("flags=") || text.contains("inet ") || text.contains("ether ")
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 pub fn compact(text: &str) -> String {
     let blocks = split_blocks(text);
@@ -84,9 +84,6 @@ pub fn compact(text: &str) -> String {
     out.trim_end().to_string()
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 fn split_blocks(text: &str) -> Vec<String> {
     let mut blocks: Vec<String> = Vec::new();

@@ -6,18 +6,11 @@ pub fn detect(text: &str) -> bool {
     text.contains("[ ID]") || text.contains("Connecting to host") || text.contains("Test Complete")
 }
 
-pub fn try_compact(text: &str) -> Option<String> {
-    if !detect(text) { return None; }
-    Some(crate::archetypes::strip_noise(text, &["[ ID]"], "iperf3 header"))
-}
-
 pub fn compact(text: &str) -> String {
     crate::archetypes::strip_noise(text, &["[ ID]"], "iperf3 header")
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
+crate::archetypes::detect_gated_entry_points!();
 
 #[cfg(test)]
 mod tests {

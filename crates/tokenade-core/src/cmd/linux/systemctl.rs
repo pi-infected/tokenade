@@ -38,7 +38,7 @@ pub fn detect(text: &str) -> bool {
             && (trimmed.contains("Loaded:") || trimmed.contains("Active:")))
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 pub fn compact(text: &str) -> String {
     let trimmed = text.trim_start();
@@ -137,9 +137,6 @@ fn compact_status(text: &str) -> String {
     out.trim_end().to_string()
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[cfg(test)]
 mod tests {

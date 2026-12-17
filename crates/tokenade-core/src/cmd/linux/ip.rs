@@ -47,7 +47,7 @@ pub fn detect(text: &str) -> bool {
     interface_lines >= 2
 }
 
-crate::archetypes::detect_gated_try_compact!();
+crate::archetypes::detect_gated_entry_points!();
 
 /// Values that are the same on every machine, or derivable from what is kept.
 ///
@@ -396,9 +396,6 @@ fn zip_counters(dir: &str, names: &[String], vals: &[&str]) -> String {
     }
 }
 
-pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
-    crate::archetypes::savings_of(text, compact)
-}
 
 #[cfg(test)]
 mod tests {
