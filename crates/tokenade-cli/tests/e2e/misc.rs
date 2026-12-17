@@ -1304,8 +1304,13 @@ fn doc_dedup_refuses_only_when_refusing_is_cheaper() {
     let fx = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../testdata/docs-bench/fixture/docs-audit");
     let decision_on_second_read = |file: &str| -> (String, String) {
-        let path = fx.join(file);
-        assert!(path.exists(), "fixture missing: {}", path.display());
+        let src = fx.join(file);
+        assert!(src.exists(), "fixture missing: {}", src.display());
+        // The refusal quotes the file's path, so its cost grows with it: read
+        // from a short path the test owns, not from wherever the repository
+        // happens to be checked out.
+        let path = home.path().join(file);
+        std::fs::copy(&src, &path).unwrap();
         let payload = format!(
             "{{\"session_id\":\"dd-{file}\",\"tool_name\":\"Read\",\"tool_input\":{{\"file_path\":\"{}\"}}}}",
             path.display()
@@ -1350,8 +1355,10 @@ fn doc_dedup_refuses_only_when_refusing_is_cheaper() {
         tiny.contains("BEGIN EXTRACTED TEXT"),
         "the deck should simply be served again, which is cheaper:\n{tiny}\n--- first read ---\n{tiny_first}"
     );
-    // A document where the refusal genuinely saves something.
-    let (big, big_first) = decision_on_second_read("pdf_large.pdf");
+    // A document where the refusal genuinely saves something: ~9 000 tokens
+    // of text, far above what the refusal costs on any path. (The fixture PDFs
+    // hold ~150, close enough to the refusal that a long path flips it.)
+    let (big, big_first) = decision_on_second_read("epub.epub");
     assert!(
         big.contains("doc-dedup unchanged"),
         "a real document must still be deduped:\n{big}\n--- first read ---\n{big_first}"
