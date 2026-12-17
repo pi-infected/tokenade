@@ -1332,27 +1332,29 @@ fn doc_dedup_refuses_only_when_refusing_is_cheaper() {
             let out = child.wait_with_output().expect("wait");
             String::from_utf8_lossy(&out.stdout).into_owned()
         };
-        once(&payload);
-        once(&payload)
+        // Both answers: the second is the decision under test, the first is
+        // what a failure needs to explain it.
+        let first = once(&payload);
+        (once(&payload), first)
     };
     // A deck whose whole extracted text is smaller than the refusal.
-    let tiny = decision_on_second_read("pptx.pptx");
+    let (tiny, tiny_first) = decision_on_second_read("pptx.pptx");
     // `deny` is also how the hook SERVES extracted text, so the absence of a
     // deny is the wrong thing to assert: what must be absent is the dedup
     // refusal, and what must be present is the text served again.
     assert!(
         !tiny.contains("doc-dedup unchanged"),
-        "a 62-token deck was refused by a 102-token message:\n{tiny}"
+        "a 62-token deck was refused by a 102-token message:\n{tiny}\n--- first read ---\n{tiny_first}"
     );
     assert!(
         tiny.contains("BEGIN EXTRACTED TEXT"),
-        "the deck should simply be served again, which is cheaper:\n{tiny}"
+        "the deck should simply be served again, which is cheaper:\n{tiny}\n--- first read ---\n{tiny_first}"
     );
     // A document where the refusal genuinely saves something.
-    let big = decision_on_second_read("pdf_large.pdf");
+    let (big, big_first) = decision_on_second_read("pdf_large.pdf");
     assert!(
         big.contains("doc-dedup unchanged"),
-        "a real document must still be deduped:\n{big}"
+        "a real document must still be deduped:\n{big}\n--- first read ---\n{big_first}"
     );
 }
 
