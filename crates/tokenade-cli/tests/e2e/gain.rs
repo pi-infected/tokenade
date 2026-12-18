@@ -2267,3 +2267,125 @@ fn e2e_an_exact_session_never_falls_back_to_the_proxy() {
         .unwrap_or_default();
     assert!(!est.contains("overhead_rebill"), "{est}");
 }
+
+/// The web dashboard's script, as `tokenade dashboard --html` writes it, run
+/// against a seeded ledger and driven through every view a reader can reach:
+/// four ranges, three granularities, six tabs, English and French. The
+/// harness (`tk-agents/src/webdash/dashboard_harness.js`) runs the page's own
+/// code under Node with a minimal DOM; an exception the browser would have
+/// thrown fails this test. Before it, nothing exercised the 39 functions of
+/// that script — the Rust tests only checked that the template was filled.
+#[test]
+fn e2e_dashboard_page_renders_every_view() {
+    let h = TempHome::new("dash-views");
+    let dir = h.path().join(".tokenade");
+    std::fs::create_dir_all(&dir).unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let home = h.path().display().to_string();
+    let mut ledger = String::new();
+    // 40 days × four ops, each from its own source, agent and project.
+    for day in 0..40u64 {
+        for (i, (source, op, agent)) in [
+            ("wrap", "cat", "claude-code"),
+            ("read", "read", "claude-code"),
+            ("mcp", "github", "cursor"),
+            ("web", "web", "codex"),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let before = 10_000 * (i as u64 + 1) + day * 37;
+            let after = before / (3 + i as u64);
+            ledger.push_str(&format!(
+                "{{\"ts\":{},\"source\":\"{source}\",\"agent\":\"{agent}\",\"op\":\"{op}\",\
+                 \"cmd\":\"{op}\",\"before\":{before},\"after\":{after},\"saved\":{},\
+                 \"project\":\"{home}/proj{}\"}}\n",
+                now - day * 86_400 - i as u64 * 600,
+                before - after,
+                i % 2
+            ));
+        }
+    }
+    std::fs::write(dir.join("gain.jsonl"), ledger).unwrap();
+    let page = h.path().join("dashboard.html");
+    let (out, err, rc) = run(&["dashboard", "--html", page.to_str().unwrap()], h.path());
+    assert_eq!(rc, 0, "{out}{err}");
+
+    let harness = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../tk-agents/src/webdash/dashboard_harness.js");
+    let drive = |lang: &str| -> serde_json::Value {
+        let o = std::process::Command::new("node")
+            .arg(&harness)
+            .arg(&page)
+            .arg(lang)
+            .output()
+            .expect("node must be on PATH: it runs the dashboard's script");
+        assert!(
+            o.status.success(),
+            "the dashboard script threw ({lang}):\n{}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+        serde_json::from_slice(&o.stdout).expect("harness JSON")
+    };
+    let en = drive("en-US");
+    let dollars = |v: &serde_json::Value| -> f64 {
+        let s = v["hero"].as_str().unwrap();
+        s.rsplit("</span>")
+            .next()
+            .unwrap()
+            .replace(',', "")
+            .parse()
+            .unwrap()
+    };
+    let r = &en["ranges"];
+    let (d7, d30, d90, all) = (
+        dollars(&r["7"]),
+        dollars(&r["30"]),
+        dollars(&r["90"]),
+        dollars(&r["0"]),
+    );
+    assert!(0.0 < d7 && d7 < d30 && d30 < d90, "{d7} {d30} {d90}");
+    // 40 days of data: 90 days and the whole history are the same window.
+    assert_eq!(d90, all);
+
+    let rows = |tab: &str| en["tabs"][tab].as_str().unwrap().matches("<tr").count() - 1;
+    assert_eq!(rows("ops"), 4, "{}", en["tabs"]["ops"]);
+    assert_eq!(rows("agents"), 3, "{}", en["tabs"]["agents"]);
+    assert_eq!(rows("projects"), 2, "{}", en["tabs"]["projects"]);
+    let projects = en["tabs"]["projects"].as_str().unwrap();
+    assert!(
+        projects.contains("~/proj0") && !projects.contains(&home),
+        "{projects}"
+    );
+
+    let g = &en["grans"];
+    assert_eq!(g["week"]["state"], "week");
+    let (day, week, month) = (
+        g["day"]["chart"].as_str().unwrap().len(),
+        g["week"]["chart"].as_str().unwrap().len(),
+        g["month"]["chart"].as_str().unwrap().len(),
+    );
+    assert!(
+        day > week && week > month,
+        "fewer buckets, less chart: {day} {week} {month}"
+    );
+    assert_eq!(
+        en["fmt"],
+        serde_json::json!(["0", "999", "12.3k", "1.23M", "9.88B"])
+    );
+    assert_eq!(en["weekKey"], "2026-12-14", "weeks start on Monday");
+
+    let fr = drive("fr-FR");
+    assert_ne!(
+        fr["initial"]["heroLabel"], en["initial"]["heroLabel"],
+        "the page speaks French"
+    );
+    assert_eq!(
+        dollars(&fr["ranges"]["30"]),
+        d30,
+        "same numbers in either language"
+    );
+}

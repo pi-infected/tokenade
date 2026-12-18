@@ -59,6 +59,12 @@ paths = ["crates/tokenade-core/tests/support/**", "crates/tokenade-cli/src/tests
 reason = "montés par `#[path = \"../support/…\"] mod …;` (tests/fold/main.rs:22, tests/web/main.rs:12, tests/hostile/main.rs:12) et par include!(\"main_tests.rs\") (main.rs:706)"
 
 [[ack]]
+rules = ["untested-function"]
+paths = ["crates/tokenade-bench/**"]
+reason = "banc de mesure (crate tokenade-bench, non publiée, absente de toute construction livrée) : ses fonctions sont exercées en lançant les bancs, qui écrivent leurs mesures dans benchmarks/, pas par des tests unitaires ; le produit qu'elles mesurent a ses propres tests"
+expires = 2027-12-31
+
+[[ack]]
 rules = ["cargo-deny:license-rejected"]
 paths = ["Cargo.lock"]
 reason = "wreq-util (GPL-3.0) n'entre que par la fonction optionnelle `impersonate` (crates/tokenade-core/Cargo.toml:36), absente du défaut (crates/tokenade-core/Cargo.toml:25) et de toute construction publiée (.github/workflows/release.yml ne passe aucun --features) : aucun binaire distribué ne la contient ; qui l'active construit un binaire sous GPL-3.0"
