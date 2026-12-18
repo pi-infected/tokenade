@@ -1,6 +1,1 @@
-{"release": [
-  {"name": "Installation", "prepare": true, "cmd": ["cargo", "fetch", "--locked"]},
-  {"qcheck": true},
-  {"name": "Tests", "cmd": ["cargo", "nextest", "run", "--workspace", "--locked", "--profile", "ci"], "timeoutSeconds": 3600},
-  {"name": "Tests de la documentation", "cmd": ["cargo", "test", "--workspace", "--doc", "--locked"]}
-]}
+{"release": [{"name": "Installation", "prepare": true, "cmd": ["cargo", "fetch", "--locked"]}, {"qcheck": true}, {"name": "Tests", "cmd": ["cargo", "nextest", "run", "--workspace", "--locked", "--profile", "ci"], "timeoutSeconds": 3600}, {"name": "Tests de la documentation", "cmd": ["cargo", "test", "--workspace", "--doc", "--locked"]}, {"name": "Tests npm", "cmd": ["node", "--test", "npm/untar.test.js", "npm/install.test.js", "npm/uninstall.test.js"]}]}

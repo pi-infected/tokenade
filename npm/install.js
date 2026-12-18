@@ -443,22 +443,35 @@ async function main() {
 	console.log("  Next: run `tokenade install` to wire it into your coding agent; `tokenade healthcheck` verifies the wiring.");
 }
 
-main().catch((err) => {
-	let target;
-	try {
-		target = rustTarget();
-	} catch {
-		target = `${process.platform}/${process.arch}`;
-	}
-	console.error(`✗ tokenade install failed: ${err.message}`);
-	console.error(
-		`  platform ${process.platform}/${process.arch} (target ${target}), node ${process.version}`,
-	);
-	const proxy = proxyFor(MANIFEST_URL);
-	if (proxy) console.error(`  via proxy ${redact(proxy)}`);
-	console.error(`  manifest ${MANIFEST_URL}`);
-	console.error(
-		`  Retry; if you're behind a corporate proxy set HTTPS_PROXY, or download manually from ${RELEASES}`,
-	);
-	process.exit(1);
-});
+// Run only when executed (npm's postinstall: `node install.js`); a test that
+// requires this file gets the functions without starting an install.
+if (require.main === module) {
+	main().catch((err) => {
+		let target;
+		try {
+			target = rustTarget();
+		} catch {
+			target = `${process.platform}/${process.arch}`;
+		}
+		console.error(`✗ tokenade install failed: ${err.message}`);
+		console.error(
+			`  platform ${process.platform}/${process.arch} (target ${target}), node ${process.version}`,
+		);
+		const proxy = proxyFor(MANIFEST_URL);
+		if (proxy) console.error(`  via proxy ${redact(proxy)}`);
+		console.error(`  manifest ${MANIFEST_URL}`);
+		console.error(
+			`  Retry; if you're behind a corporate proxy set HTTPS_PROXY, or download manually from ${RELEASES}`,
+		);
+		process.exit(1);
+	});
+}
+
+module.exports = {
+	looksLikeExecutable,
+	proxyFor,
+	redact,
+	isRetryable,
+	withRetry,
+	verifyManifest,
+};
