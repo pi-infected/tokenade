@@ -85,27 +85,35 @@ pub fn compact(text: &str) -> String {
         out.push('\n');
         render(card, &mut out, &mut hidden);
     }
-    if !hidden.is_empty() {
-        let mut names: Vec<(String, usize)> = Vec::new();
-        for h in &hidden {
-            match names.iter_mut().find(|(n, _)| n == h) {
-                Some((_, c)) => *c += 1,
-                None => names.push((h.clone(), 1)),
-            }
-        }
-        let list: Vec<String> = names
-            .iter()
-            .map(|(n, c)| {
-                if *c > 1 {
-                    format!("{n} ×{c}")
-                } else {
-                    n.clone()
-                }
-            })
-            .collect();
-        let _ = writeln!(out, "\n[not shown: {}]", list.join(", "));
-    }
+    push_not_shown(&mut out, &hidden);
     out
+}
+
+/// The closing `[not shown: …]` line naming the properties left out, in first
+/// seen order, a repeated one counted (`PHOTO ×3`). Nothing when none were.
+/// Shared with `icalendar`, which hides properties the same way.
+pub(crate) fn push_not_shown(out: &mut String, hidden: &[String]) {
+    if hidden.is_empty() {
+        return;
+    }
+    let mut names: Vec<(&str, usize)> = Vec::new();
+    for h in hidden {
+        match names.iter_mut().find(|(n, _)| n == h) {
+            Some((_, c)) => *c += 1,
+            None => names.push((h, 1)),
+        }
+    }
+    let list: Vec<String> = names
+        .iter()
+        .map(|(n, c)| {
+            if *c > 1 {
+                format!("{n} ×{c}")
+            } else {
+                n.to_string()
+            }
+        })
+        .collect();
+    let _ = writeln!(out, "\n[not shown: {}]", list.join(", "));
 }
 
 fn render(card: &[&Prop], out: &mut String, hidden: &mut Vec<String>) {

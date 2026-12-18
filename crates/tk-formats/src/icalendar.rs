@@ -181,26 +181,7 @@ pub fn compact(text: &str) -> String {
         out.push('\n');
         out.push_str(e);
     }
-    if !hidden.is_empty() {
-        let mut names: Vec<(String, usize)> = Vec::new();
-        for h in &hidden {
-            match names.iter_mut().find(|(n, _)| n == h) {
-                Some((_, c)) => *c += 1,
-                None => names.push((h.clone(), 1)),
-            }
-        }
-        let list: Vec<String> = names
-            .iter()
-            .map(|(n, c)| {
-                if *c > 1 {
-                    format!("{n} ×{c}")
-                } else {
-                    n.clone()
-                }
-            })
-            .collect();
-        let _ = writeln!(out, "\n[not shown: {}]", list.join(", "));
-    }
+    crate::vcard::push_not_shown(&mut out, &hidden);
     out
 }
 

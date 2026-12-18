@@ -43,8 +43,6 @@ pub(crate) fn install_claude_code_passive_hooks(
     // the outcome combination below).
     let upsert = |array: &mut Vec<serde_json::Value>, tag: &str, command: String| -> (bool, bool) {
         // (refreshed, did_any_work)
-        let mut stale_idx: Option<usize> = None;
-        let mut already = false;
         // Each tag corresponds to a dispatch subcommand of the same
         // stem (tokenade-X → hookwrap-X). The detection accepts both
         // properly tagged AND untagged-but-recognised entries (#775).
@@ -55,42 +53,11 @@ pub(crate) fn install_claude_code_passive_hooks(
             "tokenade-precompact" => "hookwrap-precompact",
             _ => "",
         };
-        for (i, g) in array.iter().enumerate() {
-            let (matched, has_tag) = group_matches_tokenade_hook(g, tag, subcmd);
-            if !matched {
-                continue;
-            }
-            let command_matches = g
-                .get("hooks")
-                .and_then(|h| h.as_array())
-                .and_then(|arr| arr.first())
-                .and_then(|h| h.get("command"))
-                .and_then(|c| c.as_str())
-                .map(|s| s == command)
-                .unwrap_or(false);
-            if command_matches && has_tag {
-                already = true;
-            } else {
-                // Drift OR missing `_tag` — heal in place (#775).
-                stale_idx = Some(i);
-            }
-            break;
+        match upsert_tokenade_hook(array, tag, subcmd, None, &command) {
+            HookUpsert::Present => (false, false),
+            HookUpsert::Added => (false, true),
+            HookUpsert::Refreshed => (true, true),
         }
-        if already {
-            return (false, false);
-        }
-        let refresh = stale_idx.is_some();
-        if let Some(idx) = stale_idx {
-            array.remove(idx);
-        }
-        array.push(serde_json::json!({
-            "hooks": [{
-                "type": "command",
-                "command": command,
-                "_tag": tag,
-            }]
-        }));
-        (refresh, true)
     };
     let (ups_refresh, ups_work) = upsert(
         ensure_array_entry(hooks_obj, "UserPromptSubmit"),

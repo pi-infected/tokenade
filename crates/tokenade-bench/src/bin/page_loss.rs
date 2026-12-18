@@ -249,7 +249,7 @@ fn fragments(html: &str, el: &str) -> (Vec<String>, Vec<String>) {
     let mut out = Vec::new();
     for c in re.captures_iter(html) {
         let kept = subtrees.replace_all(c.get(1).unwrap().as_str(), " ");
-        let kept = fold_math_to_its_tex(&kept);
+        let kept = tokenade_core::web_tree::fold_math_to_its_tex(&kept);
         let inner = strip_tags_as_a_browser_would(&tags, &kept);
         let t = normalise(&tokenade_core::web::decode_entities(&inner));
         if long_enough_to_search(&t) {
@@ -344,36 +344,6 @@ fn strip_tags_as_a_browser_would(tags: &regex::Regex, s: &str) -> String {
         cursor = end;
     }
     out.push_str(&s[cursor..]);
-    out
-}
-
-/// **The source writes a formula three times and the rendering delivers it once.** The
-/// presentation MathML, the TeX `<annotation>` and the fallback image's `alt`
-/// say the same equation; without this fold the probe compares the first to the
-/// third and names "lost" a paragraph that starts with a formula.
-/// The question is asked of the DELIVERED PATH's function, not of a
-/// second spelling of the same rule.
-fn fold_math_to_its_tex(html: &str) -> String {
-    let open = regex::Regex::new(r"(?is)<math\b").unwrap();
-    let mut out = String::with_capacity(html.len());
-    let mut cursor = 0usize;
-    while let Some(m) = open.find_at(html, cursor) {
-        let Some(k) = html[m.end()..].to_ascii_lowercase().find("</math>") else {
-            break;
-        };
-        let end = m.end() + k + "</math>".len();
-        out.push_str(&html[cursor..m.start()]);
-        match tokenade_core::web_tree::tex_of_math_fragment(&html[m.start()..end]) {
-            Some(tex) => {
-                out.push(' ');
-                out.push_str(&tex);
-                out.push(' ');
-            }
-            None => out.push_str(&html[m.start()..end]),
-        }
-        cursor = end;
-    }
-    out.push_str(&html[cursor..]);
     out
 }
 

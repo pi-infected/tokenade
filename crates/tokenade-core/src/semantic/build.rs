@@ -11,7 +11,74 @@
 
 use super::*;
 
+/// What [`SemanticIndex::add_file`] appended.
+struct FileAdded {
+    len: u64,
+    postings: usize,
+    truncated: bool,
+}
+
 impl SemanticIndex {
+    /// Tokenise one file (path components, its symbols weighted ×3, its
+    /// comments), capped at [`MAX_TOKENS_PER_DOC`], and append it as a new
+    /// document with its postings and mtime. `None` when it has no token.
+    /// Both builds go through here, so a full and an incremental rebuild index
+    /// a file the same way.
+    fn add_file(
+        &mut self,
+        idx: &Index,
+        root: &Path,
+        file: &str,
+        symbols: &[String],
+    ) -> Option<FileAdded> {
+        let comments = read_comments(&root.join(file)).unwrap_or_default();
+        let mut text = String::with_capacity(symbols.len() * 8 + comments.len());
+        for c in path_components(file) {
+            text.push_str(&c);
+            text.push(' ');
+        }
+        for s in symbols {
+            for _ in 0..3 {
+                text.push_str(s);
+                text.push(' ');
+            }
+        }
+        text.push_str(&comments);
+        let mut tokens = tokenize(&text);
+        if tokens.is_empty() {
+            return None;
+        }
+        let truncated = tokens.len() > MAX_TOKENS_PER_DOC;
+        tokens.truncate(MAX_TOKENS_PER_DOC);
+        let doc_id = self.docs.len() as u32;
+        let mut tf: HashMap<String, u32> = HashMap::new();
+        for t in &tokens {
+            *tf.entry(t.clone()).or_insert(0) += 1;
+        }
+        self.docs.push(Doc {
+            file: file.to_string(),
+            len: tokens.len() as u32,
+            snippet: build_snippet(file, symbols, &comments),
+        });
+        // The file's current mtime, so a later `rebuild_incremental` can skip
+        // it if untouched.
+        if let Some(&mt) = idx.mtimes.get(file) {
+            self.mtimes.insert(file.to_string(), mt);
+        }
+        let postings = tf.len();
+        for (term, n) in tf {
+            self.inv
+                .entry(term)
+                .or_default()
+                .push(Posting { doc: doc_id, tf: n });
+        }
+        Some(FileAdded {
+            len: tokens.len() as u64,
+            postings,
+            truncated,
+        })
+    }
+
     /// Build a BM25 index from a symbol [`Index`] plus the raw file contents
     /// under `root`. We re-read each file only to extract its docstrings and
     /// comments; symbol/import data is taken straight from `idx`.
@@ -65,55 +132,12 @@ impl SemanticIndex {
                 );
                 break;
             }
-            let path = root.join(&file);
-            let comments = read_comments(&path).unwrap_or_default();
-
-            let mut text = String::with_capacity(symbols.len() * 8 + comments.len());
-            for c in path_components(&file) {
-                text.push_str(&c);
-                text.push(' ');
-            }
-            for s in &symbols {
-                text.push_str(s);
-                text.push(' ');
-                text.push_str(s);
-                text.push(' ');
-                text.push_str(s);
-                text.push(' ');
-            }
-            text.push_str(&comments);
-
-            let mut tokens = tokenize(&text);
-            if tokens.is_empty() {
+            let Some(added) = sem.add_file(idx, root, &file, &symbols) else {
                 continue;
-            }
-            if tokens.len() > MAX_TOKENS_PER_DOC {
-                tokens.truncate(MAX_TOKENS_PER_DOC);
-                truncated_files += 1;
-            }
-            let doc_id = sem.docs.len() as u32;
-            let mut tf: HashMap<String, u32> = HashMap::new();
-            for t in &tokens {
-                *tf.entry(t.clone()).or_insert(0) += 1;
-            }
-            sem.docs.push(Doc {
-                file: file.clone(),
-                len: tokens.len() as u32,
-                snippet: build_snippet(&file, &symbols, &comments),
-            });
-            // Record the file's current mtime so a future
-            // `rebuild_incremental` can skip it if untouched.
-            if let Some(&mt) = idx.mtimes.get(&file) {
-                sem.mtimes.insert(file.clone(), mt);
-            }
-            total_len += tokens.len() as u64;
-            for (term, n) in tf {
-                sem.inv
-                    .entry(term)
-                    .or_default()
-                    .push(Posting { doc: doc_id, tf: n });
-                total_postings += 1;
-            }
+            };
+            truncated_files += usize::from(added.truncated);
+            total_len += added.len;
+            total_postings += added.postings;
         }
         if truncated_files > 0 {
             eprintln!(
@@ -239,50 +263,11 @@ impl SemanticIndex {
             if total_postings >= MAX_TOTAL_POSTINGS {
                 break;
             }
-            let path = root.join(&file);
-            let comments = read_comments(&path).unwrap_or_default();
-            let mut text = String::with_capacity(symbols.len() * 8 + comments.len());
-            for c in path_components(&file) {
-                text.push_str(&c);
-                text.push(' ');
-            }
-            for s in &symbols {
-                text.push_str(s);
-                text.push(' ');
-                text.push_str(s);
-                text.push(' ');
-                text.push_str(s);
-                text.push(' ');
-            }
-            text.push_str(&comments);
-            let mut tokens = tokenize(&text);
-            if tokens.is_empty() {
+            let Some(added) = sem.add_file(idx, root, &file, &symbols) else {
                 continue;
-            }
-            if tokens.len() > MAX_TOKENS_PER_DOC {
-                tokens.truncate(MAX_TOKENS_PER_DOC);
-            }
-            let doc_id = sem.docs.len() as u32;
-            let mut tf: HashMap<String, u32> = HashMap::new();
-            for t in &tokens {
-                *tf.entry(t.clone()).or_insert(0) += 1;
-            }
-            sem.docs.push(Doc {
-                file: file.clone(),
-                len: tokens.len() as u32,
-                snippet: build_snippet(&file, &symbols, &comments),
-            });
-            if let Some(&mt) = idx.mtimes.get(&file) {
-                sem.mtimes.insert(file.clone(), mt);
-            }
-            total_len += tokens.len() as u64;
-            for (term, n) in tf {
-                sem.inv
-                    .entry(term)
-                    .or_default()
-                    .push(Posting { doc: doc_id, tf: n });
-                total_postings += 1;
-            }
+            };
+            total_len += added.len;
+            total_postings += added.postings;
         }
         sem.avgdl = if sem.docs.is_empty() {
             0.0

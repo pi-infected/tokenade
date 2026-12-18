@@ -364,6 +364,35 @@ fn group_matches_tokenade_hook_tagged() {
     assert!(has_tag, "_tag should be detected");
 }
 
+/// The one upsert every Claude Code installer goes through: added when
+/// absent, left alone when canonical, replaced IN PLACE OF the old one when
+/// its matcher, its command or its `_tag` drifted, never duplicated.
+#[test]
+fn upsert_tokenade_hook_adds_keeps_and_heals_without_duplicating() {
+    let cmd = "sh -c '/x/tokenade hookwrap-pretool'";
+    let mut arr = vec![serde_json::json!({"matcher": "Bash", "hooks": [{"type": "command", "command": "user-hook"}]})];
+    let up = |arr: &mut Vec<serde_json::Value>, m: Option<&str>, c: &str| {
+        upsert_tokenade_hook(arr, "tokenade-pretool", "hookwrap-pretool", m, c)
+    };
+    assert_eq!(up(&mut arr, Some("Bash|Read"), cmd), HookUpsert::Added);
+    assert_eq!(up(&mut arr, Some("Bash|Read"), cmd), HookUpsert::Present);
+    assert_eq!(arr.len(), 2, "the user's own group stays, ours is not duplicated");
+    // Matcher drift (a new tool joined the router).
+    assert_eq!(up(&mut arr, Some("Bash|Read|Grep"), cmd), HookUpsert::Refreshed);
+    assert_eq!(arr.len(), 2);
+    assert_eq!(arr[1]["matcher"], "Bash|Read|Grep");
+    // `_tag` stripped by Claude Code's settings editor (#775).
+    arr[1]["hooks"][0].as_object_mut().unwrap().remove("_tag");
+    assert_eq!(up(&mut arr, Some("Bash|Read|Grep"), cmd), HookUpsert::Refreshed);
+    assert_eq!(arr[1]["hooks"][0]["_tag"], "tokenade-pretool");
+    assert_eq!(arr[0]["hooks"][0]["command"], "user-hook");
+    // Events without matchers write none and ignore any.
+    let mut passive = Vec::new();
+    assert_eq!(up(&mut passive, None, cmd), HookUpsert::Added);
+    assert!(passive[0].get("matcher").is_none());
+    assert_eq!(up(&mut passive, None, cmd), HookUpsert::Present);
+}
+
 #[test]
 fn group_matches_tokenade_hook_untagged_heals() {
     // Real-world reproduction: settings.json contains the wrapped

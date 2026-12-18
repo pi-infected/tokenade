@@ -106,6 +106,65 @@ pub(crate) fn group_matches_tokenade_hook(
     (matched_subcmd, false)
 }
 
+/// What [`upsert_tokenade_hook`] found in the event's array.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HookUpsert {
+    /// Our entry is there, tagged, with this matcher and command.
+    Present,
+    /// There was none; one was appended.
+    Added,
+    /// One was there but drifted (matcher, command, or a stripped `_tag`):
+    /// it was removed and the canonical one appended (#775).
+    Refreshed,
+}
+
+/// Make the event's array hold exactly one canonical tokenade entry for
+/// `tag`: recognised by [`group_matches_tokenade_hook`], then left alone if it
+/// already says `matcher` (when the event has matchers) and `command` with its
+/// `_tag`, else replaced. Eight installers wrote this loop by hand.
+pub(crate) fn upsert_tokenade_hook(
+    array: &mut Vec<serde_json::Value>,
+    tag: &str,
+    subcmd: &str,
+    matcher: Option<&str>,
+    command: &str,
+) -> HookUpsert {
+    let found = array.iter().enumerate().find_map(|(i, g)| {
+        let (matched, has_tag) = group_matches_tokenade_hook(g, tag, subcmd);
+        if !matched {
+            return None;
+        }
+        let matcher_matches =
+            matcher.is_none_or(|m| g.get("matcher").and_then(|v| v.as_str()) == Some(m));
+        let command_matches = g
+            .get("hooks")
+            .and_then(|h| h.as_array())
+            .and_then(|arr| arr.first())
+            .and_then(|h| h.get("command"))
+            .and_then(|c| c.as_str())
+            == Some(command);
+        Some((i, matcher_matches && command_matches && has_tag))
+    });
+    let outcome = match found {
+        Some((_, true)) => return HookUpsert::Present,
+        Some((i, false)) => {
+            array.remove(i);
+            HookUpsert::Refreshed
+        }
+        None => HookUpsert::Added,
+    };
+    let entry = serde_json::json!({
+        "type": "command",
+        "command": command,
+        "_tag": tag,
+    });
+    array.push(match matcher {
+        Some(m) => serde_json::json!({ "matcher": m, "hooks": [entry] }),
+        None => serde_json::json!({ "hooks": [entry] }),
+    });
+    outcome
+}
+
 /// Read a JSON config we intend to REWRITE. Absent file → empty object.
 /// UNPARSABLE file (hand-edit, merge conflict) → Err, so the caller bails
 /// without writing: the old `.ok()…unwrap_or(json!({}))` pattern silently

@@ -1887,3 +1887,27 @@ file = "crates/tokenade-core/src/site_readers/product.rs:221"
 reason = "une entrée de routage par forme d'URL Hugging Face (modèles / datasets) : le corps est déjà partagé dans hf_plan, il ne reste que le motif d'URL et les chemins propres à chaque forme"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "1db28f0dfd3d4551"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/ansible.rs:2"
+reason = "un module par commande est imposé : build.rs génère les `pub mod` de cmd/<os>/ depuis le contenu du dossier et le registre s'appuie dessus. Le squelette commun (detect / try_compact / entrées) est ce contrat ; les corps répétés sont déjà dans les macros de cmd/families.rs et d'archetypes, ce qui reste diffère par le détecteur et les seuils propres à chaque commande"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "65acb246edb99781"
+rule = "clone"
+file = "crates/tk-agents/src/agent_cline.rs:151"
+reason = "implémentations du trait TranscriptParser, une par agent : la forme des méthodes est celle du trait, chaque corps appelle le lecteur de transcription propre à son agent (for_each_task_dir / scan_task pour Cline)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ab2d3850b51572aa"
+rule = "clone"
+file = "crates/tokenade-core/src/proto.rs:143"
+reason = "oracles de test : chaque module garde l'ancien scanner de sa langue comme référence contre laquelle la délégation à code_strip est vérifiée ligne à ligne. Les deux diffèrent par le marqueur (// / --) et les guillemets (` en SQL) ; les fusionner ferait d'un oracle la copie de ce qu'il juge"
+by = "agent"
+date = "2026-12-18"

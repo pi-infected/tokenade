@@ -170,46 +170,6 @@ fn strip_machine_only_microdata(html: &str) -> String {
     out
 }
 
-/// **A formula is written THREE times in the source and delivered once.**
-///
-/// Wikipedia puts, for each equation, the presentation MathML (hidden,
-/// `display: none`, for screen readers), the `<annotation
-/// encoding="application/x-tex">` that carries the TeX, and a fallback `<img>` whose
-/// `alt` is the same TeX. A browser paints ONE. `bag_recall` counts
-/// occurrences, so a reference that keeps all three reads as a LOSS the
-/// rendering that delivers only one: measured on `wikipedia_math`, 0.909 → 0.797 on
-/// 9,271 trigrams, for a page where every changed line is a formula.
-/// It is exactly the duplicate that [`strip_machine_only_microdata`] handles
-/// above, on another page and in another form.
-///
-/// The formula is therefore reduced to the TeX the page DECLARES, through the function of the
-/// shipped path: two spellings would make the rule and its judge diverge.
-/// A `<math>` that declares no TeX is left whole — it is then the
-/// presentation that the rendering delivers, and the reference must ask for it.
-fn fold_math_to_its_tex(html: &str) -> String {
-    let open = regex::Regex::new(r"(?is)<math\b").unwrap();
-    let mut out = String::with_capacity(html.len());
-    let mut cursor = 0usize;
-    while let Some(m) = open.find_at(html, cursor) {
-        let Some(k) = html[m.end()..].to_ascii_lowercase().find("</math>") else {
-            break;
-        };
-        let end = m.end() + k + "</math>".len();
-        out.push_str(&html[cursor..m.start()]);
-        match tokenade_core::web_tree::tex_of_math_fragment(&html[m.start()..end]) {
-            Some(tex) => {
-                out.push(' ');
-                out.push_str(&tex);
-                out.push(' ');
-            }
-            None => out.push_str(&html[m.start()..end]),
-        }
-        cursor = end;
-    }
-    out.push_str(&html[cursor..]);
-    out
-}
-
 fn strip_tags(s: &str) -> String {
     let re = regex::Regex::new(r"(?s)<[^>]+>").unwrap();
     re.replace_all(s, " ").into_owned()
@@ -370,7 +330,9 @@ fn analyze(entry: &ManifestEntry) -> PageResult {
     );
     let d = web_pipeline::distill_page(&html, &url, Some("text/html; charset=utf-8"));
 
-    let cleaned = fold_math_to_its_tex(&strip_script_style(&strip_machine_only_microdata(&html)));
+    let cleaned = tokenade_core::web_tree::fold_math_to_its_tex(&strip_script_style(
+        &strip_machine_only_microdata(&html),
+    ));
     let p_blocks = extract_tag_blocks(&cleaned, &["p"]);
     let nonp_blocks = extract_tag_blocks(&cleaned, NONP_TAGS);
     let md_ngrams = ngrams_stream(&without_fence_info_strings(&d.md), FIDELITY_NGRAM);

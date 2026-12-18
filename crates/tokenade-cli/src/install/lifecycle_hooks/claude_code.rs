@@ -91,60 +91,19 @@ pub(crate) fn install_claude_code_lsp_enforcement_hook(
     // the matcher lags the router (see the structural guard test below).
     let canonical_matcher = "Bash|Read|Grep|WebFetch|WebSearch|Task|Agent|PowerShell|Write|Edit";
     let canonical_command = build_hook_command(exe, "hookwrap-pretool", debug_log_path);
-    let mut stale_idx: Option<usize> = None;
-    let mut already = false;
-    for (i, g) in pre_array.iter().enumerate() {
-        let (matched, has_tag) =
-            group_matches_tokenade_hook(g, "tokenade-pretool", "hookwrap-pretool");
-        if !matched {
-            continue;
-        }
-        let matcher_matches = g
-            .get("matcher")
-            .and_then(|m| m.as_str())
-            .map(|s| s == canonical_matcher)
-            .unwrap_or(false);
-        let command_matches = g
-            .get("hooks")
-            .and_then(|h| h.as_array())
-            .and_then(|arr| arr.first())
-            .and_then(|h| h.get("command"))
-            .and_then(|c| c.as_str())
-            .map(|s| s == canonical_command)
-            .unwrap_or(false);
-        if matcher_matches && command_matches && has_tag {
-            already = true;
-        } else {
-            // Drift OR missing `_tag` (untagged-but-recognised) —
-            // both heal in place (#775).
-            stale_idx = Some(i);
-        }
-        break;
-    }
-    // #564 — do NOT early-return on PreToolUse `already`; the
-    // function still needs to upsert UserPromptSubmit / SessionStart
-    // / PreCompact below. Track the state in flags and combine at
-    // the end. `pre_was_op` = false → PreToolUse was already
-    // canonical (no work). `pre_was_refresh` = true → we replaced
-    // a drifted entry.
-    let pre_was_op = !already;
-    let pre_was_refresh = stale_idx.is_some();
-    if let Some(idx) = stale_idx {
-        pre_array.remove(idx);
-    }
-    if pre_was_op {
-        // Push the canonical entry. Matcher is `Bash`:
-        // hookwrap-pretool rewrites the command to `tokenade wrap '<cmd>'`
-        // via allow+updatedInput so the model sees compacted output.
-        pre_array.push(serde_json::json!({
-            "matcher": canonical_matcher,
-            "hooks": [{
-                "type": "command",
-                "command": canonical_command,
-                "_tag": "tokenade-pretool"
-            }]
-        }));
-    }
+    let up = upsert_tokenade_hook(
+        pre_array,
+        "tokenade-pretool",
+        "hookwrap-pretool",
+        Some(canonical_matcher),
+        &canonical_command,
+    );
+    // #564 — do NOT early-return on PreToolUse `Present`: the outcome is
+    // combined at the end. `pre_was_op` = false → PreToolUse was already
+    // canonical (no work). `pre_was_refresh` = true → we replaced a drifted
+    // entry (#775).
+    let pre_was_op = up != HookUpsert::Present;
+    let pre_was_refresh = up == HookUpsert::Refreshed;
     // #565 — UserPromptSubmit / SessionStart / PreCompact were
     // extracted to `install_claude_code_passive_hooks`. This
     // function's outcome reduces to just the PreToolUse state.
@@ -300,48 +259,17 @@ pub(crate) fn install_claude_code_posttool_hook(
     let hooks = claude_hooks_object(&mut settings, debug_log_path);
     let post_array = ensure_array_entry(hooks, "PostToolUse");
     let canonical_command = build_hook_command(exe, sub, debug_log_path);
-    let mut stale_idx: Option<usize> = None;
-    let mut already = false;
-    for (i, g) in post_array.iter().enumerate() {
-        let (matched, has_tag) = group_matches_tokenade_hook(g, tag, sub);
-        if !matched {
-            continue;
-        }
-        let matcher_matches = g
-            .get("matcher")
-            .and_then(|m| m.as_str())
-            .map(|s| s == canonical_matcher)
-            .unwrap_or(false);
-        let command_matches = g
-            .get("hooks")
-            .and_then(|h| h.as_array())
-            .and_then(|arr| arr.first())
-            .and_then(|h| h.get("command"))
-            .and_then(|c| c.as_str())
-            .map(|s| s == canonical_command)
-            .unwrap_or(false);
-        if matcher_matches && command_matches && has_tag {
-            already = true;
-        } else {
-            stale_idx = Some(i);
-        }
-        break;
-    }
-    if already {
+    let up = upsert_tokenade_hook(
+        post_array,
+        tag,
+        sub,
+        Some(canonical_matcher),
+        &canonical_command,
+    );
+    if up == HookUpsert::Present {
         return HookOutcome::AlreadyPresent;
     }
-    let was_refresh = stale_idx.is_some();
-    if let Some(idx) = stale_idx {
-        post_array.remove(idx);
-    }
-    post_array.push(serde_json::json!({
-        "matcher": canonical_matcher,
-        "hooks": [{
-            "type": "command",
-            "command": canonical_command,
-            "_tag": tag
-        }]
-    }));
+    let was_refresh = up == HookUpsert::Refreshed;
     let outcome = if was_refresh {
         HookOutcome::Refreshed(path.clone())
     } else {

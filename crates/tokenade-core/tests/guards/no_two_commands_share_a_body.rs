@@ -22,12 +22,9 @@ use std::path::{Path, PathBuf};
 
 /// The declared pairs: a shared body no macro covers, with the reason. The
 /// list must SHRINK.
-const DECLARED: &[(&str, &str)] = &[(
-    "linux/ssh_cmd.rs + windows/ssh_win.rs",
-    "`ssh_win` is the dead arm of an ordered `or_else`: `ssh_cmd`'s detector \
-     already answers for both. Measured, zero cost, and removing it would \
-     require touching routing — not the body.",
-)];
+// Empty since 2026-12-18: the last pair (`ssh_cmd` / `ssh_win`) became a
+// delegation (`delegates_to!`), which this guard does not count as a copy.
+const DECLARED: &[(&str, &str)] = &[];
 
 fn cmd_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

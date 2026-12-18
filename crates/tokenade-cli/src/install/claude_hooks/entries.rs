@@ -24,49 +24,17 @@ pub(crate) fn install_claude_code_index_hook(
     // #561/#562 — content-aware idempotency (same as install_claude_code_hook).
     let canonical_matcher = "Edit|Write|MultiEdit";
     let canonical_command = build_hook_command(exe, "index-touch", debug_log_path);
-    let mut stale_idx: Option<usize> = None;
-    let mut already = false;
-    for (i, g) in post_array.iter().enumerate() {
-        let (matched, has_tag) = group_matches_tokenade_hook(g, "tokenade-index", "index-touch");
-        if !matched {
-            continue;
-        }
-        let matcher_matches = g
-            .get("matcher")
-            .and_then(|m| m.as_str())
-            .map(|s| s == canonical_matcher)
-            .unwrap_or(false);
-        let command_matches = g
-            .get("hooks")
-            .and_then(|h| h.as_array())
-            .and_then(|arr| arr.first())
-            .and_then(|h| h.get("command"))
-            .and_then(|c| c.as_str())
-            .map(|s| s == canonical_command)
-            .unwrap_or(false);
-        if matcher_matches && command_matches && has_tag {
-            already = true;
-        } else {
-            // Drift OR missing `_tag` — heal in place (#775).
-            stale_idx = Some(i);
-        }
-        break;
-    }
-    if already {
+    let up = upsert_tokenade_hook(
+        post_array,
+        "tokenade-index",
+        "index-touch",
+        Some(canonical_matcher),
+        &canonical_command,
+    );
+    if up == HookUpsert::Present {
         return HookOutcome::AlreadyPresent;
     }
-    let was_refresh = stale_idx.is_some();
-    if let Some(idx) = stale_idx {
-        post_array.remove(idx);
-    }
-    post_array.push(serde_json::json!({
-        "matcher": canonical_matcher,
-        "hooks": [{
-            "type": "command",
-            "command": canonical_command,
-            "_tag": "tokenade-index"
-        }]
-    }));
+    let was_refresh = up == HookUpsert::Refreshed;
     let outcome = |p: PathBuf| {
         if was_refresh {
             HookOutcome::Refreshed(p)
@@ -152,50 +120,17 @@ pub(crate) fn install_claude_code_postread_hook(
     // which is how the matcher migrates without a bespoke migration.
     let canonical_matcher = "Read|Grep|Glob";
     let canonical_command = build_hook_command(exe, "hookwrap-postread", debug_log_path);
-    let mut stale_idx: Option<usize> = None;
-    let mut already = false;
-    for (i, g) in post_array.iter().enumerate() {
-        let (matched, has_tag) =
-            group_matches_tokenade_hook(g, "tokenade-postread", "hookwrap-postread");
-        if !matched {
-            continue;
-        }
-        let matcher_matches = g
-            .get("matcher")
-            .and_then(|m| m.as_str())
-            .map(|s| s == canonical_matcher)
-            .unwrap_or(false);
-        let command_matches = g
-            .get("hooks")
-            .and_then(|h| h.as_array())
-            .and_then(|arr| arr.first())
-            .and_then(|h| h.get("command"))
-            .and_then(|c| c.as_str())
-            .map(|s| s == canonical_command)
-            .unwrap_or(false);
-        if matcher_matches && command_matches && has_tag {
-            already = true;
-        } else {
-            // Drift OR missing `_tag` — heal in place (#775).
-            stale_idx = Some(i);
-        }
-        break;
-    }
-    if already {
+    let up = upsert_tokenade_hook(
+        post_array,
+        "tokenade-postread",
+        "hookwrap-postread",
+        Some(canonical_matcher),
+        &canonical_command,
+    );
+    if up == HookUpsert::Present {
         return finish(HookOutcome::AlreadyPresent);
     }
-    let was_refresh = stale_idx.is_some();
-    if let Some(idx) = stale_idx {
-        post_array.remove(idx);
-    }
-    post_array.push(serde_json::json!({
-        "matcher": canonical_matcher,
-        "hooks": [{
-            "type": "command",
-            "command": canonical_command,
-            "_tag": "tokenade-postread"
-        }]
-    }));
+    let was_refresh = up == HookUpsert::Refreshed;
     let outcome = |p: PathBuf| {
         if was_refresh {
             HookOutcome::Refreshed(p)
@@ -236,49 +171,17 @@ pub(crate) fn install_claude_code_postwebfetch_hook(
     let post_array = ensure_array_entry(hooks, "PostToolUse");
     let canonical_matcher = "WebFetch";
     let canonical_command = build_hook_command(exe, "hookwrap-postwebfetch", debug_log_path);
-    let mut stale_idx: Option<usize> = None;
-    let mut already = false;
-    for (i, g) in post_array.iter().enumerate() {
-        let (matched, has_tag) =
-            group_matches_tokenade_hook(g, "tokenade-postwebfetch", "hookwrap-postwebfetch");
-        if !matched {
-            continue;
-        }
-        let matcher_matches = g
-            .get("matcher")
-            .and_then(|m| m.as_str())
-            .map(|s| s == canonical_matcher)
-            .unwrap_or(false);
-        let command_matches = g
-            .get("hooks")
-            .and_then(|h| h.as_array())
-            .and_then(|arr| arr.first())
-            .and_then(|h| h.get("command"))
-            .and_then(|c| c.as_str())
-            .map(|s| s == canonical_command)
-            .unwrap_or(false);
-        if matcher_matches && command_matches && has_tag {
-            already = true;
-        } else {
-            stale_idx = Some(i);
-        }
-        break;
-    }
-    if already {
+    let up = upsert_tokenade_hook(
+        post_array,
+        "tokenade-postwebfetch",
+        "hookwrap-postwebfetch",
+        Some(canonical_matcher),
+        &canonical_command,
+    );
+    if up == HookUpsert::Present {
         return HookOutcome::AlreadyPresent;
     }
-    let was_refresh = stale_idx.is_some();
-    if let Some(idx) = stale_idx {
-        post_array.remove(idx);
-    }
-    post_array.push(serde_json::json!({
-        "matcher": canonical_matcher,
-        "hooks": [{
-            "type": "command",
-            "command": canonical_command,
-            "_tag": "tokenade-postwebfetch"
-        }]
-    }));
+    let was_refresh = up == HookUpsert::Refreshed;
     let outcome = if was_refresh {
         HookOutcome::Refreshed(path.clone())
     } else {
@@ -314,49 +217,17 @@ pub(crate) fn install_claude_code_pre_edit_hook(
     let pre_array = ensure_array_entry(hooks, "PreToolUse");
     let canonical_matcher = "Edit|Write|MultiEdit";
     let canonical_command = build_hook_command(exe, "pre-edit-snapshot", debug_log_path);
-    let mut stale_idx: Option<usize> = None;
-    let mut already = false;
-    for (i, g) in pre_array.iter().enumerate() {
-        let (matched, has_tag) =
-            group_matches_tokenade_hook(g, "tokenade-pre-edit", "pre-edit-snapshot");
-        if !matched {
-            continue;
-        }
-        let matcher_matches = g
-            .get("matcher")
-            .and_then(|m| m.as_str())
-            .map(|s| s == canonical_matcher)
-            .unwrap_or(false);
-        let command_matches = g
-            .get("hooks")
-            .and_then(|h| h.as_array())
-            .and_then(|arr| arr.first())
-            .and_then(|h| h.get("command"))
-            .and_then(|c| c.as_str())
-            .map(|s| s == canonical_command)
-            .unwrap_or(false);
-        if matcher_matches && command_matches && has_tag {
-            already = true;
-        } else {
-            stale_idx = Some(i);
-        }
-        break;
-    }
-    if already {
+    let up = upsert_tokenade_hook(
+        pre_array,
+        "tokenade-pre-edit",
+        "pre-edit-snapshot",
+        Some(canonical_matcher),
+        &canonical_command,
+    );
+    if up == HookUpsert::Present {
         return HookOutcome::AlreadyPresent;
     }
-    let was_refresh = stale_idx.is_some();
-    if let Some(idx) = stale_idx {
-        pre_array.remove(idx);
-    }
-    pre_array.push(serde_json::json!({
-        "matcher": canonical_matcher,
-        "hooks": [{
-            "type": "command",
-            "command": canonical_command,
-            "_tag": "tokenade-pre-edit"
-        }]
-    }));
+    let was_refresh = up == HookUpsert::Refreshed;
     let outcome = |p: PathBuf| {
         if was_refresh {
             HookOutcome::Refreshed(p)
@@ -428,50 +299,17 @@ pub(crate) fn install_claude_code_hook(
     // double up.)
     let canonical_matcher = "Bash|Read";
     let canonical_command = build_hook_command(exe, "hookwrap", debug_log_path);
-    let mut stale_idx: Option<usize> = None;
-    let mut already = false;
-    for (i, g) in post_array.iter().enumerate() {
-        let (matched, has_tag) = group_matches_tokenade_hook(g, "tokenade", "hookwrap");
-        if !matched {
-            continue;
-        }
-        let matcher_matches = g
-            .get("matcher")
-            .and_then(|m| m.as_str())
-            .map(|s| s == canonical_matcher)
-            .unwrap_or(false);
-        let command_matches = g
-            .get("hooks")
-            .and_then(|h| h.as_array())
-            .and_then(|arr| arr.first())
-            .and_then(|h| h.get("command"))
-            .and_then(|c| c.as_str())
-            .map(|s| s == canonical_command)
-            .unwrap_or(false);
-        if matcher_matches && command_matches && has_tag {
-            already = true;
-        } else {
-            // Drift OR missing `_tag` — heal in place (#775).
-            stale_idx = Some(i);
-        }
-        break;
-    }
-    if already {
+    let up = upsert_tokenade_hook(
+        post_array,
+        "tokenade",
+        "hookwrap",
+        Some(canonical_matcher),
+        &canonical_command,
+    );
+    if up == HookUpsert::Present {
         return HookOutcome::AlreadyPresent;
     }
-    let was_refresh = stale_idx.is_some();
-    if let Some(idx) = stale_idx {
-        post_array.remove(idx);
-    }
-
-    post_array.push(serde_json::json!({
-        "matcher": canonical_matcher,
-        "hooks": [{
-            "type": "command",
-            "command": canonical_command,
-            "_tag": "tokenade"
-        }]
-    }));
+    let was_refresh = up == HookUpsert::Refreshed;
 
     let outcome = |p: PathBuf| {
         if was_refresh {

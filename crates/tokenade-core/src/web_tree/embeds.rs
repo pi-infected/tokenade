@@ -154,6 +154,34 @@ pub(super) fn mermaid_fence(n: NodeRef<Node>) -> Option<String> {
     Some(format!("\n\n```mermaid\n{text}\n```\n\n"))
 }
 
+/// Every `<math>` of `html` reduced to the TeX it declares (through
+/// [`tex_of_math_fragment`]); one that declares none is left whole, since its
+/// presentation is then what the rendering delivers. For the fidelity judges
+/// (the `page_loss` bench and the `web_fidelity` test carried a copy each).
+pub fn fold_math_to_its_tex(html: &str) -> String {
+    let open = regex::Regex::new(r"(?is)<math\b").unwrap();
+    let mut out = String::with_capacity(html.len());
+    let mut cursor = 0usize;
+    while let Some(m) = open.find_at(html, cursor) {
+        let Some(k) = html[m.end()..].to_ascii_lowercase().find("</math>") else {
+            break;
+        };
+        let end = m.end() + k + "</math>".len();
+        out.push_str(&html[cursor..m.start()]);
+        match tex_of_math_fragment(&html[m.start()..end]) {
+            Some(tex) => {
+                out.push(' ');
+                out.push_str(&tex);
+                out.push(' ');
+            }
+            None => out.push_str(&html[m.start()..end]),
+        }
+        cursor = end;
+    }
+    out.push_str(&html[cursor..]);
+    out
+}
+
 /// The TeX of a formula read from a FRAGMENT — the same rule as the
 /// rendering, exposed for the fidelity judge.
 ///
