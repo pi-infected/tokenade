@@ -72,6 +72,18 @@ mod tests {
         d
     }
 
+    /// A state directory that cannot be created shows nothing — and leaves
+    /// no sentinel that would silence the invitation for good.
+    #[test]
+    fn an_uncreatable_state_dir_shows_nothing() {
+        let d = tmp("blocked");
+        let file = d.join("a-file");
+        std::fs::write(&file, "").unwrap();
+        let under_a_file = file.join("state");
+        assert!(!take_at(&under_a_file, true, no_env));
+        assert!(!under_a_file.exists());
+    }
+
     #[test]
     fn shown_once_then_never() {
         let d = tmp("once");

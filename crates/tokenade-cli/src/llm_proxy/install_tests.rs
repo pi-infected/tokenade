@@ -1265,3 +1265,16 @@ fn codex_with_a_chatgpt_account_keeps_its_account_through_the_proxy() {
     install(h.path(), &p).unwrap();
     assert!(read(&cfg).contains("env_key = \"OPENAI_API_KEY\""));
 }
+
+/// An empty config file is an empty config, not a parse error: nothing is
+/// redirected yet, so there is no base URL and no selector to read back.
+#[test]
+fn an_empty_droid_or_pi_config_reads_as_nothing_redirected() {
+    let h = home();
+    let factory = h.path().join(".factory").join("settings.json");
+    let pi = h.path().join(".pi").join("agent").join("models.json");
+    for text in ["", "  \n"] {
+        assert_eq!(read_factory(text, &factory).unwrap(), (None, None));
+        assert_eq!(read_pi(text, &pi).unwrap(), (None, None));
+    }
+}

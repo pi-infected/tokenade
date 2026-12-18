@@ -428,3 +428,14 @@ fn a_diff_is_served_only_when_it_is_much_smaller() {
     assert_eq!(win_pct(100, 400), 0);
     assert!(!diff_is_worth_serving(100, 400));
 }
+
+/// Hosts that camel-case the post-tool event (`toolResponse`) still have
+/// their streams read.
+#[test]
+fn tool_response_streams_reads_the_camel_cased_field() {
+    let ev = serde_json::json!({"toolResponse": {"stdout": "out", "stderr": "err"}});
+    assert_eq!(crate::hookwrap::tool_response_streams(&ev), ("out", "err"));
+    let ev = serde_json::json!({"tool_response": {"stdout": "a"}});
+    assert_eq!(crate::hookwrap::tool_response_streams(&ev), ("a", ""));
+    assert_eq!(crate::hookwrap::tool_response_streams(&serde_json::json!({})), ("", ""));
+}

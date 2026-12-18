@@ -535,6 +535,9 @@ mod raw_budget_tests {
             expand_fold_positionals(&argv(&["t1", "--max=5", "abc123"])),
             vec!["t1", "abc123"]
         );
+        // A word that unquotes to nothing (`''` from an empty shell variable)
+        // is no positional either.
+        assert_eq!(expand_fold_positionals(&argv(&["t1", "''"])), vec!["t1"]);
     }
 
     /// Every value-taking flag must be skipped when hashes are collected, or

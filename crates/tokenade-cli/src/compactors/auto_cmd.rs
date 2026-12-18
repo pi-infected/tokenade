@@ -426,3 +426,23 @@ fn label_scoped(
     };
     (effective, effective_sav, label)
 }
+
+#[cfg(test)]
+mod label_tests {
+    use super::*;
+
+    /// An output the compactor made LARGER is booked under its own label, so
+    /// the dashboard does not credit it to the compactor that lost.
+    #[test]
+    fn an_inflated_unscoped_read_is_labelled_passthrough_inflated() {
+        let sav = Savings::new(100, 100);
+        let (text, got, label) =
+            label_scoped("body".into(), sav, false, true, "auto:json", "body", None);
+        assert_eq!(text, "body");
+        assert_eq!(label, "auto:passthrough_inflated");
+        assert_eq!((got.tokens_before, got.tokens_after), (100, 100));
+        let (_, _, label) =
+            label_scoped("body".into(), sav, false, false, "auto:json", "body", None);
+        assert_eq!(label, "auto:json");
+    }
+}
