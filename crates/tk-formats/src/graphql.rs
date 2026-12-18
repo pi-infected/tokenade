@@ -798,3 +798,25 @@ mod strong_signals_are_line_anchored {
         );
     }
 }
+
+#[cfg(test)]
+mod extensions_and_strays {
+    /// Federated schemas extend `Mutation` and `Subscription` the way they
+    /// extend `Query`; a stray closing brace must not push the walker below
+    /// zero depth (everything after it would read as a type body), and a
+    /// top-level line it cannot name is counted, not silently lost.
+    #[test]
+    fn extended_roots_are_listed_and_a_stray_brace_is_harmless() {
+        let doc = "extend type Mutation {\n  ban(id: ID!): Boolean!\n}\nextend type Subscription {\n  tick: Int!\n}\n}\nscalar Url\nsomething odd here\n";
+        assert!(super::detect(doc));
+        let out = super::compact(doc);
+        assert!(
+            out.contains("1 scalars, 1 mutations, 1 subscriptions"),
+            "{out}"
+        );
+        assert!(out.contains("ban(id: ID!): Boolean!"), "{out}");
+        assert!(out.contains("tick: Int!"), "{out}");
+        assert!(out.contains("Url"), "{out}");
+        assert!(out.contains("… 1 other line(s) elided …"), "{out}");
+    }
+}

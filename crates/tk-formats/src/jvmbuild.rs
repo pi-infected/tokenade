@@ -741,3 +741,17 @@ mod source_quoting_a_build_log {
         assert!(detect(ci), "a timestamp-prefixed CI log stopped detecting");
     }
 }
+
+#[cfg(test)]
+mod a_maven_log_without_module_headers {
+    /// `mvn -q` and a goal that fails before the reactor starts print no
+    /// `[INFO] Building …` line: the summary has no modules section rather
+    /// than an empty one.
+    #[test]
+    fn renders_no_modules_section() {
+        let log = "[INFO] Scanning for projects...\n[ERROR] /home/x/src/Bar.java:[42,15] cannot find symbol\n[INFO] BUILD FAILURE\n[INFO] Total time:  1.2 s\n[INFO] Finished at: 2024-01-15T10:30:45+00:00\n";
+        let out = super::compact(log);
+        assert!(out.contains("Maven BUILD FAILURE: 1 errors"), "{out}");
+        assert!(!out.contains("modules ("), "{out}");
+    }
+}

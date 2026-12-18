@@ -1622,3 +1622,68 @@ mod an_npm_launcher_is_not_the_installed_binary {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+/// The Windows fallbacks of the directory resolvers, reached on any OS by
+/// clearing what comes before them.
+#[cfg(test)]
+mod directory_fallbacks {
+    use crate::platform::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn with_only_userprofile_set_config_and_cache_land_under_appdata() {
+        let mut env = ScopedEnv::new();
+        for k in ["XDG_CONFIG_HOME", "APPDATA", "HOME", "XDG_CACHE_HOME", "LOCALAPPDATA"] {
+            env.unset(k);
+        }
+        env.set("USERPROFILE", "/profiles/u");
+        assert_eq!(config_dir(), PathBuf::from("/profiles/u/AppData/Roaming"));
+        assert_eq!(cache_dir(), Some(PathBuf::from("/profiles/u/AppData/Local")));
+    }
+
+    #[test]
+    fn an_empty_localappdata_is_unset() {
+        let mut env = ScopedEnv::new();
+        env.set("LOCALAPPDATA", "");
+        assert_eq!(local_app_data_dir(), None);
+        env.set("LOCALAPPDATA", "/la");
+        assert_eq!(local_app_data_dir(), Some(PathBuf::from("/la")));
+    }
+
+    /// No home at all (`env -i`): the store path is still `.tokenade/<rel>`,
+    /// relative, rather than a panic.
+    #[test]
+    fn a_store_path_without_any_home_is_relative() {
+        let mut env = ScopedEnv::new();
+        env.unset("HOME").unset("USERPROFILE");
+        env.unset("TOKENADE_TEST_NO_HOME_STORE");
+        assert_eq!(
+            tokenade_home_path("TOKENADE_TEST_NO_HOME_STORE", "s.db"),
+            PathBuf::from(".").join(".tokenade").join("s.db")
+        );
+    }
+
+    #[test]
+    fn only_entries_past_the_age_are_removed() {
+        let dir = std::env::temp_dir().join(format!("tk-gc-older-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let old = dir.join("old");
+        let fresh = dir.join("fresh");
+        std::fs::write(&old, "o").unwrap();
+        std::fs::write(&fresh, "f").unwrap();
+        let hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        std::fs::File::options()
+            .write(true)
+            .open(&old)
+            .unwrap()
+            .set_modified(hour_ago)
+            .unwrap();
+        remove_entries_older_than(&dir, 60);
+        assert!(!old.exists(), "an hour-old entry outlived a 60 s bound");
+        assert!(fresh.exists(), "a fresh entry was removed");
+        // A directory that does not exist is a no-op, not an error.
+        remove_entries_older_than(&dir.join("absent"), 60);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

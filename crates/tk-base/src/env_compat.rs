@@ -176,6 +176,20 @@ mod tests {
         std::env::remove_var(k);
     }
 
+    /// The `usize` knob is the generic reader at `usize`: a value is read,
+    /// a typo falls back to the default.
+    #[test]
+    fn parse_usize_or_reads_a_count_and_ignores_a_typo() {
+        let _g = LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let k = "TOKENADE_TEST_PARSE_USIZE_OR";
+        std::env::set_var(k, "10000");
+        assert_eq!(parse_usize_or(k, 7), 10_000);
+        std::env::set_var(k, "10,000");
+        assert_eq!(parse_usize_or(k, 7), 7);
+        std::env::remove_var(k);
+        assert_eq!(parse_usize_or(k, 7), 7);
+    }
+
     #[test]
     fn prefers_new_over_legacy() {
         let _g = LOCK.lock().unwrap_or_else(|p| p.into_inner());

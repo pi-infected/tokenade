@@ -676,3 +676,40 @@ mod source_quoting_kubectl_output {
         assert!(!super::detect(out));
     }
 }
+
+#[cfg(test)]
+mod describe_edge_rows {
+    /// The ragged corners of `kubectl describe`: a property before any
+    /// container name, a second `Reason:` under the same `State:`, condition
+    /// rows before the header or with one column, and event rows that are
+    /// blank, too short, or carry no message.
+    #[test]
+    fn ragged_rows_are_skipped_and_the_first_reason_wins() {
+        let s = "Name:           crash-pod\nNamespace:      default\nStatus:         Running\nContainers:\n      Image:   orphan:latest\n  app:\n    Image:          app:v2\n    State:          Waiting\n      Reason:       CrashLoopBackOff\n      Reason:       Duplicate\n    Ready:          False\n    Restart Count:  7\nConditions:\n  Ready            False\n  Type             Status\n  \n  Initialized      True\n  Lonely\nEvents:\n  Type     Reason     Age    From      Message\n  ----     ------     ----   ----      -------\n  \n  Warning  BackOff    5m     kubelet\n  Normal   Short      1m\n  Normal   Pulled     9m     kubelet   Successfully pulled image\n";
+        assert!(super::detect(s));
+        let out = super::compact(s);
+        assert!(out.contains("containers (1):"), "{out}");
+        assert!(!out.contains("orphan"), "{out}");
+        assert!(
+            out.contains("app: Waiting, restarts: 7, ready: False, image=app:v2"),
+            "{out}"
+        );
+        assert!(
+            out.contains("state: reason=CrashLoopBackOff, exit="),
+            "{out}"
+        );
+        assert!(!out.contains("Duplicate"), "{out}");
+        assert!(out.contains("conditions: Initialized=True\n"), "{out}");
+        assert!(!out.contains("Lonely"), "{out}");
+        assert!(
+            out.contains("events (2 total: 1 Warning, 1 Normal):"),
+            "{out}"
+        );
+        let backoff = out
+            .lines()
+            .find(|l| l.trim_start().starts_with("Warning"))
+            .unwrap();
+        assert!(backoff.trim_end().ends_with("kubelet"), "{backoff:?}");
+        assert!(!out.contains("Short"), "{out}");
+    }
+}

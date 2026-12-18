@@ -673,3 +673,29 @@ mod unit_key_tests {
         assert!(at.windows(2).all(|w| w[0] < w[1]), "{out}");
     }
 }
+
+#[cfg(test)]
+mod header_variants {
+    use super::*;
+
+    /// A unit with no description prints `● name` alone: the summary names
+    /// it without a dangling ` — `.
+    #[test]
+    fn a_unit_without_description_is_named_alone() {
+        let s = "● backup.service\n     Loaded: loaded (/etc/systemd/system/backup.service; static)\n     Active: inactive (dead)\n";
+        let out = compact(s);
+        assert!(out.starts_with(" backup.service\n"), "{out:?}");
+        assert!(!out.contains(" — "), "{out}");
+        assert!(out.contains("Active: inactive (dead)"), "{out}");
+    }
+
+    /// Output cut above the header (`| tail`) still yields its keys.
+    #[test]
+    fn a_status_without_its_header_keeps_its_keys() {
+        let s = "     Loaded: loaded (/etc/systemd/system/x.service; enabled)\n     Active: failed (Result: exit-code)\n";
+        let out = compact(s);
+        assert!(out.contains("Loaded: loaded"), "{out}");
+        assert!(out.contains("Active: failed (Result: exit-code)"), "{out}");
+        assert!(!out.contains(" — "), "{out}");
+    }
+}

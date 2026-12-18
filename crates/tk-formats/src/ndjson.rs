@@ -751,3 +751,20 @@ mod event_type_tests {
         assert!(out.find("[login]") < out.find("[logout]"), "{out}");
     }
 }
+
+#[cfg(test)]
+mod key_cap_tests {
+    use super::*;
+
+    /// Past `KEYS_CAP` distinct keys the list is cut, and the count says so
+    /// with a `+` instead of passing the cut list off as complete.
+    #[test]
+    fn a_key_list_at_the_cap_is_marked_open_ended() {
+        let mut s = String::new();
+        for i in 0..(KEYS_CAP + 10) {
+            s.push_str(&format!("{{\"k{i}\": {i}, \"level\": \"info\"}}\n"));
+        }
+        let out = compact(&s);
+        assert!(out.contains(&format!("keys ({KEYS_CAP}+):")), "{out}");
+    }
+}

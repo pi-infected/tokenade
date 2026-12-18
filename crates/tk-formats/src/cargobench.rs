@@ -189,6 +189,9 @@ struct BenchParse {
     benches: Vec<Bench>,
     current: Option<Bench>,
     final_summary: Option<String>,
+    /// The last unrecognised line: criterion prints a name longer than its
+    /// 24-column gutter on its OWN line, then `time:` under an empty gutter.
+    wrapped_name: Option<String>,
 }
 
 impl BenchParse {
@@ -238,9 +241,13 @@ impl BenchParse {
         if self.criterion_time(line) {
             return;
         }
-        self.criterion_change(line);
+        if self.criterion_change(line) {
+            return;
+        }
 
-        // All other lines (blanks, prose) intentionally dropped.
+        // All other lines (blanks, prose) intentionally dropped — the last one
+        // kept only as the possible name of a wrapped criterion bench.
+        self.wrapped_name = Some(trimmed.to_string());
     }
 
     /// criterion `<name>  time: [..]` line — start new bench.
@@ -248,12 +255,23 @@ impl BenchParse {
         if !(line.contains("time:") && line.contains('[')) {
             return false;
         }
-        let Some((name, time)) = parse_criterion_time_line(line) else {
-            return false;
+        let (name, time) = match parse_criterion_time_line(line) {
+            Some((name, time)) => (name.to_string(), time),
+            None => {
+                let Some(name) = self.wrapped_name.take() else {
+                    return false;
+                };
+                let joined = format!("{name} {}", line.trim_start());
+                let Some((_, time)) = parse_criterion_time_line(&joined) else {
+                    return false;
+                };
+                (name, time)
+            }
         };
+        self.wrapped_name = None;
         self.flush();
         self.current = Some(Bench {
-            name: name.to_string(),
+            name,
             time,
             change: None,
             verdict: Verdict::New, // default until we see a change line
@@ -262,9 +280,9 @@ impl BenchParse {
     }
 
     /// criterion `                  change: [..] (p ...)` line.
-    fn criterion_change(&mut self, line: &str) {
+    fn criterion_change(&mut self, line: &str) -> bool {
         if !(line.contains("change:") && line.contains('[')) {
-            return;
+            return false;
         }
         if let Some(change) = parse_criterion_change_line(line) {
             if let Some(c) = self.current.as_mut() {
@@ -276,6 +294,7 @@ impl BenchParse {
                 }
             }
         }
+        true
     }
 }
 
@@ -660,5 +679,33 @@ mod verdict_line_tests {
         assert!(out.contains("[no change] (+0.5000%)"), "{out}");
         assert!(out.contains("regressions (1):"), "{out}");
         assert!(out.contains("1.1000 ms"), "{out}");
+    }
+
+    /// criterion prints a name longer than its 24-column gutter on its own
+    /// line and the `time:` row under an empty gutter. That bench was dropped:
+    /// the time row had no name, so it was not recognised at all.
+    #[test]
+    fn a_long_name_on_its_own_line_keeps_its_bench() {
+        let s = "Benchmarking parsers/a_very_long_benchmark_name/1024: Analyzing\nparsers/a_very_long_benchmark_name/1024\n                        time:   [3.0000 ms 3.1000 ms 3.2000 ms]\n                        change: [+9.0000% +10.000% +11.000%] (p = 0.00 < 0.05)\n                        Performance has regressed.\nshort                   time:   [1.0000 ms 1.1000 ms 1.2000 ms]\n";
+        let out = compact(s);
+        assert!(out.contains("2 benchmark(s)"), "{out}");
+        assert!(
+            out.contains("parsers/a_very_long_benchmark_name/1024"),
+            "{out}"
+        );
+        assert!(out.contains("3.1000 ms"), "{out}");
+        assert!(out.contains("regressions (1):"), "{out}");
+    }
+
+    /// A `time:` row with no name and nothing before it to name it is not a
+    /// bench, nor is a truncated one under a prose line: both are dropped, not
+    /// reported under an empty or borrowed name.
+    #[test]
+    fn a_nameless_time_row_with_nothing_above_it_is_not_a_bench() {
+        let s = "                        time:   [3.0000 ms 3.1000 ms 3.2000 ms]\nGnuplot not found, using plotters backend\n                        time:   [4.0000 ms 4.1000 ms\nBenchmarking real: Analyzing\nreal                    time:   [1.0000 ms 1.1000 ms 1.2000 ms]\n                        change: [-1.0000% +0.5000% +2.0000%] (p = 0.50 > 0.05)\n                        No change in performance detected.\n";
+        let out = compact(s);
+        assert!(out.contains("1 benchmark(s)"), "{out}");
+        assert!(!out.contains("3.1000 ms"), "{out}");
+        assert!(!out.contains("Gnuplot"), "{out}");
     }
 }

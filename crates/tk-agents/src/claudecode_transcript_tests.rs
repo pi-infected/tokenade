@@ -1234,3 +1234,39 @@ mod session_timeline {
         assert_eq!(tl.compact_at, 232_560);
     }
 }
+
+#[cfg(test)]
+mod tool_result_attribution {
+    use super::add_tool_result_tokens;
+    use crate::transcript_cache::{Row, ToolResult, ToolUse};
+    use std::collections::HashMap;
+
+    /// A result is charged to the tool whose `tool_use` id it answers; one
+    /// with no id, or an id never seen, goes to `unknown`; an empty-id
+    /// `tool_use` teaches nothing, and a zero-token result is not a row.
+    #[test]
+    fn results_go_to_their_tool_and_the_rest_to_unknown() {
+        let row = Row {
+            ts: "2026-07-07T10:00:00Z".into(),
+            tool_uses: vec![
+                ToolUse { id: String::new(), name: "Bash".into() },
+                ToolUse { id: "t1".into(), name: "Read".into() },
+            ],
+            tool_results: vec![
+                ToolResult { use_id: String::new(), tokens: 5 },
+                ToolResult { use_id: "t1".into(), tokens: 7 },
+                ToolResult { use_id: "t9".into(), tokens: 3 },
+                ToolResult { use_id: "t1".into(), tokens: 0 },
+            ],
+            ..Default::default()
+        };
+        let mut names = HashMap::new();
+        let mut out = crate::agent_transcripts::ToolTokensByDay::default();
+        add_tool_result_tokens(&row, &mut names, &mut out);
+        let day = &out["2026-07-07"];
+        assert_eq!(day.get("Read"), Some(&7));
+        assert_eq!(day.get("unknown"), Some(&8));
+        assert_eq!(day.get("Bash"), None);
+        assert!(!names.contains_key(""), "{names:?}");
+    }
+}

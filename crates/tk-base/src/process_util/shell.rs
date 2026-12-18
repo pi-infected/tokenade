@@ -116,3 +116,18 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[cfg(not(windows))]
+mod off_windows {
+    /// Git Bash is a Windows answer: elsewhere there is none to find, whatever
+    /// the environment says, and the line goes to `sh -c`.
+    #[test]
+    fn there_is_no_git_bash_and_the_line_runs_under_sh() {
+        let mut env = crate::platform::ScopedEnv::new();
+        env.set("CLAUDE_CODE_GIT_BASH_PATH", "/bin/sh");
+        assert_eq!(super::git_bash(), None);
+        let out = super::user_shell("printf '%s' \"a b\"").output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout), "a b");
+    }
+}

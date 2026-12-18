@@ -1551,3 +1551,43 @@ mod an_html_table_is_data {
         assert!(out.contains("Fin."), "{out}");
     }
 }
+
+#[cfg(test)]
+mod html_blocks_at_their_edges {
+    /// A comment spanning several lines is dropped up to its `-->`, and
+    /// nothing after it.
+    #[test]
+    fn a_multi_line_comment_is_dropped_to_its_close() {
+        let out = super::compact("# T\n\n## Notes\n\n<!--\nhidden note\nmore hidden\n-->\nVisible.\n");
+        assert!(!out.contains("hidden"), "{out}");
+        assert!(out.contains("Visible."), "{out}");
+    }
+
+    /// A decorative block closed on its own line, or self-closed, drops that
+    /// line only; one never closed drops its opening line, not the rest of
+    /// the document.
+    #[test]
+    fn a_decorative_block_never_swallows_what_follows() {
+        let doc = "# T\n\n## Embeds\n\n<iframe src=\"https://x\"></iframe>\nAfter iframe.\n<svg width=\"1\" />\nAfter svg.\n<video controls>\nAfter video.\n";
+        let out = super::compact(doc);
+        assert!(!out.contains("<iframe"), "{out}");
+        assert!(!out.contains("<svg"), "{out}");
+        assert!(!out.contains("<video"), "{out}");
+        for kept in ["After iframe.", "After svg.", "After video."] {
+            assert!(out.contains(kept), "{kept} lost:\n{out}");
+        }
+    }
+
+    /// A `<summary>` with no text, or whose tag is split across lines, gives
+    /// no title: the block is still collapsed and sized, and nothing after it
+    /// is lost.
+    #[test]
+    fn a_details_block_without_a_readable_title_is_still_collapsed() {
+        let doc = "# T\n\n## Folded\n\n<details>\n<summary><b></b></summary>\nsecret one\n</details>\nMiddle.\n<details>\n<summary\n  class=\"x\">Split</summary>\nsecret two\n</details>\nTail.\n";
+        let out = super::compact(doc);
+        assert!(out.contains("[details: collapsed — 4 line(s) not shown]"), "{out}");
+        assert!(!out.contains("secret"), "{out}");
+        assert!(out.contains("Middle."), "{out}");
+        assert!(out.contains("Tail."), "{out}");
+    }
+}

@@ -1843,3 +1843,138 @@ mod bom_tolerance {
         );
     }
 }
+
+#[cfg(test)]
+mod toml_shapes_and_write_failures {
+    use super::*;
+
+    fn scratch_dir(label: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "tokenade-mcp-edge-{label}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// A Codex `config.toml` entry that sets no `env` gets one naming the app
+    /// on wrap; the unwrap drops that line — and only that one — so the file
+    /// comes back byte for byte.
+    #[test]
+    fn a_toml_wrap_names_the_agent_and_the_unwrap_takes_it_back() {
+        let h = crate::platform::ScratchHome::new("toml-agent-env");
+        let cfg = h.path().join(".codex").join("config.toml");
+        let raw = "[mcp_servers.github]\ncommand = \"npx\"\nargs = [\"-y\", \"gh-mcp\"]\n";
+        std::fs::create_dir_all(cfg.parent().unwrap()).unwrap();
+        std::fs::write(&cfg, raw).unwrap();
+        let mut rep = WrapReport {
+            config_path: cfg.display().to_string(),
+            ..Default::default()
+        };
+        let wrapped = transform_toml_mcp_servers(raw, None, true, &mut rep)
+            .unwrap()
+            .expect("something to write");
+        assert!(
+            wrapped.contains(&format!("env = {{ {AGENT_ENV} = \"codex\" }}")),
+            "{wrapped}"
+        );
+        let mut rep2 = WrapReport::default();
+        let back = transform_toml_mcp_servers(&wrapped, None, false, &mut rep2)
+            .unwrap()
+            .expect("unwrap writes");
+        assert_eq!(back, raw);
+    }
+
+    /// A server launched from inside a desktop app's bundle is the app's own
+    /// and is never wrapped; a server with no `command` (remote, `url`) has
+    /// nothing to wrap. Both files are left byte for byte.
+    #[test]
+    fn host_app_and_commandless_toml_servers_are_left_alone() {
+        let raw = "[mcp_servers.chatgpt]\ncommand = \"/usr/lib/chatgpt/resources/codex\"\nargs = [\"mcp\"]\n\n[mcp_servers.remote]\nurl = \"https://mcp.example.com\"\n";
+        let mut rep = WrapReport::default();
+        assert!(transform_toml_mcp_servers(raw, None, true, &mut rep)
+            .unwrap()
+            .is_none());
+        assert_eq!(rep.skipped_host_app, vec!["chatgpt".to_string()]);
+        assert!(rep.wrapped.is_empty(), "{rep:?}");
+    }
+
+    /// A snapshot without a `command` cannot be restored from: the unwrap
+    /// writes nothing rather than an entry with no launch.
+    #[test]
+    fn a_snapshot_without_a_command_is_not_unwrapped() {
+        let raw = format!(
+            "[mcp_servers.a]\ncommand = \"tokenade\"\nargs = [\"mcp-proxy\"]\n{ORIGINAL_KEY} = {{ args = [] }}\n"
+        );
+        let mut rep = WrapReport::default();
+        assert!(transform_toml_mcp_servers(&raw, None, false, &mut rep)
+            .unwrap()
+            .is_none());
+        assert!(rep.unwrapped.is_empty(), "{rep:?}");
+    }
+
+    /// A `[[plugins]]` file that does not end in a newline does not gain one.
+    #[test]
+    fn a_plugins_array_without_a_final_newline_keeps_none() {
+        let raw = "[[plugins]]\nname = \"github\"\ncommand = \"npx\"\nargs = [\"gh-mcp\"]";
+        let mut rep = WrapReport::default();
+        let out = transform_toml_plugins_array(raw, None, true, &mut rep)
+            .unwrap()
+            .expect("something to write");
+        assert_eq!(rep.wrapped, vec!["github".to_string()]);
+        assert!(!out.ends_with('\n'), "{out:?}");
+        assert!(toml::from_str::<toml::Value>(&out).is_ok(), "{out}");
+    }
+
+    /// Make `p` read-only; `false` when the mode bits are not enforced (root).
+    #[cfg(unix)]
+    fn lock_read_only(p: &Path) -> bool {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o444)).unwrap();
+        std::fs::OpenOptions::new().write(true).open(p).is_err()
+    }
+
+    /// A config the user made read-only is reported, not silently skipped:
+    /// wrap, unwrap and self-entry removal each say the write failed and
+    /// leave the file as it was.
+    #[cfg(unix)]
+    #[test]
+    fn a_read_only_config_reports_the_failed_write() {
+        let dir = scratch_dir("readonly");
+        let wrap_cfg = dir.join("wrap.json");
+        let raw = r#"{"mcpServers":{"gh":{"command":"npx","args":["gh-mcp"]}}}"#;
+        std::fs::write(&wrap_cfg, raw).unwrap();
+        let unwrap_cfg = dir.join("unwrap.json");
+        std::fs::write(&unwrap_cfg, raw).unwrap();
+        assert!(wrap_one_config(&unwrap_cfg, &[]).error.is_none());
+        let wrapped = std::fs::read_to_string(&unwrap_cfg).unwrap();
+        let self_cfg = dir.join("self.json");
+        let self_raw = r#"{"mcpServers":{"tokenade":{"command":"tokenade","args":["mcp"]}}}"#;
+        std::fs::write(&self_cfg, self_raw).unwrap();
+
+        if !(lock_read_only(&wrap_cfg) && lock_read_only(&unwrap_cfg) && lock_read_only(&self_cfg)) {
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        }
+        let w = wrap_one_config(&wrap_cfg, &[]);
+        assert!(w.error.as_deref().is_some_and(|e| e.starts_with("write:")), "{w:?}");
+        assert_eq!(std::fs::read_to_string(&wrap_cfg).unwrap(), raw);
+        let u = unwrap_one_config(&unwrap_cfg);
+        assert!(u.error.as_deref().is_some_and(|e| e.starts_with("write:")), "{u:?}");
+        assert_eq!(std::fs::read_to_string(&unwrap_cfg).unwrap(), wrapped);
+        let s = remove_self_entry_one_config(&self_cfg);
+        assert!(s.error.as_deref().is_some_and(|e| e.starts_with("write:")), "{s:?}");
+        assert_eq!(std::fs::read_to_string(&self_cfg).unwrap(), self_raw);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// With no home to resolve (`env -i`), there are no config files to name
+    /// as left alone — an empty list, not a guess at a relative path.
+    #[test]
+    fn without_a_home_no_config_is_named_outside_the_kept_agents() {
+        let mut env = crate::platform::ScopedEnv::new();
+        env.unset("HOME").unset("USERPROFILE");
+        assert!(config_paths_outside(|_| false).is_empty());
+    }
+}

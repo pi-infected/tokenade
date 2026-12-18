@@ -648,3 +648,20 @@ spec:
         assert!(sav.percent() > 50.0, "got {sav:?}");
     }
 }
+
+#[cfg(test)]
+mod field_variants {
+    /// The undashed `host:` / `port:` spellings, a host listed twice, a label
+    /// called `name` under metadata, a repeated data key, and blank lines
+    /// inside a document.
+    #[test]
+    fn variants_are_read_once_and_the_metadata_name_wins() {
+        let doc = "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: web\n\n  labels:\n    name: frontend\nspec:\n  rules:\n    - host: a.example.com\n    - http:\n      host: a.example.com\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: svc\nspec:\n  port: 80\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: cfg\ndata:\n  a: 1\n  a: 2\n  b: 3\n";
+        let out = super::compact(doc);
+        assert!(out.contains("3 document(s), 3 resource(s)"), "{out}");
+        assert!(out.contains("web  hosts: [a.example.com]"), "{out}");
+        assert!(!out.contains("frontend"), "{out}");
+        assert!(out.contains("svc  ports: [80]"), "{out}");
+        assert!(out.contains("data keys (2): [a, b]"), "{out}");
+    }
+}

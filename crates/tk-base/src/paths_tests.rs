@@ -408,4 +408,34 @@ mod real_home_guard {
         }
         let _ = std::fs::remove_dir_all(&home);
     }
+
+    /// The restore walk puts back a file whose JSON means what the original
+    /// did, and leaves alone a copy with no live file beside it and a file
+    /// whose meaning changed.
+    #[test]
+    fn restore_puts_back_only_files_that_mean_what_they_meant() {
+        let home = std::env::temp_dir().join(format!(
+            "tokenade-restore-walk-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&home);
+        let dir = home.join(".agent");
+        fs::create_dir_all(&dir).unwrap();
+        let copy = |name: &str| dir.join(format!("{name}{PRISTINE_SUFFIX}"));
+        fs::write(dir.join("same.json"), "{\"a\":1}").unwrap();
+        fs::write(copy("same.json"), "{ \"a\": 1 }\n").unwrap();
+        fs::write(copy("gone.json"), "{\"b\":1}").unwrap();
+        fs::write(dir.join("changed.json"), "{\"c\":2}").unwrap();
+        fs::write(copy("changed.json"), "{\"c\":1}").unwrap();
+
+        assert_eq!(restore_pristine_files(&home), 1);
+        assert_eq!(
+            fs::read_to_string(dir.join("same.json")).unwrap(),
+            "{ \"a\": 1 }\n",
+            "the user's own formatting is back"
+        );
+        assert!(!dir.join("gone.json").exists(), "a deleted file was recreated");
+        assert_eq!(fs::read_to_string(dir.join("changed.json")).unwrap(), "{\"c\":2}");
+        let _ = fs::remove_dir_all(&home);
+    }
 }

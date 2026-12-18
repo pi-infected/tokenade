@@ -512,3 +512,25 @@ mod tests {
         assert!(sav.percent() > 95.0, "got {sav:?}");
     }
 }
+
+#[cfg(test)]
+mod a_log_of_bare_commands {
+    use super::*;
+
+    /// A step log with no groups and no `Process completed` line: the summary
+    /// claims neither, and the traced commands stop at fifty.
+    #[test]
+    fn keeps_fifty_commands_and_invents_no_group_or_conclusion() {
+        let mut s = String::new();
+        for i in 0..60 {
+            let _ = writeln!(s, "2024-01-01T00:00:00.0000000Z ##[command]echo step-{i}");
+        }
+        let out = compact(&s);
+        assert!(out.starts_with("0 groups, 0 error(s)"), "{out}");
+        assert!(!out.contains("conclusion:"), "{out}");
+        assert!(!out.contains("groups:"), "{out}");
+        assert!(out.contains("commands & sections (50):"), "{out}");
+        assert!(out.ends_with("  echo step-49"), "{out}");
+        assert!(!out.contains("echo step-50"), "{out}");
+    }
+}

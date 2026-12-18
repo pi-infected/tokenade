@@ -676,4 +676,35 @@ mod outcome_spelling_tests {
             "{out}"
         );
     }
+
+    /// `ansible -m` ad-hoc runs and `include_tasks` fragments print TASK
+    /// banners with no PLAY above them; the tasks still need a home, and the
+    /// recap's blank lines and stray chatter must not become host rows.
+    #[test]
+    fn a_task_without_a_play_is_filed_under_no_play() {
+        let s = "TASK [ping] ****\nok: [h1]\n\nPLAY RECAP ****\n\nh1 : ok=1 changed=0 unreachable=0 failed=0\nPlaybook run took 0 days, 0 hours\n";
+        let out = compact(s);
+        assert!(out.contains("PLAY [(no play)] (1 tasks)"), "{out}");
+        assert!(out.contains("1 host(s)"), "{out}");
+        assert!(!out.contains("Playbook run took"), "{out}");
+    }
+
+    /// A failure line is capped at a char boundary: a multibyte message cut at
+    /// byte `FAILURE_LINE_CAP` must neither panic nor split a code point.
+    #[test]
+    fn a_long_failure_line_is_cut_on_a_char_boundary() {
+        let msg = "é".repeat(FAILURE_LINE_CAP);
+        let s = format!(
+            "PLAY [p] ****\n\nTASK [t] ****\nfatal: [h1]: FAILED! => {{\"msg\": \"{msg}\"}}\n\nPLAY RECAP ****\nh1 : ok=0 changed=0 unreachable=0 failed=1\n"
+        );
+        let out = compact(&s);
+        let line = out
+            .lines()
+            .find(|l| l.trim_start().starts_with("fatal: [h1]"))
+            .expect("the failure is kept");
+        let line = line.trim_start();
+        assert!(line.ends_with('…'), "{line}");
+        assert!(line.len() <= FAILURE_LINE_CAP + '…'.len_utf8(), "{line}");
+        assert!(!out.contains(&msg), "the full message was not cut");
+    }
 }

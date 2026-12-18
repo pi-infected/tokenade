@@ -371,4 +371,26 @@ mod tests {
         let m = MistralVibeParser.model_usage_by_day(&home, None);
         assert_eq!(m["2026-07-07"]["mistral-medium-3.5"], (310, 42, 2));
     }
+
+    /// A Vibe session still running has no `end_time` yet: it is dated by its
+    /// `start_time`, for the day it lands on and for the cutoff.
+    #[test]
+    fn a_running_vibe_session_is_dated_by_its_start() {
+        let home = tmp_home("vibe-running");
+        write(
+            home.join(".vibe/logs/session/s1/meta.json"),
+            r#"{"session_id":"s1","config":{"active_model":"devstral-2"},
+                "environment":{"working_directory":"/w/v"},
+                "stats":{"session_prompt_tokens":50,"session_completion_tokens":5},
+                "start_time":"2026-07-08T09:00:00Z"}"#,
+        );
+        let m = MistralVibeParser.model_usage_by_day(&home, None);
+        assert_eq!(m["2026-07-08"]["devstral-2"], (50, 5, 1));
+        let before = MistralVibeParser.aggregate_since(&home, Some("2026-07-01T00:00:00Z"));
+        assert_eq!(before.len(), 1);
+        assert_eq!(before[0].input_tokens, 50);
+        assert!(MistralVibeParser
+            .aggregate_since(&home, Some("2026-07-09T00:00:00Z"))
+            .is_empty());
+    }
 }
