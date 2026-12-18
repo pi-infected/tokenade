@@ -4433,3 +4433,539 @@ file = "crates/tk-formats/src/ssh_keys.rs:39"
 reason = "noms de types de clés OpenSSH (sk-ssh-ed25519 et sk-ecdsa-sha2-nistp256, suffixés du domaine openssh.com), écrits ainsi par la norme : pas des adresses de personnes"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "64a0c8bfdaad572e"
+rule = "export"
+file = "crates/tk-base/src/cachekey.rs:69"
+reason = "code mort retiré en e081c72 : aucun appelant dans le workspace ; les crates tk-* ne sont pas publiées sur crates.io, aucun code extérieur ne pouvait s'en servir"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "04565c9b65a81cac"
+rule = "export"
+file = "crates/tk-base/src/platform/files.rs:82"
+reason = "code mort retiré en e081c72 : aucun appelant dans le workspace ; les crates tk-* ne sont pas publiées sur crates.io, aucun code extérieur ne pouvait s'en servir"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b0a55f98ae1f1cfc"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/explore.rs:18"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "006eb51ca2d924fb"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/explore.rs:31"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7e65e21e415e298b"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/explore.rs:156"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "15c2d45cd86adfc6"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/local.rs:35"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4ec9e60fc201ac47"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/local.rs:39"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e6224a0977250ee1"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/local.rs:44"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e8ea1f8cc518c2e8"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/local.rs:51"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "25264839abc5d6da"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/local.rs:52"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "972b77d256df5013"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/local.rs:58"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "d772500b00618b46"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/local.rs:74"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "12993f4c1298199e"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/local.rs:89"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "67a5c1a438f5ceaf"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/local.rs:165"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a46091add986cbc1"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/local.rs:210"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f26f3d7096574c21"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/local.rs:279"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "34516b251262fbda"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/local.rs:341"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a00a4443e8c9d0b2"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/local.rs:694"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "355d51616f46c3af"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/local/server.rs:163"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "d62c04737bf55eb8"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/mod.rs:65"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8efcbd096231d7cb"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/mod.rs:80"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b5674e6fcb2739cd"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/mod.rs:100"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ec92aaa89b412264"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/mod.rs:159"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "85e7b94dfe734b16"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/mod.rs:615"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "1d44dfbadc195701"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/providers.rs:60"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "0e8dd48e9e037904"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/providers/chain.rs:227"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f43977a8056ba35f"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/providers/parse.rs:189"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9a923d622a64906b"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/providers/parse.rs:194"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "758c035840455931"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/providers/wire.rs:121"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a42a48c7f88079be"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/providers/wire.rs:139"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "931d277669911c55"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/runner.rs:16"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9ac5daa42b48fef7"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/runner.rs:27"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "49f9aa91a33846d4"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/scout.rs:79"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "536af956442af859"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/scout.rs:84"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e96181c82f0b7832"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/scout.rs:138"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e89f424f140ddcfd"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/scout.rs:151"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "fcd1e81b87e698f5"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/scout.rs:197"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8ec0d054fcc2c071"
+rule = "env-var"
+file = "crates/tokenade-cli/src/agent/scout.rs:277"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "89bd1f69c1036777"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/toolcall.rs:17"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "bd38696ba4da35d1"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/toolcall.rs:24"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "69d601db305ef605"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/toolcall.rs:98"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "bab8d4c0d5382376"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/toolcall.rs:131"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "bad646ac3d0ecede"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/trace.rs:36"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "2f9be82de744b344"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/trace.rs:48"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "42e7b1d55f8c3ba3"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/trace.rs:52"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b7e1126b4001cff0"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/trace.rs:56"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5980f71bf21e376c"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/trace.rs:63"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c1479e5ab78802e7"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/trace.rs:80"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "80b2f47787490cbc"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/trace.rs:114"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9fbc6e8699357592"
+rule = "export"
+file = "crates/tokenade-cli/src/agent/trace.rs:179"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "adc7df15db6dfdba"
+rule = "export"
+file = "crates/tokenade-core/src/claude_md_audit/render.rs:14"
+reason = "retiré en c72287b comme code sans appelant (avec l'agent léger mis en pause) ; la crate n'est pas publiée sur crates.io, aucun code extérieur ne pouvait s'en servir"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "0f46464d2c03d5fb"
+rule = "export"
+file = "crates/tokenade-core/src/dashboard.rs:37"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "2b6ee3fb335f135a"
+rule = "export"
+file = "crates/tokenade-core/src/file_search.rs:319"
+reason = "retiré en c72287b comme code sans appelant (avec l'agent léger mis en pause) ; la crate n'est pas publiée sur crates.io, aucun code extérieur ne pouvait s'en servir"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f16fab9fbf5c1cf8"
+rule = "test-removed"
+file = "crates/tokenade-core/src/file_search_tests.rs:115"
+reason = "le test couvrait storable_text, retiré en c72287b avec index_content : plus rien n'écrit de file_chunks ; le chemin d'indexation vivant garde son test (semantic_tests::a_credential_in_a_comment_does_not_reach_the_index)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "677b18887a90766b"
+rule = "export"
+file = "crates/tokenade-core/src/gain/record.rs:445"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "471ebf98a638b07f"
+rule = "export"
+file = "crates/tokenade-core/src/net.rs:324"
+reason = "code mort retiré en e081c72 : aucun appelant dans le workspace ; la crate n'est pas publiée sur crates.io"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "bb1cce8b91ea08f1"
+rule = "export"
+file = "crates/tokenade-core/src/net.rs:545"
+reason = "retiré en c72287b comme code sans appelant (avec l'agent léger mis en pause) ; la crate n'est pas publiée sur crates.io, aucun code extérieur ne pouvait s'en servir"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f3293f2e9d3a5a1b"
+rule = "export"
+file = "crates/tokenade-core/src/web/plain_text.rs:169"
+reason = "retiré en c72287b comme code sans appelant (avec l'agent léger mis en pause) ; la crate n'est pas publiée sur crates.io, aucun code extérieur ne pouvait s'en servir"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "2aa7129f8339a0e9"
+rule = "env-var"
+file = "crates/tokenade-llama-sys/build.rs:11"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "98060b9207370cd2"
+rule = "env-var"
+file = "crates/tokenade-llama-sys/build.rs:40"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8d5edbc4b7694526"
+rule = "env-var"
+file = "crates/tokenade-llama-sys/build.rs:50"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "433ab4249f9f5f98"
+rule = "env-var"
+file = "crates/tokenade-llama-sys/build.rs:51"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "208052a01ef9bca9"
+rule = "env-var"
+file = "crates/tokenade-llama-sys/build.rs:65"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ee52592b4296cfcd"
+rule = "env-var"
+file = "crates/tokenade-llama-sys/build.rs:104"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3e77534e91806cef"
+rule = "env-var"
+file = "crates/tokenade-llama-sys/build.rs:151"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "791cc14d67e2e367"
+rule = "env-var"
+file = "crates/tokenade-llama-sys/build.rs:164"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e7fe452d50def364"
+rule = "env-var"
+file = "crates/tokenade-llama-sys/build.rs:175"
+reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
+by = "agent"
+date = "2026-12-18"
