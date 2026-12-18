@@ -3883,3 +3883,43 @@ file = "crates/tokenade-bench/src/bin/value_ranking/exclusions.rs:155"
 reason = "code de mesure du banc value_ranking, non livré : les onze paramètres sont les champs d'une ligne déjà lus par l'appelant, passés aux cinq règles d'exclusion"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "fd4ce9769898a58b"
+rule = "unmaintained-crate"
+file = "Cargo.lock:656"
+reason = "RUSTSEC-2026-0543 est un avis informatif (crate non maintenue), sans vulnérabilité connue ni version corrigée ; chrono n'entre que par calamine (dates des tableurs) et pdf_oxide (moteur PDF de secours), jamais importé par notre code ; à revoir quand ces deux dépendances passeront à jiff ou time"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7634e2147917b866"
+rule = "vulnerable-dependency"
+file = "Cargo.lock:656"
+reason = "RUSTSEC-2026-0543 est un avis informatif (crate non maintenue), sans vulnérabilité connue ni version corrigée ; chrono n'entre que par calamine (dates des tableurs) et pdf_oxide (moteur PDF de secours), jamais importé par notre code ; à revoir quand ces deux dépendances passeront à jiff ou time"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3bcfd261af68eb89"
+rule = "vulnerable-dependency"
+file = "Cargo.lock:1035"
+reason = "RUSTSEC-2026-0620 ne touche que le moteur AVX-512 ; en 4.1.3 il n'est actif que compilé avec nightly, et nos binaires publiés se construisent en stable (release.yml : dtolnay/rust-toolchain stable) ; corrigé en 5.1.0, que challenge-bypass-ristretto 2.1 (dernière version) ne tire pas encore"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "2bcfa8f2fb2dcef4"
+rule = "unmaintained-crate"
+file = "Cargo.lock:4862"
+reason = "RUSTSEC-2026-0192 est un avis informatif (crate non maintenue), sans vulnérabilité connue ni version corrigée ; ttf-parser n'entre que par lopdf (via pdf-extract) et pdf_oxide, jamais importé par notre code ; à revoir quand ces dépendances passeront à skrifa"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7896ea222a7f5baa"
+rule = "vulnerable-dependency"
+file = "Cargo.lock:4862"
+reason = "RUSTSEC-2026-0192 est un avis informatif (crate non maintenue), sans vulnérabilité connue ni version corrigée ; ttf-parser n'entre que par lopdf (via pdf-extract) et pdf_oxide, jamais importé par notre code ; à revoir quand ces dépendances passeront à skrifa"
+by = "agent"
+date = "2026-12-18"
