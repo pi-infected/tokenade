@@ -1948,7 +1948,7 @@ date = "2026-12-18"
 id = "1fb0bc90b2ddb16f"
 rule = "unused_functions"
 file = "crates/tokenade-core/src/js/driver.js:5"
-reason = "point d'entrée appelé depuis Rust : js_render.rs récupère `readPage` dans l'objet global QuickJS (g.get("readPage")) puis l'appelle ; aucun appel JS n'est attendu"
+reason = "point d'entrée appelé depuis Rust : js_render.rs récupère `readPage` dans l'objet global QuickJS (g.get(`readPage`)) puis l'appelle ; aucun appel JS n'est attendu"
 by = "agent"
 date = "2026-12-18"
 

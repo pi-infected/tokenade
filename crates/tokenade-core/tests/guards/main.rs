@@ -36,6 +36,7 @@ mod no_two_commands_share_a_body;
 mod no_two_names_differ_only_by_case;
 mod one_test_binary_per_subject;
 mod one_variable_one_reader;
+mod the_quality_config_files_parse;
 mod panic_paths_are_counted;
 mod platform_twin_drift;
 mod routing_guards;
