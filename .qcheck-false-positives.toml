@@ -69,6 +69,11 @@ paths = ["crates/tokenade-bench/**"]
 reason = "banc de mesure (crate tokenade-bench, non publiée, absente de toute construction livrée) : ses fonctions sont exercées en lançant les bancs, qui écrivent leurs mesures dans benchmarks/, pas par des tests unitaires ; le produit qu'elles mesurent a ses propres tests"
 expires = 2027-12-31
 
+[[ignore]]
+rules = ["no-console", "no-timers"]
+paths = ["crates/**/*_tests.rs", "crates/tokenade-bench/**", "crates/*/build.rs"]
+reason = "tests, bancs et scripts de construction : un test qui attend qu'une horloge avance ou qui affiche une mesure, un banc qui imprime ses résultats, un build.rs qui parle à cargo par println! (cargo:rerun-if-changed) ; rien de cela n'est livré"
+
 [[ack]]
 rules = ["duplicate-crates"]
 paths = ["Cargo.lock"]
@@ -4126,5 +4131,141 @@ id = "93a10b5b1ff59887"
 rule = "bidi-control"
 file = "crates/tokenade-core/tests/fixtures/macos/diskutil_list_full.txt:4"
 reason = "sortie réelle de `diskutil list` sur macOS, qui entoure chaque nom de volume d'un isolat bidirectionnel (U+2068 … U+2069, 8 paires appariées) ; la fixture doit garder ces octets, c'est ce que le compacteur reçoit"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "aae3ba9c60772fe9"
+rule = "no-timers"
+file = "crates/tokenade-cli/src/hooks/replay.rs:540"
+reason = "dans le module #[cfg(test)] du fichier (à partir de la ligne 317) : code de test, pas code livré"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b9635256eddf856c"
+rule = "no-timers"
+file = "crates/tokenade-cli/src/hooks/replay.rs:549"
+reason = "dans le module #[cfg(test)] du fichier (à partir de la ligne 317) : code de test, pas code livré"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4fc99245351757a4"
+rule = "no-timers"
+file = "crates/tokenade-cli/src/hooks/replay.rs:559"
+reason = "dans le module #[cfg(test)] du fichier (à partir de la ligne 317) : code de test, pas code livré"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "0ecc4d22ab6e8a8a"
+rule = "no-timers"
+file = "crates/tokenade-cli/src/hooks/replay.rs:569"
+reason = "dans le module #[cfg(test)] du fichier (à partir de la ligne 317) : code de test, pas code livré"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e6f613e5a27737f4"
+rule = "no-timers"
+file = "crates/tokenade-cli/src/hooks/replay.rs:608"
+reason = "dans le module #[cfg(test)] du fichier (à partir de la ligne 317) : code de test, pas code livré"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c04641e6464fbd1f"
+rule = "no-timers"
+file = "crates/tokenade-cli/src/install/uninstall/files.rs:362"
+reason = "dans le module #[cfg(test)] du fichier (à partir de la ligne 341) : code de test, pas code livré"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7906c5bc1ae87ce4"
+rule = "no-console"
+file = "npm/install.js:351"
+reason = "messages que l'installateur npm adresse à l'utilisateur (installé, binaire déjà présent, étape suivante) : c'est la sortie du produit, pas du débogage"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ba79650d36ce68a5"
+rule = "no-console"
+file = "npm/install.js:359"
+reason = "messages que l'installateur npm adresse à l'utilisateur (installé, binaire déjà présent, étape suivante) : c'est la sortie du produit, pas du débogage"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f8d41c2df4c8ac5c"
+rule = "no-console"
+file = "npm/install.js:442"
+reason = "messages que l'installateur npm adresse à l'utilisateur (installé, binaire déjà présent, étape suivante) : c'est la sortie du produit, pas du débogage"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "441829b5c354978e"
+rule = "no-console"
+file = "npm/install.js:443"
+reason = "messages que l'installateur npm adresse à l'utilisateur (installé, binaire déjà présent, étape suivante) : c'est la sortie du produit, pas du débogage"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ebffe6390c44cfd6"
+rule = "no-timers"
+file = "crates/tk-agents/src/webdash/dashboard.js:796"
+reason = "délais d'interface voulus : libérer l'URL d'un téléchargement une seconde après le clic (révoquée tout de suite, le navigateur annule le fichier) et remettre le libellé du bouton après « copié »"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "403cc6a233de909e"
+rule = "no-timers"
+file = "crates/tk-agents/src/webdash/dashboard.js:825"
+reason = "délais d'interface voulus : libérer l'URL d'un téléchargement une seconde après le clic (révoquée tout de suite, le navigateur annule le fichier) et remettre le libellé du bouton après « copié »"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "db806a25e0dee0cc"
+rule = "no-console"
+file = "crates/tokenade-core/src/docs/spreadsheet.rs:989"
+reason = "dans le module #[cfg(test)] du fichier (à partir de la ligne 570) : code de test, pas code livré"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "cdba7396ee02b712"
+rule = "no-console"
+file = "crates/tokenade-core/src/docs/spreadsheet.rs:997"
+reason = "dans le module #[cfg(test)] du fichier (à partir de la ligne 570) : code de test, pas code livré"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4099751ac54a1ce3"
+rule = "no-timers"
+file = "crates/tokenade-core/src/web_fetch.rs:440"
+reason = "pause avant le second essai d'une recherche, seulement quand le premier a échoué VITE (retry_is_worth_it) ; mesurée et justifiée sur place (53 recherches sur 54 sous 2,5 s, l'échec lent n'est plus retenté)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "00c92ab1839aa0bc"
+rule = "no-timers"
+file = "crates/tokenade-cli/src/hooks/websearch_pretool.rs:371"
+reason = "dans le module #[cfg(test)] du fichier (à partir de la ligne 341) : code de test, pas code livré"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "13e339bf54904aa6"
+rule = "no-console"
+file = "crates/tokenade-core/src/model_costs.rs:931"
+reason = "dans le module #[cfg(test)] du fichier (à partir de la ligne 576) : code de test, pas code livré"
 by = "agent"
 date = "2026-12-18"

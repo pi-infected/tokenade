@@ -13,8 +13,10 @@ reason = "décor de l'enregistrement de la vidéo de démo (image vhs lancée à
 # Décision de l'utilisateur du 17/12 (élément delivery-os 408, « Garder le style de Tokenade ») :
 # les commentaires de Tokenade gardent la raison d'un choix avec la mesure ou l'incident qui l'a
 # motivé, ce qui dépasse souvent trois lignes et cite une date.
+# `no-workaround-comments` relève du même style (18/12) : un commentaire qui dit pourquoi une
+# rustine existe (« for now », « hack », « do not… ») est précisément cette raison écrite.
 [opinions]
-disable = ["short-comments", "no-history-comments"]
+disable = ["short-comments", "no-history-comments", "no-workaround-comments"]
 
 # Les tests du dépôt, comme la CI les lance (.github/workflows/ci.yml) : nextest, un processus par test.
 [exec.test]
