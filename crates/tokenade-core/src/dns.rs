@@ -104,229 +104,229 @@ fn is_dns_noise(t: &str) -> bool {
         || t.starts_with("Aliases:")
 }
 
-pub fn compact(text: &str) -> String {
-    if !detect(text) {
-        return text.to_string();
-    }
+/// Where `dig` is in its output: records belong to the section last announced.
+#[derive(PartialEq, Eq, Clone, Copy, Default)]
+enum Section {
+    #[default]
+    None,
+    Question,
+    Answer,
+    Authority,
+    Additional,
+}
 
-    let mut question: Option<String> = None;
-    let mut question_type: Option<String> = None;
-    let mut status: Option<String> = None;
-    let mut answers: Vec<DnsAnswer> = Vec::new();
-    let mut unmatched: Vec<String> = Vec::new();
-    let mut total_answers = 0usize;
-    let mut authority_count = 0usize;
-    let mut additional_count = 0usize;
-    let mut query_time: Option<String> = None;
-    let mut server: Option<String> = None;
-    let mut non_authoritative = false;
-    let mut current_section: Section = Section::None;
+/// Everything read off a `dig`, `nslookup` or `host` output, line by line.
+#[derive(Default)]
+struct DnsParse {
+    question: Option<String>,
+    question_type: Option<String>,
+    status: Option<String>,
+    answers: Vec<DnsAnswer>,
+    unmatched: Vec<String>,
+    total_answers: usize,
+    authority_count: usize,
+    additional_count: usize,
+    query_time: Option<String>,
+    server: Option<String>,
+    non_authoritative: bool,
+    section: Section,
     // `nslookup` answers as `Name:\t<host>` then `Address: <ip>` — the same
     // `Address:` word the resolver line under `Server:` uses. Only one that
     // FOLLOWS a `Name:` is a record: measured 2026-10-02 on BIND's nslookup
     // (Linux and macOS 15), every such answer was dropped as chrome and the
     // header said `0 answers` — `nslookup github.com` came back with no address.
-    let mut answer_name: Option<String> = None;
+    answer_name: Option<String>,
     // Windows writes several at once: `Addresses:  2a00:…` then indented
     // continuation lines, one address each.
-    let mut in_addresses = false;
-    #[derive(PartialEq, Eq, Clone, Copy)]
-    enum Section {
-        None,
-        Question,
-        Answer,
-        Authority,
-        Additional,
+    in_addresses: bool,
+}
+
+impl DnsParse {
+    /// One answer record: always counted, kept while under [`ANSWERS_CAP`].
+    /// Every form goes through here so the `+N more` line counts them all
+    /// (the `host` forms used to count only the ones kept).
+    fn answer(&mut self, name: String, ttl: String, rtype: &str, rdata: String) {
+        self.total_answers += 1;
+        if self.answers.len() < ANSWERS_CAP {
+            self.answers.push(DnsAnswer {
+                name,
+                ttl,
+                rtype: rtype.to_string(),
+                rdata,
+            });
+        }
     }
 
-    for line in text.lines() {
+    fn address(&mut self, ip: &str) {
+        let name = self.answer_name.clone().unwrap_or_default();
+        let rtype = if ip.contains(':') { "AAAA" } else { "A" };
+        self.answer(name, String::new(), rtype, ip.to_string());
+    }
+
+    fn line(&mut self, line: &str) {
         let trimmed = line.trim();
         if trimmed.is_empty() {
-            in_addresses = false;
-            continue;
+            self.in_addresses = false;
+            return;
         }
-        if in_addresses
+        if self.in_addresses
             && line.starts_with(char::is_whitespace)
             && trimmed.parse::<std::net::IpAddr>().is_ok()
         {
-            total_answers += 1;
-            if answers.len() < ANSWERS_CAP {
-                answers.push(DnsAnswer {
-                    name: answer_name.clone().unwrap_or_default(),
-                    ttl: String::new(),
-                    rtype: if trimmed.contains(':') { "AAAA" } else { "A" }.to_string(),
-                    rdata: trimmed.to_string(),
-                });
+            self.address(trimmed);
+            return;
+        }
+        self.in_addresses = false;
+        if self.dig_meta(trimmed) {
+            return;
+        }
+        // Real DNS records (in ANSWER/AUTHORITY/ADDITIONAL).
+        match self.section {
+            Section::Answer => {
+                let parts: Vec<&str> = trimmed.splitn(5, char::is_whitespace).collect();
+                if parts.len() >= 5 {
+                    let (name, ttl) = (parts[0].to_string(), parts[1].to_string());
+                    self.answer(name, ttl, parts[3], parts[4].trim().to_string());
+                } else {
+                    self.total_answers += 1;
+                }
             }
-            continue;
+            Section::Authority => self.authority_count += 1,
+            Section::Additional => self.additional_count += 1,
+            Section::None | Section::Question => self.lookup_line(line, trimmed),
         }
-        in_addresses = false;
+    }
 
-        // Section header transitions.
-        if trimmed == ";; QUESTION SECTION:" {
-            current_section = Section::Question;
-            continue;
+    /// `dig`'s own lines: section headers, the `->>HEADER<<-` status, the
+    /// footer, and `;`-prefixed lines (the question record among them).
+    /// True when the line was one of them.
+    fn dig_meta(&mut self, trimmed: &str) -> bool {
+        let section = match trimmed {
+            ";; QUESTION SECTION:" => Some(Section::Question),
+            ";; ANSWER SECTION:" => Some(Section::Answer),
+            ";; AUTHORITY SECTION:" => Some(Section::Authority),
+            ";; ADDITIONAL SECTION:" => Some(Section::Additional),
+            _ => None,
+        };
+        if let Some(section) = section {
+            self.section = section;
+            return true;
         }
-        if trimmed == ";; ANSWER SECTION:" {
-            current_section = Section::Answer;
-            continue;
-        }
-        if trimmed == ";; AUTHORITY SECTION:" {
-            current_section = Section::Authority;
-            continue;
-        }
-        if trimmed == ";; ADDITIONAL SECTION:" {
-            current_section = Section::Additional;
-            continue;
-        }
-
-        // dig HEADER line — extract status.
         if trimmed.starts_with(";; ->>HEADER<<-") {
             if let Some(idx) = trimmed.find("status: ") {
-                let s = &trimmed[idx + "status: ".len()..];
-                let st: String = s
+                let st: String = trimmed[idx + "status: ".len()..]
                     .chars()
                     .take_while(|c| c.is_ascii_alphanumeric())
                     .collect();
                 if !st.is_empty() {
-                    status = Some(st);
+                    self.status = Some(st);
                 }
             }
-            continue;
+            return true;
         }
-
-        // Footer fields.
         if let Some(rest) = trimmed.strip_prefix(";; Query time: ") {
-            query_time = Some(rest.to_string());
-            continue;
+            self.query_time = Some(rest.to_string());
+            return true;
         }
         if let Some(rest) = trimmed.strip_prefix(";; SERVER: ") {
-            server = Some(rest.to_string());
-            continue;
+            self.server = Some(rest.to_string());
+            return true;
         }
-
-        // Any other `;`-prefixed line — handle the question record specially.
+        if !trimmed.starts_with(';') {
+            return false;
+        }
         // `dig` prints a question record like `;example.com.  IN  ANY` (note
         // the single leading `;`).
-        if trimmed.starts_with(';') {
-            if current_section == Section::Question {
-                let q = trimmed.trim_start_matches(';').trim();
-                let parts: Vec<&str> = q.split_whitespace().collect();
-                if parts.len() >= 3 {
-                    if question.is_none() {
-                        question = Some(parts[0].trim_end_matches('.').to_string());
-                    }
-                    if question_type.is_none() {
-                        question_type = Some(parts[2].to_string());
-                    }
-                }
+        if self.section == Section::Question {
+            let q = trimmed.trim_start_matches(';').trim();
+            let parts: Vec<&str> = q.split_whitespace().collect();
+            if parts.len() >= 3 {
+                self.question
+                    .get_or_insert_with(|| parts[0].trim_end_matches('.').to_string());
+                self.question_type
+                    .get_or_insert_with(|| parts[2].to_string());
             }
-            continue;
         }
+        true
+    }
 
-        // Real DNS records (in ANSWER/AUTHORITY/ADDITIONAL).
-        match current_section {
-            Section::Answer => {
-                total_answers += 1;
-                let parts: Vec<&str> = trimmed.splitn(5, char::is_whitespace).collect();
-                if parts.len() >= 5 && answers.len() < ANSWERS_CAP {
-                    answers.push(DnsAnswer {
-                        name: parts[0].to_string(),
-                        ttl: parts[1].to_string(),
-                        rtype: parts[3].to_string(),
-                        rdata: parts[4].trim().to_string(),
-                    });
-                }
+    /// `nslookup` and `host(1)` lines, outside any `dig` section.
+    fn lookup_line(&mut self, line: &str, trimmed: &str) {
+        if let Some(rest) = trimmed.strip_prefix("Name:") {
+            self.question.get_or_insert_with(|| rest.trim().to_string());
+            self.answer_name = Some(rest.trim().to_string());
+        } else if let (Some(ip), true) = (
+            trimmed
+                .strip_prefix("Address:")
+                .or_else(|| trimmed.strip_prefix("Addresses:")),
+            self.answer_name.is_some(),
+        ) {
+            self.in_addresses = trimmed.starts_with("Addresses:");
+            self.address(ip.trim());
+        } else if let Some(rest) = trimmed.strip_prefix("** server can't find ") {
+            // `** server can't find x.invalid: NXDOMAIN` — the status, said once.
+            if let Some((name, st)) = rest.rsplit_once(": ") {
+                self.question.get_or_insert_with(|| name.to_string());
+                self.status = Some(st.trim().to_string());
             }
-            Section::Authority => authority_count += 1,
-            Section::Additional => additional_count += 1,
-            _ => {
-                // nslookup / host(1) fallback parsing.
-                if let Some(rest) = trimmed.strip_prefix("Name:") {
-                    if question.is_none() {
-                        question = Some(rest.trim().to_string());
-                    }
-                    answer_name = Some(rest.trim().to_string());
-                } else if let (Some(ip), Some(name)) = (
-                    trimmed
-                        .strip_prefix("Address:")
-                        .or_else(|| trimmed.strip_prefix("Addresses:")),
-                    answer_name.as_ref(),
-                ) {
-                    in_addresses = trimmed.starts_with("Addresses:");
-                    let ip = ip.trim();
-                    total_answers += 1;
-                    if answers.len() < ANSWERS_CAP {
-                        answers.push(DnsAnswer {
-                            name: name.clone(),
-                            ttl: String::new(),
-                            rtype: if ip.contains(':') { "AAAA" } else { "A" }.to_string(),
-                            rdata: ip.to_string(),
-                        });
-                    }
-                } else if let Some(rest) = trimmed.strip_prefix("** server can't find ") {
-                    // `** server can't find x.invalid: NXDOMAIN` — the status, said once.
-                    if let Some((name, st)) = rest.rsplit_once(": ") {
-                        question.get_or_insert_with(|| name.to_string());
-                        status = Some(st.trim().to_string());
-                    }
-                } else if trimmed.contains(" has address ") {
-                    if let Some((n, ip)) = trimmed.split_once(" has address ") {
-                        if answers.len() < ANSWERS_CAP {
-                            answers.push(DnsAnswer {
-                                name: n.to_string(),
-                                ttl: String::new(),
-                                rtype: "A".to_string(),
-                                rdata: ip.to_string(),
-                            });
-                            total_answers += 1;
-                            if question.is_none() {
-                                question = Some(n.to_string());
-                            }
-                        }
-                    }
-                } else if let Some((n, rdata, rtype)) =
-                    HOST_RECORD_FORMS.iter().find_map(|(sep, ty)| {
-                        trimmed
-                            .split_once(sep)
-                            .map(|(n, v)| (n.trim(), v.trim(), *ty))
-                    })
-                {
-                    // Windows writes `gmail.com<TAB>MX preference = 40, mail
-                    // exchanger = alt4…`: the preference sits BEFORE the
-                    // separator. Name = its first word; preference = rdata's.
-                    let (n, rest) = n.split_once(char::is_whitespace).unwrap_or((n, ""));
-                    let rdata = match rest.split_once("preference = ") {
-                        Some((_, p)) => format!(
-                            "{} {rdata}",
-                            p.trim_end_matches(|c: char| c == ',' || c.is_whitespace())
-                        ),
-                        None => rdata.to_string(),
-                    };
-                    if answers.len() < ANSWERS_CAP {
-                        answers.push(DnsAnswer {
-                            name: n.to_string(),
-                            ttl: String::new(),
-                            rtype: rtype.to_string(),
-                            rdata,
-                        });
-                        total_answers += 1;
-                    }
-                    question.get_or_insert_with(|| n.trim_end_matches('.').to_string());
-                } else if let Some(rest) = trimmed.strip_prefix("Server:") {
-                    // nslookup's resolver: WHICH server answered is the first
-                    // question when a name resolves differently than expected.
-                    server.get_or_insert_with(|| rest.trim().to_string());
-                } else if trimmed.starts_with("Non-authoritative answer") {
-                    non_authoritative = true;
-                } else if !is_dns_noise(trimmed) {
-                    // Not DNS output at all (`dig x.com; curl -I y` in one
-                    // doc) — keep instead of silently destroying.
-                    unmatched.push(line.to_string());
-                }
-            }
+        } else if let Some((n, ip)) = trimmed.split_once(" has address ") {
+            self.answer(n.to_string(), String::new(), "A", ip.to_string());
+            self.question.get_or_insert_with(|| n.to_string());
+        } else if let Some((n, rdata, rtype)) = HOST_RECORD_FORMS.iter().find_map(|(sep, ty)| {
+            trimmed
+                .split_once(sep)
+                .map(|(n, v)| (n.trim(), v.trim(), *ty))
+        }) {
+            // Windows writes `gmail.com<TAB>MX preference = 40, mail
+            // exchanger = alt4…`: the preference sits BEFORE the
+            // separator. Name = its first word; preference = rdata's.
+            let (n, rest) = n.split_once(char::is_whitespace).unwrap_or((n, ""));
+            let rdata = match rest.split_once("preference = ") {
+                Some((_, p)) => format!(
+                    "{} {rdata}",
+                    p.trim_end_matches(|c: char| c == ',' || c.is_whitespace())
+                ),
+                None => rdata.to_string(),
+            };
+            self.answer(n.to_string(), String::new(), rtype, rdata);
+            self.question
+                .get_or_insert_with(|| n.trim_end_matches('.').to_string());
+        } else if let Some(rest) = trimmed.strip_prefix("Server:") {
+            // nslookup's resolver: WHICH server answered is the first
+            // question when a name resolves differently than expected.
+            self.server.get_or_insert_with(|| rest.trim().to_string());
+        } else if trimmed.starts_with("Non-authoritative answer") {
+            self.non_authoritative = true;
+        } else if !is_dns_noise(trimmed) {
+            // Not DNS output at all (`dig x.com; curl -I y` in one
+            // doc) — keep instead of silently destroying.
+            self.unmatched.push(line.to_string());
         }
     }
+}
+
+pub fn compact(text: &str) -> String {
+    if !detect(text) {
+        return text.to_string();
+    }
+    let mut parse = DnsParse::default();
+    for line in text.lines() {
+        parse.line(line);
+    }
+    let DnsParse {
+        question,
+        question_type,
+        status,
+        answers,
+        unmatched,
+        total_answers,
+        authority_count,
+        additional_count,
+        query_time,
+        server,
+        non_authoritative,
+        ..
+    } = parse;
 
     // ---- Render ----
     let mut out = String::with_capacity(2048);
@@ -425,6 +425,19 @@ mod tests {
     use super::*;
 
     const DIG_SAMPLE: &str = "; <<>> DiG 9.18.12 <<>> example.com ANY\n;; global options: +cmd\n;; Got answer:\n;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 12345\n;; flags: qr rd ra; QUERY: 1, ANSWER: 5, AUTHORITY: 4, ADDITIONAL: 1\n\n;; OPT PSEUDOSECTION:\n; EDNS: version: 0, flags:; udp: 4096\n\n;; QUESTION SECTION:\n;example.com.\t\t\tIN\tANY\n\n;; ANSWER SECTION:\nexample.com.\t\t3600\tIN\tA\t93.184.216.34\nexample.com.\t\t3600\tIN\tNS\tns1.example.com.\nexample.com.\t\t3600\tIN\tNS\tns2.example.com.\nexample.com.\t\t3600\tIN\tMX\t10 mail.example.com.\nexample.com.\t\t3600\tIN\tTXT\t\"v=spf1 include:_spf.example.com ~all\"\n\n;; AUTHORITY SECTION:\nexample.com.\t\t86400\tIN\tNS\tns1.example.com.\nexample.com.\t\t86400\tIN\tNS\tns2.example.com.\nexample.com.\t\t86400\tIN\tNS\tns3.example.com.\nexample.com.\t\t86400\tIN\tNS\tns4.example.com.\n\n;; ADDITIONAL SECTION:\nns1.example.com.\t172800\tIN\tA\t192.0.2.1\n\n;; Query time: 23 msec\n;; SERVER: 8.8.8.8#53(8.8.8.8) (UDP)\n;; WHEN: Mon Jan 15 10:30:00 UTC 2024\n;; MSG SIZE  rcvd: 234\n";
+
+    /// Past the cap, `host` answers were dropped from the count too, so the
+    /// output said nothing of the ones it left out. Every form now counts all.
+    #[test]
+    fn host_answers_past_the_cap_are_counted_as_elided() {
+        let n = ANSWERS_CAP + 7;
+        let text: String = (0..n)
+            .map(|i| format!("example.com has address 10.0.{}.{}\n", i / 256, i % 256))
+            .collect();
+        let out = compact(&text);
+        assert!(out.contains(&format!("{n} answer(s)")), "{out}");
+        assert!(out.contains(" … 7 more answer(s) elided"), "{out}");
+    }
 
     const HOST_SAMPLE: &str = "example.com has address 93.184.216.34\nexample.com has IPv6 address 2606:2800:220:1::1\nexample.com mail is handled by 10 mail.example.com.\nwww.example.com is an alias for example.com.\n";
 

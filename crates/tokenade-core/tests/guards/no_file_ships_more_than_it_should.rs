@@ -71,7 +71,6 @@ const OVERSIZED: &[(&str, usize)] = &[
     ("tokenade-cli/src/hooks/session_lifecycle/credit.rs", 817),
     ("tokenade-cli/src/llm_proxy/server.rs", 821),
     ("tokenade-cli/src/llm_proxy/wire.rs", 811),
-    ("tokenade-core/src/docs/rtf.rs", 810),
     // Declared at the 1.2.0 ship, without splitting on the eve of a release:
     // gain accounting (exact replay, sub-agents, proxy) grew `record.rs` and
     // `scan.rs`; routing gained Dart and worktrunk; `detectors.rs` and

@@ -1911,3 +1911,35 @@ file = "crates/tokenade-core/src/proto.rs:143"
 reason = "oracles de test : chaque module garde l'ancien scanner de sa langue comme référence contre laquelle la délégation à code_strip est vérifiée ligne à ligne. Les deux diffèrent par le marqueur (// / --) et les guillemets (` en SQL) ; les fusionner ferait d'un oracle la copie de ce qu'il juge"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "e861669bc5e78afe"
+rule = "duplicate-fetch-wrapper"
+file = "crates/tokenade-core/src/net.rs:386"
+reason = "GET conditionnel (If-None-Match / If-Modified-Since, 304 sans corps) pour les caches de mise à jour ; client infra_client et lecture drain_capped déjà partagés dans net.rs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c274923d99e33363"
+rule = "duplicate-fetch-wrapper"
+file = "crates/tokenade-core/src/net.rs:432"
+reason = "GET plafonné avec en-têtes, sur streaming_client ; même lecture drain_capped que les autres appels de net.rs. reqwest_request est le lecteur de pages web (UA, défis anti-robot, ReqOutcome), pas une primitive HTTP générale"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "69af63d58368eff5"
+rule = "duplicate-fetch-wrapper"
+file = "crates/tokenade-core/src/net.rs:548"
+reason = "flux bidirectionnel du proxy LLM : méthode quelconque, délai d'inactivité, en-têtes puis morceaux poussés dans un StreamSink au fil de l'eau ; rien de commun avec un fetch qui rend un corps entier"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a8a56af937e88191"
+rule = "duplicate-fetch-wrapper"
+file = "crates/tokenade-core/src/web_impersonate.rs:90"
+reason = "passe par wreq (empreinte TLS de navigateur, feature impersonate), une autre bibliothèque HTTP que reqwest : il ne peut pas passer par reqwest_request, c'est précisément son rôle de ne pas ressembler à reqwest"
+by = "agent"
+date = "2026-12-18"
