@@ -165,6 +165,10 @@ pub use crate::any_output_passthrough;
 #[macro_export]
 macro_rules! table_or_head_tail_command {
     ($label:expr, $head:expr, $tail:expr) => {
+        $crate::cmd::families::table_or_head_tail_command!($label, $head, $tail, "line(s)");
+    };
+    // The banner's unit, when "line(s)" is the wrong noun (`ls -R row(s)`).
+    ($label:expr, $head:expr, $tail:expr, $unit:expr) => {
         const HEAD: usize = $head;
 
         pub fn detect(text: &str) -> bool {
@@ -175,7 +179,7 @@ macro_rules! table_or_head_tail_command {
             if !detect(text) {
                 return None;
             }
-            $crate::archetypes::table_or_head_tail(text, HEAD, $tail, $label, "line(s)")
+            $crate::archetypes::table_or_head_tail(text, HEAD, $tail, $label, $unit)
         }
 
         $crate::archetypes::cmd_entry_points!($crate::archetypes::passthrough);

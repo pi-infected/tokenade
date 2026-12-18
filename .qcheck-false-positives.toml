@@ -1871,3 +1871,19 @@ file = "crates/tokenade-core/src/rate_history.rs:24"
 reason = "accesseur nommé d'un fichier d'état (~/.tokenade/rate-history.jsonl) : rendre None sans HOME est voulu, un nom par fichier"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "c9fb7be8a1c3a4c0"
+rule = "literal-only-clone"
+file = "crates/tokenade-core/src/site_readers/product.rs:194"
+reason = "une entrée de routage par forme d'URL Hugging Face (datasets / modèles) : le corps est déjà partagé dans hf_plan, il ne reste que le motif d'URL et les chemins propres à chaque forme"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "cf6e7555b7380bbc"
+rule = "literal-only-clone"
+file = "crates/tokenade-core/src/site_readers/product.rs:221"
+reason = "une entrée de routage par forme d'URL Hugging Face (modèles / datasets) : le corps est déjà partagé dans hf_plan, il ne reste que le motif d'URL et les chemins propres à chaque forme"
+by = "agent"
+date = "2026-12-18"
