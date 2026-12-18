@@ -607,4 +607,18 @@ Date:   Sat Jan 13 12:34:56 2024 +0100
             assert!(!out.contains(gone), "{gone}: {out}");
         }
     }
+
+    /// A whitespace-only indented line is not the subject — the next one is;
+    /// a ` a | b` line whose right side is no count is not a stat row.
+    #[test]
+    fn a_blank_body_line_and_a_non_stat_bar_line_are_not_taken() {
+        let log = "commit aaaaaaa1111111111111111111111111111111\nAuthor: A <a@x.io>\nDate:   Mon Jan 15 10:30:00 2024 +0000\n\n    \n    Real subject\n\n docs | notes on layout\n src/a.rs | 3 +++\n 1 file changed, 3 insertions(+)\n\ncommit bbbbbbb2222222222222222222222222222222\nAuthor: B <b@x.io>\nDate:   Sun Jan 14 09:00:00 2024 +0000\n\n    Second\n";
+        let out = compact(log);
+        let row = out
+            .lines()
+            .find(|l| l.contains("aaaaaaa11111"))
+            .expect(&out);
+        assert!(row.contains("Real subject"), "{out}");
+        assert!(row.ends_with("files: src/a.rs"), "{out}");
+    }
 }

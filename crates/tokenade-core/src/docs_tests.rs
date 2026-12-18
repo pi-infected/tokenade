@@ -1998,7 +1998,7 @@ pub(crate) mod tests {
 
     /// `scanned` adds a raster image XObject to the page — the shape of a
     /// scanned document, whose invisible text is its OCR layer.
-    fn make_pdf_opt(stream: &str, scanned: bool) -> Vec<u8> {
+    pub(crate) fn make_pdf_opt(stream: &str, scanned: bool) -> Vec<u8> {
         let stream = stream.as_bytes();
         let page_res = if scanned {
             "/Resources << /Font << /F1 5 0 R >> /XObject << /Im0 6 0 R >> >>"
@@ -5270,5 +5270,58 @@ mod source_indentation_is_not_text_indentation {
             out.contains("    let x = 1;"),
             "a <pre>'s indentation is code: {out:?}"
         );
+    }
+}
+
+/// The RTF reader's edge cases: damaged escapes, hidden runs, raised text,
+/// truncated binary and empty links.
+#[cfg(test)]
+mod rtf_edge_tests {
+    use super::*;
+
+    /// A `\'` whose two characters are not hex, a `\u` naming a surrogate and
+    /// a `\u` with no number emit nothing — and still eat their fallback.
+    #[test]
+    fn a_damaged_rtf_escape_emits_nothing() {
+        assert_eq!(extract_rtf(br"{\rtf1 a\'zzb}").trim(), "ab");
+        assert_eq!(extract_rtf(br"{\rtf1 a\u55296?b}").trim(), "ab");
+        assert_eq!(extract_rtf(br"{\rtf1 a\u-?b}").trim(), "ab");
+    }
+
+    /// `\v` repeated inside a hidden run keeps the run hidden until its
+    /// group closes.
+    #[test]
+    fn a_repeated_hidden_marker_keeps_the_run_hidden() {
+        let out = extract_rtf(br"{\rtf1 {\v\v hidden} shown}");
+        assert!(!out.contains("hidden"), "{out}");
+        assert!(out.contains("shown"), "{out}");
+    }
+
+    /// `\nosupersub` cancels the raise, and a raised LETTER (`1st`) carries
+    /// no mark, while a raised digit does.
+    #[test]
+    fn a_raise_is_marked_only_on_a_non_letter_and_can_be_cancelled() {
+        assert_eq!(extract_rtf(br"{\rtf1 E=mc{\super\nosupersub 2}}").trim(), "E=mc2");
+        assert_eq!(extract_rtf(br"{\rtf1 1{\super st} place}").trim(), "1st place");
+        assert_eq!(extract_rtf(br"{\rtf1 x{\super 2}}").trim(), "x^2");
+        // A space before the raised text does not decide the mark.
+        assert!(extract_rtf(br"{\rtf1 x{\super  2}}").contains(" ^2"));
+    }
+
+    /// A `\binN` cut short by the end of the file swallows what is left and
+    /// stops, without inventing text.
+    #[test]
+    fn a_truncated_binary_run_stops_at_the_end_of_the_file() {
+        assert_eq!(extract_rtf(br"{\rtf1 a\bin10 xy").trim(), "a");
+    }
+
+    /// A hyperlink field whose result is blank leaves no `[](url)` behind.
+    #[test]
+    fn a_hyperlink_with_no_visible_text_is_not_rendered_as_a_link() {
+        let out = extract_rtf(
+            br#"{\rtf1 before {\field{\*\fldinst HYPERLINK "https://e.com/x"}{\fldrslt  }} after}"#,
+        );
+        assert!(!out.contains("](https"), "{out}");
+        assert!(out.contains("before") && out.contains("after"), "{out}");
     }
 }

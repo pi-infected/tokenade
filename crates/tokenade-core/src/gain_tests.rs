@@ -2140,3 +2140,28 @@ mod priced_as_billed {
         assert_eq!(cost.by_io(0, 0).1, -25);
     }
 }
+
+#[cfg(test)]
+mod measured_ledger_sum_tests {
+    use super::*;
+
+    /// An estimated row that leaked into the MEASURED ledger — under either
+    /// spelling of the flag — is not billed a second time.
+    #[test]
+    fn an_estimated_row_in_the_measured_ledger_is_not_counted() {
+        let dir = std::env::temp_dir().join(format!(
+            "tokenade-gain-est-skip-{}-{}",
+            std::process::id(),
+            crate::platform::now_unix_secs()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("gain.jsonl");
+        fs::write(
+            &path,
+            "{\"saved\":100}\n{\"saved\":50,\"estimated\":true}\n{\"saved\":7,\"est\":true}\n{\"saved\":3,\"estimated\":false}\n",
+        )
+        .unwrap();
+        assert_eq!(sum_saved_in_file(&path), Some(103));
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

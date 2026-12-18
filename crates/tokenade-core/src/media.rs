@@ -432,6 +432,21 @@ fn probe_duration_secs(path: &Path) -> Option<f64> {
 /// vision tokens, so 8 frames ≈ 12k — already more than most transcripts.
 pub const DEFAULT_MAX_FRAMES: usize = 8;
 
+/// The ffmpeg `-vf` that samples `want` frames evenly over `duration`
+/// seconds (4 fps when the duration is unknown or under a second).
+/// No LOWER clamp on fps: clamping it up made a 3 h recording sample only
+/// its first ~20 minutes while still being labelled "evenly sampled".
+fn frame_filter(duration: f64, want: usize) -> String {
+    if duration > 1.0 {
+        format!(
+            "fps={:.6},scale='min(1024,iw)':-2,format=yuvj420p",
+            (want as f64 / duration).clamp(0.000_1, 8.0)
+        )
+    } else {
+        "fps=4,scale='min(1024,iw)':-2,format=yuvj420p".to_string()
+    }
+}
+
 /// Representative frames, sampled EVENLY across the duration then deduplicated
 /// by content hash.
 ///
@@ -475,16 +490,7 @@ pub fn extract_scene_frames(
 
     let duration = probe_duration_secs(path).unwrap_or(0.0);
     let want = (n * 3).min(64);
-    // No LOWER clamp on fps: clamping it up made a 3 h recording sample only
-    // its first ~20 minutes while still being labelled "evenly sampled".
-    let vf = if duration > 1.0 {
-        format!(
-            "fps={:.6},scale='min(1024,iw)':-2,format=yuvj420p",
-            (want as f64 / duration).clamp(0.000_1, 8.0)
-        )
-    } else {
-        "fps=4,scale='min(1024,iw)':-2,format=yuvj420p".to_string()
-    };
+    let vf = frame_filter(duration, want);
     // `format=yuvj420p` is not cosmetic: the mjpeg encoder REFUSES non-full-
     // range YUV ("Error while opening encoder") and ffmpeg still exits 0, so
     // the failure is silent — zero frames, no error.

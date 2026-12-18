@@ -457,3 +457,25 @@ mod the_wait_is_announced_once {
         assert!(SRC.contains("~132 MB"), "the notice lost its figure");
     }
 }
+
+#[cfg(test)]
+mod tar_size_tests {
+    use super::*;
+
+    fn header_with_size(field: &[u8; 12]) -> Vec<u8> {
+        let mut h = vec![0u8; 512];
+        h[124..136].copy_from_slice(field);
+        h
+    }
+
+    /// Both tar spellings of the size field parse; an all-padding field is a
+    /// zero-length entry, and a non-octal one is an error, not a guess.
+    #[test]
+    fn the_tar_size_field_reads_both_paddings_and_an_empty_field_is_zero() {
+        assert_eq!(tar_entry_size(&header_with_size(b"00000000005\0")), Ok(5));
+        assert_eq!(tar_entry_size(&header_with_size(b"  00000017  ")), Ok(15));
+        assert_eq!(tar_entry_size(&header_with_size(&[0u8; 12])), Ok(0));
+        assert_eq!(tar_entry_size(&header_with_size(b"            ")), Ok(0));
+        assert!(tar_entry_size(&header_with_size(b"0000000009x\0")).is_err());
+    }
+}

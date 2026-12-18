@@ -118,7 +118,9 @@ impl<'a> Listing<'a> {
         let is_ls_noise = trimmed.ends_with(':')
             || trimmed.starts_with("total ")
             || trimmed.starts_with('d')
-            || trimmed.starts_with('l')
+            // A symlink row (`lrwxrwxrwx …`), not `ls: cannot open …`: the
+            // error is the one line the agent must still see.
+            || (trimmed.starts_with('l') && !trimmed.starts_with("ls:"))
             || trimmed.is_empty();
         if !is_ls_noise {
             self.unmatched.push(line.to_string());

@@ -948,3 +948,6 @@ mod tests {
         assert!(d.savings.tokens_before > d.savings.tokens_after);
     }
 }
+
+#[cfg(test)]
+include!("web_pipeline_tests.rs");

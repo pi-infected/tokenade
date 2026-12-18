@@ -198,3 +198,156 @@ fn an_mts_binary_that_is_not_a_transport_stream_is_not_a_video() {
     ];
     assert_eq!(detect_media(&blob, "blob.mts"), None);
 }
+
+/// Frames are spread over the WHOLE duration — a 3 h recording is not
+/// sampled from its first minutes — and the rate stays within ffmpeg's
+/// sane bounds; an unknown duration falls back to 4 fps.
+#[test]
+fn frames_are_sampled_evenly_over_the_whole_duration() {
+    assert!(frame_filter(10_800.0, 24).starts_with("fps=0.002222,"));
+    assert!(frame_filter(0.5, 24).starts_with("fps=4,"));
+    assert!(frame_filter(0.0, 24).starts_with("fps=4,"));
+    assert!(frame_filter(2.0, 64).starts_with("fps=8.000000,"));
+    assert!(frame_filter(1e9, 1).starts_with("fps=0.000100,"));
+    assert!(frame_filter(60.0, 24).ends_with("format=yuvj420p"));
+}
+
+/// The whisper model name is interpolated into a cache FILE name: anything
+/// but `[A-Za-z0-9._-]` is dropped, an empty result falls back to `base`.
+/// The timeout override is read in seconds, a garbage one ignored.
+#[test]
+fn the_whisper_model_and_timeout_overrides_are_sanitised() {
+    let mut env = crate::platform::ScopedEnv::new();
+    env.unset("TOKENADE_WHISPER_MODEL")
+        .unset("TOKENADE_WHISPER_TIMEOUT_SECS");
+    assert_eq!(asr::whisper_model(), "base");
+    assert_eq!(whisper_timeout(), std::time::Duration::from_secs(900));
+    env.set("TOKENADE_WHISPER_MODEL", "../../tmp/evil small.en");
+    assert_eq!(asr::whisper_model(), "....tmpevilsmall.en");
+    env.set("TOKENADE_WHISPER_MODEL", "///");
+    assert_eq!(asr::whisper_model(), "base");
+    env.set("TOKENADE_WHISPER_TIMEOUT_SECS", "42");
+    assert_eq!(whisper_timeout(), std::time::Duration::from_secs(42));
+    env.set("TOKENADE_WHISPER_TIMEOUT_SECS", "soon");
+    assert_eq!(whisper_timeout(), std::time::Duration::from_secs(900));
+}
+
+/// A PATH holding only the given fake executables, and a private stash.
+/// Holds `ENV_LOCK` (through `ScopedEnv`) for its whole life.
+#[cfg(unix)]
+struct FakeTools {
+    _env: crate::platform::ScopedEnv,
+    dir: std::path::PathBuf,
+}
+
+#[cfg(unix)]
+impl FakeTools {
+    fn new(label: &str, tools: &[(&str, &str)]) -> Self {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!(
+            "tokenade-fake-tools-{label}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let bin = dir.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        for (name, body) in tools {
+            let p = bin.join(name);
+            std::fs::write(&p, format!("#!/bin/sh\n{body}\n")).unwrap();
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let mut env = crate::platform::ScopedEnv::new();
+        env.set("PATH", &bin)
+            .set("TOKENADE_STASH_DIR", dir.join("stash"))
+            .unset("TOKENADE_WHISPER_MODEL");
+        crate::availability::refresh_now();
+        FakeTools { _env: env, dir }
+    }
+}
+
+#[cfg(unix)]
+impl Drop for FakeTools {
+    fn drop(&mut self) {
+        crate::availability::refresh_now();
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// A fake OpenAI `whisper` that writes an `.srt` into `--output_dir`.
+#[cfg(unix)]
+const FAKE_WHISPER: &str = r#"while [ $# -gt 0 ]; do [ "$1" = "--output_dir" ] && d="$2"; shift; done
+printf '1\n00:00:01,000 --> 00:00:02,500\nhello from the fake whisper\n' > "$d/clip.srt""#;
+
+/// The OpenAI CLI's `.srt` becomes the transcript, is cached by content, and
+/// the second ask is served from the cache without running whisper again.
+#[cfg(unix)]
+#[test]
+fn a_transcript_is_made_once_and_then_served_from_the_cache() {
+    let tools = FakeTools::new("whisper", &[("whisper", FAKE_WHISPER)]);
+    assert!(asr_available());
+    let media = tools.dir.join("clip.mp3");
+    std::fs::write(&media, b"not really audio").unwrap();
+    assert_eq!(cached_transcript("h1"), None);
+    let text = transcribe(&media, "h1").expect("transcript");
+    assert!(text.contains("hello from the fake whisper"), "{text}");
+    assert_eq!(cached_transcript("h1").as_deref(), Some(text.as_str()));
+    assert!(asr::transcript_cache_path("h1", "base").ends_with("asr-base-h1.txt"));
+    // A whisper that now fails is never called: the cache answers.
+    std::fs::write(tools.dir.join("bin/whisper"), "#!/bin/sh\nexit 1\n").unwrap();
+    assert_eq!(transcribe(&media, "h1").as_deref(), Some(text.as_str()));
+}
+
+/// whisper.cpp needs ffmpeg's 16 kHz WAV first; without ffmpeg it is not a
+/// backend. A run that fails or writes no speech gives `None`, not an empty
+/// transcript.
+#[cfg(unix)]
+#[test]
+fn whisper_cpp_runs_behind_ffmpeg_and_a_silent_run_is_no_transcript() {
+    let ffmpeg = r#"for a; do last="$a"; done; : > "$last""#;
+    let cli = r#"while [ $# -gt 0 ]; do [ "$1" = "-of" ] && o="$2"; shift; done
+printf '1\n00:00:00,000 --> 00:00:01,000\nspoken through whisper.cpp\n' > "$o.srt""#;
+    {
+        let _t = FakeTools::new("cli-only", &[("whisper-cli", cli)]);
+        assert!(!asr_available(), "whisper.cpp without ffmpeg is no backend");
+        assert_eq!(
+            transcribe(std::path::Path::new("/nonexistent.wav"), "h2"),
+            None
+        );
+    }
+    {
+        let t = FakeTools::new("cli", &[("whisper-cli", cli), ("ffmpeg", ffmpeg)]);
+        assert!(asr_available());
+        let media = t.dir.join("talk.mp4");
+        std::fs::write(&media, b"x").unwrap();
+        let text = transcribe(&media, "h3").expect("transcript");
+        assert!(text.contains("spoken through whisper.cpp"), "{text}");
+    }
+    {
+        let t = FakeTools::new("silent", &[("whisper", "exit 0")]);
+        let media = t.dir.join("silence.mp3");
+        std::fs::write(&media, b"x").unwrap();
+        assert_eq!(transcribe(&media, "h4"), None);
+        assert_eq!(cached_transcript("h4"), None);
+    }
+    {
+        let t = FakeTools::new("failing", &[("whisper", "exit 3")]);
+        let media = t.dir.join("broken.mp3");
+        std::fs::write(&media, b"x").unwrap();
+        assert_eq!(transcribe(&media, "h5"), None);
+    }
+}
+
+/// A scanned PDF page is OCR'd when the tools are there, and the savings
+/// are those of the text actually served — the OCR text, not the marker.
+#[cfg(unix)]
+#[test]
+fn a_scanned_pdf_page_is_read_by_ocr_and_its_savings_follow_the_served_text() {
+    let pdftoppm = r#"for a; do last="$a"; done; printf 'png' > "$last.png""#;
+    let tesseract = "printf 'TEXT RECOVERED FROM THE SCAN\\n'";
+    let _t = FakeTools::new("ocr", &[("pdftoppm", pdftoppm), ("tesseract", tesseract)]);
+    let pdf = crate::docs::tests::make_pdf_opt("q 600 0 0 780 0 0 cm /Im0 Do Q", true);
+    let (text, savings) = extract_document_with_savings(&pdf, crate::docs::Format::Pdf);
+    assert!(text.contains("TEXT RECOVERED FROM THE SCAN"), "{text}");
+    assert!(text.contains("text read by OCR"), "{text}");
+    assert_eq!(savings.tokens_after, crate::tokenizer::estimate(&text));
+}

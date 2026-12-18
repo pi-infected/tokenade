@@ -4147,3 +4147,27 @@ mod narrowing_the_structure_map {
         );
     }
 }
+
+#[cfg(test)]
+mod descend_guard_tests {
+    use super::*;
+
+    /// The walker's cycle guard: a directory already entered (same canonical
+    /// path, as a bind mount or a loop would present it) is not entered twice.
+    #[test]
+    fn a_directory_already_entered_is_not_descended_again() {
+        let root = tempdir_lite::Dir::new();
+        fs::create_dir(root.path().join("sub")).unwrap();
+        let entry = fs::read_dir(root.path())
+            .unwrap()
+            .flatten()
+            .find(|e| e.file_name() == "sub")
+            .unwrap();
+        let path = entry.path();
+        let gi = crate::gitignore::IgnoreStack::default();
+        let mut visited = std::collections::HashSet::new();
+        let rel = Path::new("sub");
+        assert!(dir_to_descend(&entry, &path, "sub", rel, &gi, &mut visited).is_some());
+        assert!(dir_to_descend(&entry, &path, "sub", rel, &gi, &mut visited).is_none());
+    }
+}

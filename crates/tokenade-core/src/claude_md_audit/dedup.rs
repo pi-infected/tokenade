@@ -115,11 +115,17 @@ pub(crate) fn semantic_dedup_pass(entries: &mut [(PathBuf, String)]) -> Vec<Stri
         }
     }
 
-    if to_remove.is_empty() {
-        return vec![];
-    }
+    drop_marked_lines(entries, &to_remove)
+}
 
-    // Rewrite affected files.
+/// Rewrite every file that has a `(file_idx, raw_line)` marked in
+/// `to_remove`, dropping those lines; the display paths of the files
+/// actually rewritten.
+pub(crate) fn drop_marked_lines(
+    entries: &mut [(PathBuf, String)],
+    to_remove: &std::collections::HashSet<(usize, String)>,
+) -> Vec<String> {
+    use std::collections::HashSet;
     let mut files_modified: Vec<String> = Vec::new();
     for (file_idx, (path, content)) in entries.iter_mut().enumerate() {
         let remove_set: HashSet<&str> = to_remove

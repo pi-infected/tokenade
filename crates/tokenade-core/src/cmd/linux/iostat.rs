@@ -35,4 +35,17 @@ mod tests {
         let s = "Linux 6.8.0 (host)\n\navg-cpu:  %user   %nice %system %iowait  %steal   %idle\n           3.20    0.00    1.40    0.40    0.00   94.90\n\nDevice             tps    kB_read/s    kB_wrtn/s\n";
         assert!(detect(s));
     }
+
+    /// The always-zero `loop*` snap devices are folded; real disks stay.
+    #[test]
+    fn loop_devices_are_elided_and_real_disks_kept() {
+        let mut s = String::from("avg-cpu:  %user\n  3.20\n\nDevice tps kB_read/s\nsda 12.34 123.45\n");
+        for i in 0..6 {
+            s.push_str(&format!("loop{i} 0.00 0.00\n"));
+        }
+        let out = compact(&s);
+        assert!(out.contains("sda 12.34"), "{out}");
+        assert!(!out.contains("loop3"), "{out}");
+        assert!(out.contains("loop device(s)"), "{out}");
+    }
 }

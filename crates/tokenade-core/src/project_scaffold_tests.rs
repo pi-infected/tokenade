@@ -2404,6 +2404,24 @@ mod tests {
         assert_eq!(write::apply_scaffold_block(Some(&out), &block), None, "not idempotent");
     }
 
+    /// The same residue around an OLD fenced block (no current marker pair):
+    /// the fence and the echoed copies go, the user's text stays.
+    #[test]
+    fn echoed_copies_around_an_old_fence_are_dropped_too() {
+        let block = scaffold_block(false);
+        let residue = echoed_residue();
+        let user = "# Mine\n\nMy note: tokenade can read .pdf files too.\n";
+        let file = format!(
+            "{residue}{user}\n{OLD_CLAUDE_FENCE_START}\nold body\n{OLD_CLAUDE_FENCE_END}\n\n{residue}"
+        );
+        let out = write::apply_scaffold_block(Some(&file), &block).unwrap();
+        let outside = out.replace(block.trim(), "");
+        assert!(!outside.contains("`tokenade read <file>`"), "residue kept:\n{out}");
+        assert!(!out.contains("old body") && !out.contains(OLD_CLAUDE_FENCE_START), "{out}");
+        assert!(out.starts_with(user.trim_end()), "user text changed:\n{out}");
+        assert_eq!(out.matches(SCAFFOLD_MARKER).count(), 1);
+    }
+
     /// Without an echoed paragraph, a user's empty `## Commands` is theirs (#7),
     /// and so is a paragraph quoting one lesson line next to their own words.
     #[test]

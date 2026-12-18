@@ -623,3 +623,140 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod agent_table_and_rewrite_tests {
+    use super::*;
+    use crate::detect::Agent;
+
+    fn scratch(name: &str) -> PathBuf {
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        // Under /tmp, not $TMPDIR: see `a_symlinked_cascade_file_is_never_deduped_against_itself`.
+        let d = Path::new("/tmp").join(format!(
+            "tokenade-test-audit2-{name}-{}-{seq}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// Each agent's table names its OWN global file under home and its own
+    /// project file under the start directory.
+    #[test]
+    fn every_agent_names_its_own_global_and_project_rules_files() {
+        let home = PathBuf::from("/home/u");
+        let start = PathBuf::from("/home/u/proj");
+        let cases: &[(Agent, Option<&str>, &str)] = &[
+            (Agent::DevinDesktop, Some(".codeium/windsurf/memories/global_rules.md"), ".windsurfrules"),
+            (Agent::Droid, Some(".factory/AGENTS.md"), "CLAUDE.md"),
+            (Agent::OpenCode, Some(".claude/CLAUDE.md"), "opencode.md"),
+            (Agent::Pi, Some(".pi/agent/AGENTS.md"), "AGENTS.md"),
+            (Agent::KiloCode, None, ".kilocoderules"),
+            (Agent::Aider, Some(".aider.conf.yml"), "CONVENTIONS.md"),
+            (Agent::Hermes, Some(".hermes/SOUL.md"), "HERMES.md"),
+            (Agent::Qwen, Some(".qwen/QWEN.md"), "QWEN.md"),
+            (Agent::Grok, Some(".grok/rules/tokenade.md"), ".grokrules"),
+        ];
+        for (agent, global, project) in cases {
+            let paths = rules_files_for_agent(agent, &start, Some(&home));
+            match global {
+                Some(g) => assert_eq!(paths[0], home.join(g), "{agent:?}: {paths:?}"),
+                None => assert_eq!(paths[0], start.join(project), "{agent:?}: {paths:?}"),
+            }
+            assert!(paths.contains(&start.join(project)), "{agent:?}: {paths:?}");
+        }
+        let grok = rules_files_for_agent(&Agent::Grok, &start, Some(&home));
+        assert!(grok.contains(&home.join(".cursor/rules/tokenade.md")), "{grok:?}");
+        for agent in [Agent::OpenClaw, Agent::Antigravity] {
+            assert_eq!(
+                rules_files_for_agent(&agent, &start, Some(&home)),
+                cascade_paths(&start, Some(&home))
+            );
+        }
+        assert_eq!(
+            rules_files_for_agent(&Agent::Odysseus, &start, Some(&home)),
+            vec![start.join("data").join("soul.md")]
+        );
+    }
+
+    /// The rewrite of the semantic pass drops exactly the marked lines of the
+    /// marked file, keeps the trailing newline, and leaves the others alone.
+    #[test]
+    fn the_semantic_rewrite_drops_only_the_marked_lines() {
+        let d = scratch("marked");
+        let (a, b) = (d.join("a.md"), d.join("b.md"));
+        let body_a = "keep this first line please\ndrop this paraphrased line\n";
+        let body_b = "an untouched project line here\n";
+        std::fs::write(&a, body_a).unwrap();
+        std::fs::write(&b, body_b).unwrap();
+        let mut entries = vec![(a.clone(), body_a.to_string()), (b.clone(), body_b.to_string())];
+        let marked: std::collections::HashSet<(usize, String)> =
+            [(0, "drop this paraphrased line".to_string())].into_iter().collect();
+        let modified = dedup::drop_marked_lines(&mut entries, &marked);
+        assert_eq!(modified, vec![a.display().to_string()]);
+        assert_eq!(std::fs::read_to_string(&a).unwrap(), "keep this first line please\n");
+        assert_eq!(entries[0].1, "keep this first line please\n");
+        assert_eq!(std::fs::read_to_string(&b).unwrap(), body_b);
+        assert!(dedup::drop_marked_lines(&mut entries, &Default::default()).is_empty());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A file with no trailing newline keeps none; a line repeated inside ONE
+    /// file is not a cross-file duplicate; a file that cannot be written is
+    /// not reported as modified and keeps its content in memory.
+    #[test]
+    fn the_exact_pass_respects_newlines_repeats_and_write_failures() {
+        let d = scratch("exact");
+        let shared = "Always run the complete test suite before every commit.";
+        let (g, p) = (d.join("g.md"), d.join("p.md"));
+        let g_body = format!("{shared}\nglobal line that stays put");
+        std::fs::write(&g, &g_body).unwrap();
+        let r = apply_dedup_entries_opts(
+            vec![(g.clone(), g_body), (p.clone(), format!("{shared}\n"))],
+            false,
+        );
+        assert_eq!(r.files_modified, vec![g.display().to_string()]);
+        assert_eq!(std::fs::read_to_string(&g).unwrap(), "global line that stays put");
+
+        let twice = format!("{shared}\n{shared}\n");
+        let r = apply_dedup_entries_opts(
+            vec![(g.clone(), twice.clone()), (p.clone(), "another project line\n".into())],
+            false,
+        );
+        assert!(r.files_modified.is_empty(), "{:?}", r.files_modified);
+
+        let unwritable = d.join("missing-dir").join("g.md");
+        let r = apply_dedup_entries_opts(
+            vec![(unwritable, format!("{shared}\n")), (p.clone(), format!("{shared}\n"))],
+            false,
+        );
+        assert!(r.files_modified.is_empty(), "{:?}", r.files_modified);
+        assert_eq!(r.tokens_before, r.tokens_after);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The CLI entry point walks the real cascade: the global file loses the
+    /// line the project file also carries.
+    #[test]
+    fn apply_dedup_strips_the_global_copy_of_a_project_line() {
+        let d = scratch("cli");
+        let home = d.join("home");
+        let proj = d.join("proj");
+        std::fs::create_dir_all(home.join(".claude")).unwrap();
+        std::fs::create_dir_all(&proj).unwrap();
+        let shared = "Never push to main without a reviewed pull request.";
+        let global = home.join(".claude/CLAUDE.md");
+        std::fs::write(&global, format!("{shared}\nA global-only rule that stays.\n")).unwrap();
+        std::fs::write(proj.join("CLAUDE.md"), format!("{shared}\n")).unwrap();
+        // A model dir without the model: the semantic pass skips at once
+        // instead of downloading anything.
+        let mut env = crate::platform::ScopedEnv::new();
+        env.set("TOKENADE_MODEL_DIR", &d).unset("CLAUDE_CONFIG_DIR");
+        let r = apply_dedup(&proj, Some(&home));
+        drop(env);
+        assert!(r.files_modified.contains(&global.display().to_string()), "{:?}", r.files_modified);
+        assert_eq!(std::fs::read_to_string(&global).unwrap(), "A global-only rule that stays.\n");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

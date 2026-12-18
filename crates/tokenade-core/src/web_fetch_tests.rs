@@ -399,3 +399,180 @@ mod a_slow_engine_is_not_a_fast_failure {
         assert_eq!(retried_worst.as_millis(), 19_600);
     }
 }
+
+/// The two network seams of this module, driven against a loopback server:
+/// `serp_exchange`, and the cookie warm-up of `fetch_inner` reached through
+/// an HTTP proxy on 127.0.0.1 (the warm-up refuses internal hosts, so the
+/// target must be a public-looking name the proxy answers for).
+#[cfg(test)]
+mod loopback_seams {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::sync::{Arc, Mutex};
+
+    const AKAMAI_WALL: &str = "<html><head><title>Access Denied</title></head><body>\
+        <script>document.cookie=\"_abck=0~-1~-1\";bazadebezolkohpepadr=1;</script>\
+        </body></html>";
+    const ARTICLE: &str = "<html><body><h1>Senior engineer</h1><p>We are hiring in Paris.</p></body></html>";
+
+    /// One HTTP request as the server read it: request line, headers, body.
+    fn read_request(sock: &mut std::net::TcpStream) -> String {
+        let mut req = Vec::new();
+        let mut buf = [0u8; 4096];
+        loop {
+            if let Some(end) = req.windows(4).position(|w| w == b"\r\n\r\n") {
+                let head = String::from_utf8_lossy(&req[..end]).to_lowercase();
+                let len: usize = head
+                    .lines()
+                    .find_map(|l| l.strip_prefix("content-length:"))
+                    .and_then(|v| v.trim().parse().ok())
+                    .unwrap_or(0);
+                if req.len() >= end + 4 + len {
+                    break;
+                }
+            }
+            match sock.read(&mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => req.extend_from_slice(&buf[..n]),
+            }
+        }
+        String::from_utf8_lossy(&req).into_owned()
+    }
+
+    /// A loopback server answering each request with `answer(request)`;
+    /// returns its port and the log of requests it served.
+    fn serve(
+        answer: impl Fn(&str) -> (u16, String) + Send + 'static,
+    ) -> (u16, Arc<Mutex<Vec<String>>>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&log);
+        std::thread::spawn(move || {
+            for mut sock in listener.incoming().flatten() {
+                let req = read_request(&mut sock);
+                let (status, body) = answer(&req);
+                seen.lock().unwrap().push(req);
+                let head = format!(
+                    "HTTP/1.1 {status} X\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\
+                     Set-Cookie: warm=1; Path=/\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = sock.write_all(head.as_bytes());
+                let _ = sock.write_all(body.as_bytes());
+            }
+        });
+        (port, log)
+    }
+
+    fn no_proxy_env() -> crate::platform::ScopedEnv {
+        let mut env = crate::platform::ScopedEnv::new();
+        for k in ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"] {
+            env.unset(k);
+        }
+        env.set("NO_PROXY", "*");
+        env
+    }
+
+    /// A SERP refusal keeps its status AND its page (Brave's 429 carries the
+    /// challenge to solve); the cookie rides along; a JSON POST is sent as a
+    /// same-origin XHR; no server at all is `None`.
+    #[test]
+    fn serp_exchange_returns_the_status_with_the_body() {
+        let _env = no_proxy_env();
+        let (port, log) = serve(|req| {
+            if req.starts_with("POST") {
+                (200, "{\"ok\":true}".into())
+            } else {
+                (429, "challengeSet:{…}".into())
+            }
+        });
+        let url = format!("http://127.0.0.1:{port}/search?q=x");
+        assert_eq!(
+            serp_exchange(&url, Some("k=v"), None),
+            Some((429, "challengeSet:{…}".to_string()))
+        );
+        let pow = format!("http://127.0.0.1:{port}/api/captcha/pow");
+        assert_eq!(
+            serp_exchange(&pow, None, Some("{\"a\":1}")),
+            Some((200, "{\"ok\":true}".to_string()))
+        );
+        let log = log.lock().unwrap();
+        let get = log[0].to_lowercase();
+        assert!(get.contains("cookie: k=v") && get.contains("sec-fetch-mode: navigate"), "{get}");
+        let post = log[1].to_lowercase();
+        assert!(post.contains(&format!("origin: http://127.0.0.1:{port}")), "{post}");
+        assert!(post.contains("accept: application/json") && !post.contains("sec-fetch-mode"), "{post}");
+        assert!(log[1].ends_with("{\"a\":1}"), "{}", log[1]);
+        drop(log);
+        let dead = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let dead_port = dead.local_addr().unwrap().port();
+        drop(dead);
+        assert_eq!(serp_exchange(&format!("http://127.0.0.1:{dead_port}/"), None, None), None);
+    }
+
+    /// Point every request at a loopback proxy answering for `warm.example`.
+    fn via_proxy(answer: impl Fn(&str) -> (u16, String) + Send + 'static) -> (crate::platform::ScopedEnv, Arc<Mutex<Vec<String>>>) {
+        let (port, log) = serve(answer);
+        let mut env = no_proxy_env();
+        env.unset("NO_PROXY").unset("no_proxy");
+        env.set("HTTP_PROXY", format!("http://127.0.0.1:{port}"));
+        (env, log)
+    }
+
+    const DEEP: &str = "http://warm.example/deep/page";
+
+    /// Behind a cookie-gated wall the homepage is visited once and the page
+    /// asked again — with the cookie the homepage set — and that answer wins.
+    #[test]
+    fn a_cookie_gated_wall_is_passed_by_warming_up_the_origin() {
+        let walls = Arc::new(Mutex::new(0));
+        let w = Arc::clone(&walls);
+        let (_env, log) = via_proxy(move |req| {
+            if req.starts_with("GET http://warm.example/ ") {
+                return (200, "<html><body>home</body></html>".into());
+            }
+            let mut n = w.lock().unwrap();
+            *n += 1;
+            if *n == 1 {
+                (200, AKAMAI_WALL.into())
+            } else {
+                (200, ARTICLE.into())
+            }
+        });
+        let f = fetch_inner(DEEP, &FetchOpts::page("5", 1 << 20)).expect("fetched");
+        assert_eq!(String::from_utf8_lossy(&f.bytes), ARTICLE);
+        let log = log.lock().unwrap();
+        let lines: Vec<&str> = log.iter().map(|r| r.lines().next().unwrap_or("")).collect();
+        assert_eq!(
+            lines,
+            [
+                "GET http://warm.example/deep/page HTTP/1.1",
+                "GET http://warm.example/ HTTP/1.1",
+                "GET http://warm.example/deep/page HTTP/1.1"
+            ]
+        );
+        assert!(log[2].to_lowercase().contains("cookie: warm=1"), "{}", log[2]);
+    }
+
+    /// A homepage that answers nothing, or a retry still walled, leaves the
+    /// FIRST answer exactly as it was: the wall, with its status.
+    #[test]
+    fn a_failed_warm_up_keeps_the_first_answer() {
+        for empty_home in [true, false] {
+            let (_env, log) = via_proxy(move |req| {
+                if req.starts_with("GET http://warm.example/ ") {
+                    if empty_home {
+                        return (200, String::new());
+                    }
+                    return (200, "<html><body>home</body></html>".into());
+                }
+                (200, AKAMAI_WALL.into())
+            });
+            let f = fetch_inner(DEEP, &FetchOpts::page("5", 1 << 20)).expect("the wall");
+            assert_eq!(String::from_utf8_lossy(&f.bytes), AKAMAI_WALL, "empty_home={empty_home}");
+            let n = log.lock().unwrap().len();
+            assert_eq!(n, if empty_home { 2 } else { 3 }, "empty_home={empty_home}");
+        }
+    }
+}

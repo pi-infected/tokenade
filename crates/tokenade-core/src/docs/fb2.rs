@@ -370,4 +370,23 @@ mod tests {
         let want = "Ada Lovelace\n\n## Part — One\n\n### Deep\n\n#### Ode\n\na line\nb line\n\nText\n[image]\nmore\n\n| K | V\\|x |\n| --- | --- |\n| 1 |  |\n\nepi\nMe\n";
         assert_eq!(render(xml), want);
     }
+
+    /// A title written without `<p>` is still the heading; an empty title
+    /// prints no bare `#`.
+    #[test]
+    fn a_title_without_paragraphs_is_still_a_heading_and_an_empty_one_is_dropped() {
+        let out = render("<FictionBook><body><section><title>Bare title</title><p>x</p></section><section><title><p> </p></title><p>y</p></section></body></FictionBook>");
+        assert!(out.contains("## Bare title\n"), "{out}");
+        assert!(!out.contains("## \n") && !out.contains("##\n"), "{out}");
+    }
+
+    /// A note call whose target is not `#id`, a scheme-less link and a link
+    /// with no text all leave the prose as it was — no `[^n]`, no `[](url)`.
+    #[test]
+    fn links_that_cannot_be_rendered_leave_their_text_alone() {
+        let xml = r##"<FictionBook xmlns:l="x"><body><p>a<a l:href="n1" type="note">[1]</a> b <a l:href="#anchor">inner</a> c <a l:href="https://e.com/x"> </a>d</p></body></FictionBook>"##;
+        let out = render(xml);
+        assert!(out.contains("a[1] b inner c d"), "{out}");
+        assert!(!out.contains("[^") && !out.contains("](https"), "{out}");
+    }
 }

@@ -701,6 +701,19 @@ mod the_user_decides_on_auto_update {
         assert!(opt_in_marker().is_file() && !opt_out_sentinel().exists(), "never both markers");
     }
 
+    /// Forgetting the choice removes both markers, so the next install asks
+    /// again; forgetting twice is not an error.
+    #[test]
+    fn an_unset_choice_removes_both_markers() {
+        let _h = home();
+        set_consent(Consent::On).unwrap();
+        set_consent(Consent::Unset).unwrap();
+        assert_eq!(consent(), Consent::Unset);
+        assert!(!opt_in_marker().exists() && !opt_out_sentinel().exists());
+        set_consent(Consent::Unset).unwrap();
+        assert_eq!(consent(), Consent::Unset);
+    }
+
     // qcheck-test: family=functional item=405 covers=updater/6
     #[test]
     fn the_daily_check_installs_nothing_while_the_choice_is_off() {
@@ -779,5 +792,140 @@ mod the_user_decides_on_auto_update {
         set_consent(Consent::On).unwrap();
         h.env().set("TOKENADE_NO_AUTO_UPDATE", "1");
         assert!(is_opted_out());
+    }
+}
+
+/// The manifest flow end to end against a local release server: a manifest
+/// signed by a test key (`TOKENADE_UPDATE_PUBKEY_HEX`), served on loopback
+/// (`TOKENADE_UPDATE_ENDPOINT`). Nothing here reaches the swap: the running
+/// test binary is never replaced.
+#[cfg(test)]
+mod manifest_flow_tests {
+    use super::*;
+    use base64::Engine as _;
+    use ed25519_dalek::Signer as _;
+    use std::io::{Read, Write};
+
+    /// Serve `routes` (path → body, 404 otherwise) on 127.0.0.1, one request
+    /// per connection, for the life of the test process.
+    fn serve(listener: std::net::TcpListener, routes: Vec<(String, Vec<u8>)>) {
+        std::thread::spawn(move || {
+            for mut sock in listener.incoming().flatten() {
+                let mut req = Vec::new();
+                let mut buf = [0u8; 1024];
+                while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match sock.read(&mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => req.extend_from_slice(&buf[..n]),
+                    }
+                }
+                let line = String::from_utf8_lossy(&req);
+                let path = line.split_whitespace().nth(1).unwrap_or("").to_string();
+                let (status, body) = match routes.iter().find(|(p, _)| *p == path) {
+                    Some((_, b)) => ("200 OK", b.clone()),
+                    None => ("404 Not Found", Vec::new()),
+                };
+                let head = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = sock.write_all(head.as_bytes());
+                let _ = sock.write_all(&body);
+            }
+        });
+    }
+
+    /// A release `version` whose tarball is `tarball`, its manifest
+    /// declaring `sha256` (the real one when `None`) and `min_supported`.
+    fn release(
+        label: &str,
+        version: &str,
+        min_supported: Option<&str>,
+        tarball: &[u8],
+        sha256: Option<&str>,
+    ) -> crate::platform::ScratchHome {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let real_sha = hex::encode(Sha256::digest(tarball));
+        let mut manifest = serde_json::json!({
+            "v": 1,
+            "version": version,
+            "releasedAt": 1_700_000_000u64,
+            "targets": { current_target_triple(): {
+                "url": format!("{base}/tk.tar.gz"),
+                "sha256": sha256.unwrap_or(&real_sha),
+                "size": tarball.len(),
+            }},
+        });
+        if let Some(m) = min_supported {
+            manifest["minSupportedVersion"] = m.into();
+        }
+        let body = serde_json::to_vec(&manifest).unwrap();
+        let key = ed25519_dalek::SigningKey::from_bytes(&[7u8; 32]);
+        let sig = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(key.sign(&body).to_bytes());
+        serve(
+            listener,
+            vec![
+                ("/manifest.json".into(), body),
+                ("/manifest.json.sig".into(), sig.into_bytes()),
+                ("/tk.tar.gz".into(), tarball.to_vec()),
+            ],
+        );
+        let mut home = crate::platform::ScratchHome::new(label);
+        home.env()
+            .set("TOKENADE_UPDATE_ENDPOINT", &base)
+            .set("TOKENADE_UPDATE_PUBKEY_HEX", hex::encode(key.verifying_key().to_bytes()))
+            .set("NO_PROXY", "*")
+            .unset("TOKENADE_CONFIG_DIR");
+        home
+    }
+
+    /// A release no newer than this build: nothing is offered, every path
+    /// says up to date, and the check is recorded with the version seen.
+    #[test]
+    fn an_older_release_is_recorded_and_nothing_is_offered() {
+        let _h = release("updater-older", "0.0.1", None, b"tar", None);
+        assert!(matches!(check_only(), Ok(None)));
+        assert_eq!(check_and_swap_now(), Ok(None));
+        let c = load_cache();
+        assert_eq!(c.last_seen_version, "0.0.1");
+        assert!(c.last_error.is_none() && c.last_check > 0);
+        assert_eq!(check_and_swap(), Ok(()));
+        assert_eq!(load_cache().last_seen_version, "0.0.1");
+    }
+
+    /// A newer release is described by `--check` — version, target, url,
+    /// size, release date — without downloading anything.
+    #[test]
+    fn a_newer_release_is_described_by_the_dry_run() {
+        let _h = release("updater-newer", "99.0.0", None, b"0123456789", None);
+        let u = check_only().expect("verified").expect("newer");
+        assert_eq!(u.version, "99.0.0");
+        assert_eq!(u.target, current_target_triple());
+        assert!(u.url.ends_with("/tk.tar.gz"));
+        assert_eq!((u.size, u.released_at), (10, 1_700_000_000));
+    }
+
+    /// A tarball whose hash is not the manifest's is refused by both swap
+    /// paths, before anything is extracted.
+    #[test]
+    fn a_tarball_that_does_not_hash_to_the_manifest_is_refused() {
+        let _h = release("updater-sha", "99.0.0", None, b"0123456789", Some(&"ab".repeat(32)));
+        let err = check_and_swap_now().unwrap_err();
+        assert!(err.starts_with("sha256 mismatch: got ") && err.ends_with(&"ab".repeat(32)), "{err}");
+        let err = check_and_swap().unwrap_err();
+        assert!(err.contains("manifest says"), "{err}");
+    }
+
+    /// The background path honours `minSupportedVersion` and leaves the
+    /// reason where `tokenade healthcheck` reads it.
+    #[test]
+    fn the_background_check_records_a_min_supported_block() {
+        let _h = release("updater-min", "99.0.0", Some("98.0.0"), b"x", None);
+        let err = check_and_swap().unwrap_err();
+        assert!(err.contains("98.0.0"), "{err}");
+        let c = load_cache();
+        assert_eq!(c.last_error.as_deref(), Some(err.as_str()));
+        assert_eq!(c.last_seen_version, "99.0.0");
     }
 }
