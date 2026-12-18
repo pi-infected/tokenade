@@ -259,11 +259,45 @@ impl Bench {
     /// Hard-wired as the workspace's `target/` at five sites, the bench
     /// measured and cleaned a directory that a `CARGO_TARGET_DIR` build never
     /// wrote (2026-10-03: two tests red in a clean clone built elsewhere).
+    ///
+    /// A test binary knows better than either: the CLI it measures was built in
+    /// the same target directory, found by walking up from the test itself.
+    /// `cargo llvm-cov` builds into `target/llvm-cov-target/` without setting
+    /// `CARGO_TARGET_DIR` for the tests it runs, so the two tests that launch the
+    /// real binary went red in a fresh copy (2026-12-18, the coverage step of the
+    /// Delivery OS pass): they looked in a `target/` nothing had built.
+    /// `CARGO_TARGET_DIR` only decides outside a test binary (the bench bins).
     pub fn target_dir() -> PathBuf {
-        match std::env::var_os("CARGO_TARGET_DIR").filter(|v| !v.is_empty()) {
-            Some(d) => Self::workspace_root().join(d),
-            None => Self::workspace_root().join("target"),
+        // The test binary's own place first: under `cargo llvm-cov` the tests
+        // see `CARGO_TARGET_DIR` pointing at the OUTER `target/`, while the
+        // build they belong to is in `target/llvm-cov-target/`.
+        if let Some(t) = Self::target_dir_of_this_test_binary() {
+            return t;
         }
+        if let Some(d) = std::env::var_os("CARGO_TARGET_DIR").filter(|v| !v.is_empty()) {
+            return Self::workspace_root().join(d);
+        }
+        Self::workspace_root().join("target")
+    }
+
+    /// `<target>` when this process is a test binary built beside the CLI: the
+    /// nearest ancestor of its own path that holds `debug/` or `release/` with
+    /// the `tokenade` binary in it. Walking up rather than expecting
+    /// `<profile>/deps/` because the build layout varies: this workspace's
+    /// test executables sit under `<profile>/build/<crate>/<hash>/out/`.
+    fn target_dir_of_this_test_binary() -> Option<PathBuf> {
+        let exe = std::env::current_exe().ok()?;
+        let name = if cfg!(windows) {
+            "tokenade.exe"
+        } else {
+            "tokenade"
+        };
+        exe.ancestors().skip(1).take(8).find_map(|dir| {
+            ["debug", "release"]
+                .iter()
+                .any(|profile| dir.join(profile).join(name).is_file())
+                .then(|| dir.to_path_buf())
+        })
     }
 
     fn resolve_exe() -> (PathBuf, Profile, bool) {
