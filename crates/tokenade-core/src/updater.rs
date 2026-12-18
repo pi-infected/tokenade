@@ -120,8 +120,8 @@ pub struct ManifestTarget {
     pub size: u64,
 }
 
-pub mod decide;
-pub mod state;
+mod decide;
+mod state;
 mod swap;
 pub use decide::*;
 pub use state::*;

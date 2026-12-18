@@ -234,6 +234,7 @@ pub fn check_only() -> Result<Option<AvailableUpdate>, String> {
     }))
 }
 
+// @biz external: releaseServer
 pub(crate) fn check_and_swap() -> Result<(), String> {
     let manifest = fetch_verified_manifest()?;
 

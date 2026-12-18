@@ -294,6 +294,7 @@ pub fn set_consent(c: Consent) -> std::io::Result<()> {
 /// `tokenade install` (updater/CDC.md rules 2 to 4): records what the flags or
 /// the answer decide, and writes only when the choice changes. Both flags at
 /// once are refused and write nothing.
+// @biz entry: install
 // @biz action: consent.install
 pub fn consent_install(
     flag: InstallFlag,
@@ -329,6 +330,7 @@ pub fn load_machine(_id: i64) -> Option<MachineChoice> {
 
 /// `tokenade upgrade --on` / `--off` (updater/CDC.md rule 5), by a user or an
 /// agent. Any other value changes nothing and is refused.
+// @biz entry: upgrade
 // @biz action: consent.set
 pub fn consent_set(flag: &str) -> Result<(), String> {
     let choice = if flag == "on" {
