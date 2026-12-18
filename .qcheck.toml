@@ -25,7 +25,7 @@ rust = { command = "cargo nextest run --workspace --locked --profile ci {tests};
 # `qcheck strength coverage` : chaque pile écrit son LCOV dans {out}. Rust : la suite nextest
 # instrumentée par cargo-llvm-cov (84,8 % des lignes au 18/12) ; npm : les tests de l'installateur.
 [exec.coverage]
-rust = "cargo llvm-cov nextest --workspace --locked --profile ci --lcov --output-path {out}/rust.lcov"
+rust = "cargo llvm-cov nextest --workspace --locked --profile ci --ignore-run-fail --lcov --output-path {out}/rust.lcov"
 npm = "node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination={out}/npm.lcov npm/untar.test.js npm/install.test.js npm/uninstall.test.js"
 
 # Plafonds relevés par une entrée datée (lus ici, pas dans le fichier des faux positifs).
