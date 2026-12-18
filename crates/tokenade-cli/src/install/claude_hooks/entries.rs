@@ -51,6 +51,55 @@ fn apply_hook_spec(
     }
 }
 
+const INDEX_HOOK: HookSpec = HookSpec {
+    event: "PostToolUse",
+    // #561/#562 — content-aware idempotency (same as install_claude_code_hook).
+    matcher: "Edit|Write|MultiEdit",
+    tag: "tokenade-index",
+    subcmd: "index-touch",
+};
+
+const POSTWEBFETCH_HOOK: HookSpec = HookSpec {
+    event: "PostToolUse",
+    matcher: "WebFetch",
+    tag: "tokenade-postwebfetch",
+    subcmd: "hookwrap-postwebfetch",
+};
+
+const PRE_EDIT_HOOK: HookSpec = HookSpec {
+    event: "PreToolUse",
+    matcher: "Edit|Write|MultiEdit",
+    tag: "tokenade-pre-edit",
+    subcmd: "pre-edit-snapshot",
+};
+
+/// The installers that need nothing of their own: open the settings, apply
+/// their spec, write if changed. Each stays a named function (install_cli
+/// hands them out as `ClaudeHook` pointers).
+fn install_spec_hook(
+    spec: &HookSpec,
+    root: &Path,
+    exe: &str,
+    debug_log_path: Option<&str>,
+    global: bool,
+    home: Option<&Path>,
+    dry_run: bool,
+) -> HookOutcome {
+    let (path, settings) = match open_claude_settings(root, global, home, dry_run) {
+        Ok(v) => v,
+        Err(o) => return o,
+    };
+    apply_hook_spec(
+        path,
+        settings,
+        spec,
+        exe,
+        debug_log_path,
+        dry_run,
+        write_if_changed,
+    )
+}
+
 /// The write every installer but the main one uses: identical bytes are a
 /// silent no-op, so re-running `tokenade install` neither churns timestamps nor
 /// re-prompts the agent's settings watcher.
@@ -68,24 +117,14 @@ pub(crate) fn install_claude_code_index_hook(
     home: Option<&Path>,
     dry_run: bool,
 ) -> HookOutcome {
-    let (path, settings) = match open_claude_settings(root, global, home, dry_run) {
-        Ok(v) => v,
-        Err(o) => return o,
-    };
-    apply_hook_spec(
-        path,
-        settings,
-        &HookSpec {
-            event: "PostToolUse",
-            // #561/#562 — content-aware idempotency (same as install_claude_code_hook).
-            matcher: "Edit|Write|MultiEdit",
-            tag: "tokenade-index",
-            subcmd: "index-touch",
-        },
+    install_spec_hook(
+        &INDEX_HOOK,
+        root,
         exe,
         debug_log_path,
+        global,
+        home,
         dry_run,
-        write_if_changed,
     )
 }
 
@@ -179,23 +218,14 @@ pub(crate) fn install_claude_code_postwebfetch_hook(
     home: Option<&Path>,
     dry_run: bool,
 ) -> HookOutcome {
-    let (path, settings) = match open_claude_settings(root, global, home, dry_run) {
-        Ok(v) => v,
-        Err(o) => return o,
-    };
-    apply_hook_spec(
-        path,
-        settings,
-        &HookSpec {
-            event: "PostToolUse",
-            matcher: "WebFetch",
-            tag: "tokenade-postwebfetch",
-            subcmd: "hookwrap-postwebfetch",
-        },
+    install_spec_hook(
+        &POSTWEBFETCH_HOOK,
+        root,
         exe,
         debug_log_path,
+        global,
+        home,
         dry_run,
-        write_if_changed,
     )
 }
 
@@ -211,23 +241,14 @@ pub(crate) fn install_claude_code_pre_edit_hook(
     home: Option<&Path>,
     dry_run: bool,
 ) -> HookOutcome {
-    let (path, settings) = match open_claude_settings(root, global, home, dry_run) {
-        Ok(v) => v,
-        Err(o) => return o,
-    };
-    apply_hook_spec(
-        path,
-        settings,
-        &HookSpec {
-            event: "PreToolUse",
-            matcher: "Edit|Write|MultiEdit",
-            tag: "tokenade-pre-edit",
-            subcmd: "pre-edit-snapshot",
-        },
+    install_spec_hook(
+        &PRE_EDIT_HOOK,
+        root,
         exe,
         debug_log_path,
+        global,
+        home,
         dry_run,
-        write_if_changed,
     )
 }
 

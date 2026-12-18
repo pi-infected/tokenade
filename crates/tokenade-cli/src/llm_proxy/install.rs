@@ -28,6 +28,16 @@ use tokenade_core::detect::Agent;
 
 // Seven subjects. `pub use` hands them back to the `install::` path that the
 // rest of the proxy spells.
+/// An agent's JSON settings as the installer reads them: an empty file is an
+/// empty object (nothing configured yet), anything else must parse, or the
+/// install refuses rather than overwrite what it cannot read.
+fn parse_settings(text: &str, path: &Path) -> Result<serde_json::Value, InstallError> {
+    if text.trim().is_empty() {
+        return Ok(serde_json::json!({}));
+    }
+    serde_json::from_str(text).map_err(|_| InstallError::Unparseable(path.to_path_buf()))
+}
+
 mod agents_doc;
 mod agents_flat;
 mod apply;

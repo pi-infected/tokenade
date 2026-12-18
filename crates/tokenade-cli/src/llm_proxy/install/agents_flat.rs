@@ -17,11 +17,7 @@ pub(super) fn read_flat_key(
     path: &Path,
     key: &str,
 ) -> Result<Option<String>, InstallError> {
-    let v: serde_json::Value = if text.trim().is_empty() {
-        serde_json::json!({})
-    } else {
-        serde_json::from_str(text).map_err(|_| InstallError::Unparseable(path.to_path_buf()))?
-    };
+    let v = parse_settings(text, path)?;
     Ok(v.get(key)
         .and_then(|u| u.as_str())
         .map(str::to_string)
@@ -34,11 +30,7 @@ pub(super) fn write_flat_key(
     key: &str,
     listen_url: &str,
 ) -> Result<String, InstallError> {
-    let mut v: serde_json::Value = if text.trim().is_empty() {
-        serde_json::json!({})
-    } else {
-        serde_json::from_str(text).map_err(|_| InstallError::Unparseable(path.to_path_buf()))?
-    };
+    let mut v = parse_settings(text, path)?;
     v[key] = serde_json::Value::String(listen_url.to_string());
     Ok(format!("{}\n", serde_json::to_string_pretty(&v).unwrap()))
 }
@@ -136,11 +128,7 @@ pub(super) fn read_factory(
     text: &str,
     path: &Path,
 ) -> Result<(Option<String>, Option<String>), InstallError> {
-    let v: serde_json::Value = if text.trim().is_empty() {
-        serde_json::json!({})
-    } else {
-        serde_json::from_str(text).map_err(|_| InstallError::Unparseable(path.to_path_buf()))?
-    };
+    let v = parse_settings(text, path)?;
     let entry = v
         .get("custom_models")
         .and_then(|m| m.as_array())
@@ -208,11 +196,7 @@ pub(super) fn read_pi(
     text: &str,
     path: &Path,
 ) -> Result<(Option<String>, Option<String>), InstallError> {
-    let v: serde_json::Value = if text.trim().is_empty() {
-        serde_json::json!({})
-    } else {
-        serde_json::from_str(text).map_err(|_| InstallError::Unparseable(path.to_path_buf()))?
-    };
+    let v = parse_settings(text, path)?;
     let provider = path
         .parent()
         .map(|d| d.join("settings.json"))

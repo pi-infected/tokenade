@@ -219,11 +219,7 @@ pub(super) fn read_cline(
     text: &str,
     path: &Path,
 ) -> Result<(Option<String>, Option<String>), InstallError> {
-    let v: serde_json::Value = if text.trim().is_empty() {
-        serde_json::json!({})
-    } else {
-        serde_json::from_str(text).map_err(|_| InstallError::Unparseable(path.to_path_buf()))?
-    };
+    let v = parse_settings(text, path)?;
     let id = v
         .get("lastUsedProvider")
         .and_then(|p| p.as_str())
@@ -295,11 +291,7 @@ pub(super) fn read_env_key(
     path: &Path,
     key: &str,
 ) -> Result<Option<String>, InstallError> {
-    let v: serde_json::Value = if text.trim().is_empty() {
-        serde_json::json!({})
-    } else {
-        serde_json::from_str(text).map_err(|_| InstallError::Unparseable(path.to_path_buf()))?
-    };
+    let v = parse_settings(text, path)?;
     Ok(v.get("env")
         .and_then(|e| e.get(key))
         .and_then(|b| b.as_str())
@@ -313,11 +305,7 @@ pub(super) fn write_env_key(
     key: &str,
     path: &Path,
 ) -> Result<String, InstallError> {
-    let mut v: serde_json::Value = if text.trim().is_empty() {
-        serde_json::json!({})
-    } else {
-        serde_json::from_str(text).map_err(|_| InstallError::Unparseable(path.to_path_buf()))?
-    };
+    let mut v = parse_settings(text, path)?;
     v.as_object_mut()
         .ok_or_else(|| InstallError::Unparseable(path.to_path_buf()))?
         .entry("env")
@@ -370,11 +358,7 @@ pub(super) fn read_qwen(
     text: &str,
     path: &Path,
 ) -> Result<(Option<String>, Option<String>), InstallError> {
-    let v: serde_json::Value = if text.trim().is_empty() {
-        serde_json::json!({})
-    } else {
-        serde_json::from_str(text).map_err(|_| InstallError::Unparseable(path.to_path_buf()))?
-    };
+    let v = parse_settings(text, path)?;
     if let Some((id, base)) = qwen_model_route(&v) {
         return Ok((Some(base), Some(format!("{QWEN_MODEL_SELECTOR}{id}"))));
     }
@@ -466,11 +450,7 @@ pub(super) fn read_opencode(
     text: &str,
     path: &Path,
 ) -> Result<(Option<String>, Option<String>), InstallError> {
-    let v: serde_json::Value = if text.trim().is_empty() {
-        serde_json::json!({})
-    } else {
-        serde_json::from_str(text).map_err(|_| InstallError::Unparseable(path.to_path_buf()))?
-    };
+    let v = parse_settings(text, path)?;
     let id = v
         .get("model")
         .and_then(|m| m.as_str())
@@ -494,11 +474,7 @@ pub(super) fn write_opencode(
     provider: &str,
     path: &Path,
 ) -> Result<String, InstallError> {
-    let mut v: serde_json::Value = if text.trim().is_empty() {
-        serde_json::json!({})
-    } else {
-        serde_json::from_str(text).map_err(|_| InstallError::Unparseable(path.to_path_buf()))?
-    };
+    let mut v = parse_settings(text, path)?;
     let root = v
         .as_object_mut()
         .ok_or_else(|| InstallError::Unparseable(path.to_path_buf()))?;
