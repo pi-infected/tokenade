@@ -188,3 +188,19 @@ mod wrapped_command_runs_as_the_host_runs_it {
         assert_eq!(out, "partial");
     }
 }
+
+#[cfg(test)]
+mod failed_hint_tests {
+    /// A failed wrapped status line says so in one short line: the command and
+    /// the reason are each clipped, with an ellipsis where they were cut.
+    #[test]
+    fn a_failed_statusline_hint_clips_a_long_command_and_reason() {
+        let cmd = "x".repeat(60);
+        let why = "y".repeat(100);
+        let hint = super::failed_statusline_hint(&cmd, &format!("\n  {why}\n"));
+        assert!(hint.contains(&format!("`{}…`", "x".repeat(40))), "{hint}");
+        assert!(hint.ends_with(&format!("{}…", "y".repeat(80))), "{hint}");
+        let short = super::failed_statusline_hint("bar", "");
+        assert_eq!(short, "⚠ status line `bar` failed: no output");
+    }
+}

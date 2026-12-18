@@ -401,7 +401,7 @@ pub(crate) fn check_hook_integrity(home: &std::path::Path) -> HealthCheckResult 
         if suspicious {
             bad.push(format!(
                 "suspicious hook command: {}",
-                &cmd[..cmd.len().min(120)]
+                &cmd[..cmd.floor_char_boundary(120)]
             ));
             continue;
         }

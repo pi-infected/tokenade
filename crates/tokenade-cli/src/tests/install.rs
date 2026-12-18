@@ -2896,3 +2896,110 @@ fn a_visitor_binary_leaves_the_installed_ones_hooks_alone() {
         "a named binary that is gone is a broken install: repairing it stays allowed"
     );
 }
+
+/// A user file may hold a non-object where the installers expect one; the
+/// helpers replace it with an empty object instead of panicking, and keep an
+/// object that is already there.
+#[test]
+fn settings_helpers_replace_a_non_object_and_keep_an_object() {
+    let mut s = serde_json::json!({"hooks": []});
+    assert!(crate::install::claude_hooks_object(&mut s, None).is_empty());
+    assert!(s["hooks"].is_object(), "{s}");
+
+    let mut root = serde_json::json!({"hooks": {"Stop": [1]}});
+    let obj = root.as_object_mut().unwrap();
+    let hooks = crate::install::json_util::ensure_object_entry(obj, "hooks");
+    assert_eq!(hooks.get("Stop"), Some(&serde_json::json!([1])), "kept as is");
+
+    let mut not_an_object = serde_json::json!([1, 2]);
+    assert!(!crate::install::install_after_tool_hook(
+        &mut not_an_object,
+        "tokenade hookwrap"
+    ));
+    assert_eq!(not_an_object, serde_json::json!([1, 2]), "left untouched");
+}
+
+/// `statusline` must be a WORD after the binary: `statusline-old` is not ours.
+#[test]
+fn a_statusline_lookalike_subcommand_is_not_ours() {
+    assert!(crate::install::is_tokenade_statusline(
+        "/usr/local/bin/tokenade statusline"
+    ));
+    assert!(!crate::install::is_tokenade_statusline(
+        "/usr/local/bin/tokenade statusline-old"
+    ));
+}
+
+/// With no home given and none resolvable, the migrations strip nothing.
+#[test]
+fn legacy_proxy_migrations_do_nothing_without_a_home() {
+    let _g = INSTALL_ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let _rw = ENV_RW_LOCK.write().unwrap_or_else(|p| p.into_inner());
+    let saved: Vec<_> = ["HOME", "USERPROFILE"]
+        .iter()
+        .map(|k| (*k, std::env::var_os(k)))
+        .collect();
+    for (k, _) in &saved {
+        std::env::remove_var(k);
+    }
+    let shell = crate::install::uninstall_shell_proxy(None, true);
+    let shim = crate::install::uninstall_path_shim(None, true);
+    for (k, v) in saved {
+        if let Some(v) = v {
+            std::env::set_var(k, v);
+        }
+    }
+    assert!(shell.is_empty() && shim.is_empty());
+}
+
+/// The blank line that preceded a legacy inline proxy goes with it, so the
+/// strip leaves no hole where the block was.
+#[test]
+fn legacy_inline_proxy_takes_its_leading_blank_line_with_it() {
+    let home = tmp("proxyinline-blank");
+    let bashrc = home.join(".bashrc");
+    std::fs::write(
+        &bashrc,
+        "export EDITOR=vim\n\n__tokenade_proxy() {\n  tokenade wrap \"$@\"\n}\nalias ll='ls -la'\n",
+    )
+    .unwrap();
+    crate::install::uninstall_shell_proxy(Some(&home), false);
+    let after = std::fs::read_to_string(&bashrc).unwrap();
+    assert_eq!(after.trim_end(), "export EDITOR=vim\nalias ll='ls -la'", "{after:?}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// A settings directory that refuses writes is reported as a failed hook
+/// install, with the OS reason, not swallowed.
+#[cfg(unix)]
+#[test]
+fn a_hook_install_into_an_unwritable_settings_dir_fails_with_the_reason() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tmp("unwritable-claude");
+    let dir = home.join(".claude");
+    std::fs::create_dir_all(&dir).unwrap();
+    let settings = dir.join("settings.json");
+    std::fs::write(&settings, "{}").unwrap();
+    std::fs::set_permissions(&settings, std::fs::Permissions::from_mode(0o444)).unwrap();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let writable = std::fs::OpenOptions::new().write(true).open(&settings).is_ok();
+    let out = crate::install::install_claude_code_index_hook(
+        &home,
+        "/opt/tokenade",
+        None,
+        // Project scope: the file under `home`, whatever CLAUDE_CONFIG_DIR says.
+        false,
+        Some(&home),
+        false,
+    );
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::set_permissions(&settings, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let _ = std::fs::remove_dir_all(&home);
+    if writable {
+        return; // root writes through any mode: nothing to refuse
+    }
+    assert!(
+        matches!(out, crate::install::HookOutcome::Failed(ref e) if !e.is_empty()),
+        "{out:?}"
+    );
+}

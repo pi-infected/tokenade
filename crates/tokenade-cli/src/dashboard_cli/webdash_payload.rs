@@ -701,3 +701,19 @@ pub(crate) fn attribute_agent_tool(source: &str, label: &str, op: &str) -> Optio
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod saved_tokens_tests {
+    /// The star invitation waits for a page with savings: the day rows' `b`
+    /// minus `a`, summed, a row that grew counting as zero, not negative.
+    #[test]
+    fn saved_tokens_sum_the_day_rows_and_never_go_negative() {
+        let p = serde_json::json!({"days": [
+            {"b": 1000, "a": 400},
+            {"b": 10, "a": 50},
+            {"b": 7},
+        ]});
+        assert_eq!(super::payload_saved_tokens(&p), 607);
+        assert_eq!(super::payload_saved_tokens(&serde_json::json!({})), 0);
+    }
+}

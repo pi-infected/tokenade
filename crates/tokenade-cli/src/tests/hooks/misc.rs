@@ -1346,3 +1346,88 @@ fn no_channel_reaches_a_compactor_without_the_fail_open_boundary() {
         bare.join("\n")
     );
 }
+
+/// The nudges quote the agent's own context size and model, read from the
+/// last usage record of the transcript.
+#[test]
+fn transcript_tail_yields_the_latest_context_size_and_model() {
+    let d = tmp("transcript-tail");
+    let t = d.join("t.jsonl");
+    let usage = |n: u64, model: &str| {
+        serde_json::json!({"type": "assistant", "message": {"model": model, "usage": {
+            "input_tokens": 5, "cache_read_input_tokens": n, "cache_creation_input_tokens": 10
+        }}})
+        .to_string()
+    };
+    fs::write(
+        &t,
+        format!("{}\n{}\nnot json\n", usage(100, "old-model"), usage(1000, "claude-opus-5-5")),
+    )
+    .unwrap();
+    let ev = serde_json::json!({"transcript_path": t.to_str().unwrap()});
+    assert_eq!(crate::hooks::current_context_tokens(&ev), Some(1015));
+    assert_eq!(crate::hooks::current_model(&ev).as_deref(), Some("claude-opus-5-5"));
+    let missing = serde_json::json!({"transcript_path": d.join("nope").to_str().unwrap()});
+    assert_eq!(crate::hooks::current_context_tokens(&missing), None);
+    let _ = fs::remove_dir_all(&d);
+}
+
+/// "Already in your context" claims: never for an anonymous session, never
+/// with the recency window switched off, and suspended while a subagent
+/// started in the last 15 minutes is still running.
+#[test]
+fn context_claim_gates_follow_session_recency_and_subagents() {
+    use crate::hooks::context_claims::{compaction_recent, sidechain_window_active};
+    let _g = read_pending_lock()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let d = tmp("context-claims");
+    std::env::set_var("TOKENADE_READ_PENDING_DIR", &d);
+    assert!(!compaction_recent(""));
+    assert!(!sidechain_window_active(""));
+
+    std::env::set_var("TOKENADE_READ_RECENCY_SECS", "0");
+    assert!(!compaction_recent("sess-claims"));
+    std::env::remove_var("TOKENADE_READ_RECENCY_SECS");
+
+    let marker = d.join("sidechain-sessclaims");
+    assert!(!sidechain_window_active("sess-claims"), "no subagent");
+    let now = tokenade_core::platform::now_unix_secs();
+    fs::write(&marker, format!("1:{now}")).unwrap();
+    assert!(sidechain_window_active("sess-claims"), "a subagent is running");
+    fs::write(&marker, format!("1:{}", now - 901)).unwrap();
+    assert!(!sidechain_window_active("sess-claims"), "past the crash-safety TTL");
+    fs::write(&marker, format!("0:{now}")).unwrap();
+    assert!(!sidechain_window_active("sess-claims"), "the last one stopped");
+
+    std::env::remove_var("TOKENADE_READ_PENDING_DIR");
+    let _ = fs::remove_dir_all(&d);
+}
+
+/// Without its test override, the websearch seen-set lives with the other
+/// per-session state.
+#[test]
+fn websearch_state_defaults_to_the_sessions_dir() {
+    let _g = INSTALL_ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let saved = std::env::var_os("TOKENADE_WEBSEARCH_STATE_DIR");
+    std::env::remove_var("TOKENADE_WEBSEARCH_STATE_DIR");
+    let got = crate::hooks::websearch_state_dir();
+    if let Some(v) = saved {
+        std::env::set_var("TOKENADE_WEBSEARCH_STATE_DIR", v);
+    }
+    assert_eq!(got, tokenade_core::session::sessions_dir());
+}
+
+/// A name with a path separator is looked up as that path, not on PATH.
+#[cfg(unix)]
+#[test]
+fn command_on_path_checks_a_path_as_given() {
+    use crate::wrap::command_on_path;
+    assert!(command_on_path("/bin/sh"));
+    assert!(!command_on_path("/nonexistent-dir/sh"));
+    let d = tmp("not-executable");
+    let f = d.join("script");
+    fs::write(&f, "#!/bin/sh\n").unwrap();
+    assert!(!command_on_path(f.to_str().unwrap()), "not executable");
+    let _ = fs::remove_dir_all(&d);
+}

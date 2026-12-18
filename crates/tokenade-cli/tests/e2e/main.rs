@@ -17,16 +17,23 @@ use std::process::{Command, Stdio};
 // One file per subject, split out of a 4026-line `e2e.rs`. Still ONE test
 // binary: extra files under `tests/` would each build and link their own.
 
+mod auto_update;
 mod bridges;
+mod cli_reports;
 mod code_intel;
 mod compat_matrix;
+mod exec_flags;
 mod gain;
 mod hookwrap;
 mod install;
+mod install_repairs;
 mod invariants;
 mod misc;
+mod read_flags;
 mod read_upgrade;
+mod session_hooks;
 mod web;
+mod web_hooks;
 mod wiring;
 mod wrap;
 

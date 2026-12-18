@@ -1,0 +1,234 @@
+//! What `tokenade install`, `ensure-hooks` and `healthcheck` do with a
+//! configuration that drifted: a stale binary path, an unparsable file, a host
+//! that lost a capability, a hook command that is not ours in shape.
+use super::*;
+
+/// Point every hook of `file` at a binary that no longer exists: the state an
+/// upgrade or a move leaves behind. The binary a hook names is the STABLE one
+/// (an installed `tokenade` on PATH wins over the test build), so it is found
+/// in the file rather than assumed.
+fn make_stale(file: &Path) {
+    let text = std::fs::read_to_string(file).unwrap();
+    let mut named: Vec<&str> = text
+        .split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '\\'))
+        .filter(|t| t.starts_with('/') && t.ends_with("/tokenade"))
+        .collect();
+    named.sort_unstable();
+    named.dedup();
+    assert!(
+        !named.is_empty(),
+        "{} names no binary:\n{text}",
+        file.display()
+    );
+    let mut stale = text.clone();
+    for exe in named {
+        stale = stale.replace(exe, "/old/place/tokenade");
+    }
+    std::fs::write(file, stale).unwrap();
+}
+
+#[test]
+fn install_reports_codex_hooks_present_refreshed_and_unparsable() {
+    let h = TempHome::new("codex-outcomes");
+    std::fs::create_dir_all(h.path().join(".codex")).unwrap();
+    let hooks = h.path().join(".codex").join("hooks.json");
+    let (out, err, code) = run(&["install"], h.path());
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(hooks.is_file(), "first install writes the Codex hooks");
+
+    let (out, _, _) = run(&["install"], h.path());
+    assert!(
+        out.contains("✓ Codex passive hooks already present"),
+        "{out}"
+    );
+
+    make_stale(&hooks);
+    let (out, _, _) = run(&["install"], h.path());
+    assert!(out.contains("✓ refreshed Codex passive hooks"), "{out}");
+    assert!(!std::fs::read_to_string(&hooks)
+        .unwrap()
+        .contains("/old/place/"));
+
+    std::fs::write(&hooks, "{not json").unwrap();
+    let (out, err, _) = run(&["install"], h.path());
+    assert!(
+        err.contains("✗ Codex passive hooks install"),
+        "{out}\n{err}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&hooks).unwrap(),
+        "{not json",
+        "an unparsable file is left untouched"
+    );
+}
+
+#[test]
+fn install_warns_when_codex_hooks_cannot_be_trusted() {
+    let h = TempHome::new("codex-trust-fail");
+    std::fs::create_dir_all(h.path().join(".codex")).unwrap();
+    std::fs::write(h.path().join(".codex").join("config.toml"), "x = [").unwrap();
+    let (out, err, code) = run(&["install"], h.path());
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(
+        err.contains("⚠ could not auto-trust Codex hooks"),
+        "{out}\n{err}"
+    );
+}
+
+#[test]
+fn install_dry_run_names_a_stale_bash_rewrite_hook_without_writing() {
+    let h = TempHome::new("bash-rewrite-stale");
+    std::fs::create_dir_all(h.path().join(".claude")).unwrap();
+    let settings = h.path().join(".claude").join("settings.json");
+    let (out, err, code) = run(&["install"], h.path());
+    assert_eq!(code, 0, "{out}\n{err}");
+    make_stale(&settings);
+    let before = std::fs::read_to_string(&settings).unwrap();
+
+    let (out, err, code) = run(&["install", "--dry-run"], h.path());
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(
+        out.contains("◐ would refresh Claude Code PreToolUse Bash-rewrite hook"),
+        "{out}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&settings).unwrap(),
+        before,
+        "a dry run writes nothing"
+    );
+
+    // The real run heals every stale entry, the passive hooks included.
+    let (out, _, _) = run(&["install"], h.path());
+    assert!(out.contains("refreshed Claude Code passive hooks"), "{out}");
+    assert!(!std::fs::read_to_string(&settings)
+        .unwrap()
+        .contains("/old/place/"));
+}
+
+#[test]
+fn install_reports_an_unparsable_claude_settings_file_for_the_bash_hook() {
+    let h = TempHome::new("bash-rewrite-unparsable");
+    std::fs::create_dir_all(h.path().join(".claude")).unwrap();
+    let settings = h.path().join(".claude").join("settings.json");
+    std::fs::write(&settings, "{oops").unwrap();
+    let (out, err, _) = run(&["install"], h.path());
+    assert!(
+        err.contains("✗ Claude Code Bash-rewrite hook:"),
+        "{out}\n{err}"
+    );
+    assert_eq!(std::fs::read_to_string(&settings).unwrap(), "{oops");
+}
+
+/// The MCP folding hook follows the host: installed where Claude Code can
+/// replace a tool's output, removed again where it cannot.
+#[test]
+fn install_removes_the_mcp_folding_hook_from_a_claude_without_updated_tool_output() {
+    let h = TempHome::new("mcp-post-capability");
+    std::fs::create_dir_all(h.path().join(".claude")).unwrap();
+    let settings = h.path().join(".claude").join("settings.json");
+    let cap = |v: &str| {
+        run_with_env(
+            &["install"],
+            h.path(),
+            &[("TOKENADE_CAP_UPDATED_TOOL_OUTPUT", v)],
+        )
+    };
+    let (out, err, code) = cap("1");
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(std::fs::read_to_string(&settings)
+        .unwrap()
+        .contains("hookwrap-mcp-post"));
+    let (out, err, code) = cap("0");
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(
+        out.contains("removed Claude Code MCP folding hook"),
+        "{out}"
+    );
+    assert!(!std::fs::read_to_string(&settings)
+        .unwrap()
+        .contains("hookwrap-mcp-post"));
+}
+
+#[test]
+fn install_rejects_a_typoed_profile_with_a_suggestion() {
+    let h = TempHome::new("profile-typo");
+    std::fs::create_dir_all(h.path().join(".claude")).unwrap();
+    let (out, err, code) = run(&["install", "--profile", "codeing"], h.path());
+    assert_eq!(code, 2, "{out}\n{err}");
+    assert!(
+        err.contains("unknown profile — did you mean `coding`?"),
+        "{err}"
+    );
+    assert!(!h.path().join(".claude").join("settings.json").exists());
+}
+
+/// `ensure-hooks` re-points the Cursor CLI status line at the installed
+/// binary. Run from a copy outside `target/`: a build-dir binary never touches
+/// the user's configuration.
+#[test]
+fn ensure_hooks_heals_a_stale_statusline_in_the_cursor_cli_config() {
+    let h = TempHome::new("ensure-hooks-statusline");
+    std::fs::create_dir_all(h.path().join(".cursor")).unwrap();
+    let cfg = h.path().join(".cursor").join("cli-config.json");
+    std::fs::write(&cfg, "{}").unwrap();
+    let (out, err, code) = run_copied(&["install"], h.path());
+    assert_eq!(code, 0, "{out}\n{err}");
+    let wired = std::fs::read_to_string(&cfg).unwrap();
+    assert!(
+        wired.contains("statusline"),
+        "install wires the ticker:\n{wired}"
+    );
+
+    std::fs::write(
+        &cfg,
+        r#"{"statusLine":{"command":"/old/place/tokenade statusline","type":"command"}}"#,
+    )
+    .unwrap();
+    let (out, err, code) = run_copied(&["ensure-hooks", "--force"], h.path());
+    assert_eq!(code, 0, "{out}\n{err}");
+    let healed = std::fs::read_to_string(&cfg).unwrap();
+    assert!(
+        !healed.contains("/old/place/") && healed.contains("tokenade statusline"),
+        "the status line names an existing binary again:\n{healed}"
+    );
+}
+
+/// A drifted hook command is reported, cut to 120 characters — on a character
+/// boundary: the cut used to slice bytes and panicked inside a multi-byte one.
+#[test]
+fn healthcheck_reports_a_suspicious_hook_command_with_multibyte_text() {
+    let h = TempHome::new("healthcheck-multibyte");
+    std::fs::create_dir_all(h.path().join(".claude")).unwrap();
+    // 27 ASCII bytes, then 2-byte characters: byte 120 falls inside one.
+    let cmd = format!("tokenade hookwrap && echo x{}", "é".repeat(80));
+    assert!(!cmd.is_char_boundary(120));
+    let settings = serde_json::json!({"hooks": {"PostToolUse": [
+        {"matcher": "Bash", "hooks": [{"type": "command", "command": cmd}]}
+    ]}});
+    std::fs::write(
+        h.path().join(".claude").join("settings.json"),
+        settings.to_string(),
+    )
+    .unwrap();
+    let (out, err, _) = run(&["healthcheck"], h.path());
+    assert!(!err.contains("panicked"), "healthcheck panicked:\n{err}");
+    assert!(
+        out.contains("suspicious hook command: tokenade hookwrap && echo x"),
+        "{out}"
+    );
+}
+
+/// `TOKENADE_NO_HOOK=1` opts out of the Codex hooks silently: no hooks file,
+/// and no line claiming one.
+#[test]
+fn install_writes_no_codex_hooks_when_hooks_are_opted_out() {
+    let h = TempHome::new("codex-opted-out");
+    std::fs::create_dir_all(h.path().join(".codex")).unwrap();
+    let (out, err, code) = run_with_env(&["install"], h.path(), &[("TOKENADE_NO_HOOK", "1")]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(
+        !format!("{out}{err}").contains("Codex passive hooks"),
+        "{out}\n{err}"
+    );
+    assert!(!h.path().join(".codex").join("hooks.json").exists());
+}
