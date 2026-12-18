@@ -4321,3 +4321,43 @@ file = "crates/tokenade-bench/src/lib.rs:291"
 reason = "Windows uniquement"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "44f51e7f3706d757"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/media/asr.rs:153"
+reason = "branches défensives : .srt illisible, read_dir du répertoire temporaire en échec, cache sans parent"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5dd01ab69743444d"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/search/brave_captcha.rs:242"
+reason = "jeton signé que le serveur renvoie illisible : même retour None que les autres réponses invalides de l'émetteur (preuve illisible ou forgée, testées)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "32f0658689129706"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/search/brave_captcha.rs:99"
+reason = "serde_json::to_string d'une structure simple ne peut pas échouer"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "665b82ab72511ad8"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/updater/decide.rs:145"
+reason = "swap_current_exe remplacerait le binaire de test en cours d'exécution : le chemin jusqu'à la vérification du sha256 est testé, pas l'échange"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c2fe65ca544338ed"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/web_pipeline.rs:330"
+reason = "seulement si l'écriture du stash échoue"
+by = "agent"
+date = "2026-12-18"
