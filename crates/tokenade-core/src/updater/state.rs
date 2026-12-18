@@ -291,6 +291,24 @@ pub fn set_consent(c: Consent) -> std::io::Result<()> {
     Ok(())
 }
 
+/// `tokenade install` (updater/CDC.md rules 2 to 4): records what the flags or
+/// the answer decide, and writes only when the choice changes. Both flags at
+/// once are refused and write nothing.
+// @biz action: consent.install
+pub fn consent_install(
+    flag: InstallFlag,
+    interactive: bool,
+    answer: Option<&str>,
+) -> Result<Consent, String> {
+    let current = consent();
+    let choice = consent_after_install(current, flag, interactive, answer)
+        .map_err(|_| "--auto-update and --no-auto-update contradict each other".to_string())?;
+    if choice != current {
+        set_consent(choice).map_err(|e| e.to_string())?;
+    }
+    Ok(choice)
+}
+
 /// What the model-based test reads back for a machine: the recorded choice,
 /// `"unset"`, `"on"` or `"off"` (updater/CDC.md rule 1).
 #[derive(serde::Serialize)]

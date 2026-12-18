@@ -33,15 +33,22 @@ pub(super) fn settle(flag: InstallFlag, assume_yes: bool, dry_run: bool) {
         && std::io::stdin().is_terminal()
         && std::io::stdout().is_terminal();
     let answer = updater::install_asks(current, flag, interactive).then(ask);
-    let Ok(choice) = updater::consent_after_install(current, flag, interactive, answer.as_deref())
-    else {
+    let planned =
+        || updater::consent_after_install(current, flag, interactive, answer.as_deref()).ok();
+    let choice = if dry_run {
+        planned()
+    } else {
+        match updater::consent_install(flag, interactive, answer.as_deref()) {
+            Ok(c) => Some(c),
+            Err(e) => {
+                eprintln!("⚠ could not record the automatic-update choice: {e}");
+                planned()
+            }
+        }
+    };
+    let Some(choice) = choice else {
         return;
     };
-    if choice != current && !dry_run {
-        if let Err(e) = updater::set_consent(choice) {
-            eprintln!("⚠ could not record the automatic-update choice: {e}");
-        }
-    }
     let decided_now = answer.is_some() || flag != InstallFlag::None;
     match choice {
         Consent::Unset if !updater::is_opted_out() => println!(

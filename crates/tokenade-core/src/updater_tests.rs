@@ -802,6 +802,35 @@ mod the_user_decides_on_auto_update {
         assert_eq!(load_machine(1).unwrap().choice, "on");
     }
 
+    // qcheck-test: family=functional item=405 covers=updater/2
+    #[test]
+    fn the_install_action_writes_only_a_changed_choice_and_refuses_both_flags() {
+        let _h = home();
+        assert!(consent_install(InstallFlag::Both, true, None).is_err());
+        assert_eq!(consent(), Consent::Unset, "a refusal writes nothing");
+        assert_eq!(consent_install(InstallFlag::None, false, None), Ok(Consent::Unset));
+        assert!(!opt_in_marker().exists() && !opt_out_sentinel().exists());
+        assert_eq!(consent_install(InstallFlag::None, true, Some("n")), Ok(Consent::Off));
+        assert_eq!(consent(), Consent::Off);
+        assert_eq!(consent_install(InstallFlag::On, false, None), Ok(Consent::On));
+        assert_eq!(consent(), Consent::On);
+    }
+
+    // qcheck-test: family=interaction item=405 covers=updater/6
+    /// The background child reads the choice again: an off that lands after
+    /// the spawn still stops it before any network call.
+    #[test]
+    fn the_background_job_does_nothing_once_the_choice_is_off() {
+        let mut h = home();
+        h.env().unset("TOKENADE_NO_AUTO_UPDATE");
+        h.env().set("TOKENADE_UPDATE_ENDPOINT", "http://127.0.0.1:9");
+        set_consent(Consent::Off).unwrap();
+        run_auto_background();
+        let c = load_cache();
+        assert_eq!(c.last_check, 0, "no check was attempted");
+        assert!(c.last_error.is_none(), "no network error was recorded");
+    }
+
     // qcheck-test: family=interaction item=405 covers=updater/6
     #[test]
     fn the_environment_variable_still_wins_over_an_on_choice() {

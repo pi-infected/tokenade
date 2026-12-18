@@ -17,7 +17,7 @@ module spec {
   pure val PARAMS = tuples(Set("", "on", "off", "both"), Set("yes", "no", "")).map(((f, a)) => { id: 1, flag: f, answer: a })
   pure val ENUM_machines_choice = Set("unset", "on", "off")
   pure val TERMINAL_machines_choice = Set()
-  pure val BOUND = 3
+  pure val RELEASE_MAX = 3
   pure val INIT: State = {
     machines: Map(1 -> { choice: "unset", asked: 0, applied: 0, appliedOff: 0 }),
     envOff: false, releases: 0
@@ -50,18 +50,18 @@ module spec {
     if (pre_consent_set(s0, p)) 0 else 2
 
   // 6. Vérification quotidienne : installe la version publiée si le choix le permet.
-  pure def allowed(s: State, i: int): bool = m(s, i).choice != "off" and not(s.envOff)
+  pure def updatesAllowed(s: State, i: int): bool = m(s, i).choice != "off" and not(s.envOff)
   pure def can_update_apply(s: State, a: Actor, p: Params): bool = a.role == "system"
   pure def pre_update_apply(s: State, p: Params): bool =
-    s.machines.keys().contains(p.id) and m(s, p.id).applied < s.releases and allowed(s, p.id)
+    s.machines.keys().contains(p.id) and m(s, p.id).applied < s.releases and updatesAllowed(s, p.id)
   pure def post_update_apply(s: State, a: Actor, p: Params): State =
     if (not(pre_update_apply(s, p))) s
     else s.with("machines", s.machines.set(p.id, m(s, p.id)
       .with("applied", m(s, p.id).applied + 1)
-      .with("appliedOff", m(s, p.id).appliedOff + (if (allowed(s, p.id)) 0 else 1))))
+      .with("appliedOff", m(s, p.id).appliedOff + (if (updatesAllowed(s, p.id)) 0 else 1))))
 
   // Le monde : une version est publiée ; la variable d'environnement est posée ou retirée.
-  pure def env_release_pre(s: State): bool = s.releases < BOUND
+  pure def env_release_pre(s: State): bool = s.releases < RELEASE_MAX
   pure def env_release_post(s: State): State = s.with("releases", s.releases + 1)
   pure def env_envSet_pre(s: State): bool = not(s.envOff)
   pure def env_envSet_post(s: State): State = s.with("envOff", true)

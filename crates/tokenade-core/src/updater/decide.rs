@@ -77,7 +77,16 @@ pub fn spawn_background_check() {
 /// Body of the detached `upgrade --auto-background` child: the full check
 /// (+ swap when a newer signed release exists), with every outcome written
 /// to the cache so the next TTL gate sees it.
+///
+/// The choice is read again here, not only before the spawn: an
+/// `upgrade --off` (or the variable) that lands between the spawn and the swap
+/// must still stop it (updater/CDC.md rule 6).
+// @biz job: daily-update
+// @biz action: update.apply
 pub fn run_auto_background() {
+    if is_opted_out() {
+        return;
+    }
     // Single-flight guard (see the lock section above). Acquire the
     // exclusive lock as the FIRST thing — before any network/download — so
     // that of the 2-3 children a spawn TOCTOU may launch, exactly one does
