@@ -4393,3 +4393,27 @@ file = "crates/tokenade-core/src/docs/rtf/reader.rs:271"
 reason = "link_open.take() ne peut pas être None, le is_some_and qui précède l'a vérifié : fin du bloc inatteignable"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "ab041d5a9b253b32"
+rule = "generic-api-key"
+file = "crates/tk-base/src/redact/core.rs:33"
+reason = "valeur factice d'échauffement du masqueur (base64 de warmup-secret-value / warmupuser:warmuppassword) : un texte de démonstration, aucune clé réelle"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4553621639e8b4ff"
+rule = "generic-api-key"
+file = "crates/tk-base/src/redact/core.rs:34"
+reason = "valeur factice d'échauffement du masqueur (base64 de warmup-secret-value / warmupuser:warmuppassword) : un texte de démonstration, aucune clé réelle"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3e75f1cad8c30d26"
+rule = "gcp-api-key"
+file = "crates/tokenade-core/tests/fixtures/pages/ikea_cat.html:4"
+reason = "clé Google Maps d'IKEA (gmak) incluse dans le HTML public de leur page catégorie, servie à chaque visiteur : la fixture est une capture de cette page publique, la clé n'est ni à nous ni privée"
+by = "agent"
+date = "2026-12-18"
