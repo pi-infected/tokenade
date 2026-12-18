@@ -4361,3 +4361,35 @@ file = "crates/tokenade-core/src/web_pipeline.rs:330"
 reason = "seulement si l'écriture du stash échoue"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "73a82900105aab7d"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/compactors/auto_cmd/intake.rs:131"
+reason = "on n'y arrive qu'avec des octets déjà reconnus binaires, que maybe_stash_bytes stashe toujours avec un résumé [disclose: : branche inatteignable"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "0fd75bf19e38d5bd"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/install_cli/mcp.rs:296"
+reason = "l'appelant teste déjà is_hook_opted_out() avant d'installer les hooks Codex : OptedOut n'arrive pas ici"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5e882642380bbcc9"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/install_cli/mcp.rs:324"
+reason = "ensure_trust renvoie le nombre d'entrées, jamais 0 quand les hooks sont présents"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "939ae9de42bd7f80"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/docs/rtf/reader.rs:271"
+reason = "link_open.take() ne peut pas être None, le is_some_and qui précède l'a vérifié : fin du bloc inatteignable"
+by = "agent"
+date = "2026-12-18"
