@@ -269,67 +269,63 @@ pub fn outline_maps_the_page(outline: &str) -> bool {
     visible_headings(outline) >= NEARLY_UNSTRUCTURED
 }
 
-pub fn outline(md: &str) -> String {
-    // Walk lines and split into sections each time we hit a heading
-    // line (`# ...` through `#### ...`). We track depth so we can
-    // count "(N sections)" per ancestor.
-    #[derive(Debug, Clone)]
-    struct Section {
-        depth: usize,
-        title: String,
-        lines: Vec<String>,
-    }
+#[derive(Debug, Clone)]
+struct Section {
+    depth: usize,
+    title: String,
+    lines: Vec<String>,
+}
+
+/// The document the outline walks when it is long and (almost) unheaded:
+/// its own nested headings, or promoted structural labels; `None` leaves it
+/// as it is.
+fn promote_if_unstructured(md: &str) -> Option<String> {
     // A long document with (almost) no headings gets its structural labels
     // promoted first — see `promote_unheaded_structure`. Cheap to decide: two
     // counts over the lines, and it bails on anything already well-structured.
     const LONG_ENOUGH_TO_NEED_AN_OUTLINE: usize = 200;
-    let promoted;
-    let md = {
-        // Count what the WALK will see, not what the text contains. These two
-        // disagreed and the fallback never fired on rfc2616: the document has
-        // 21 heading LINES, all of them inside fences, so a fence-unaware count
-        // said "well structured" about an outline that came out as one section
-        // of 9 343 lines.
-        let heads = visible_headings(md);
-        if heads < NEARLY_UNSTRUCTURED && md.lines().count() >= LONG_ENOUGH_TO_NEED_AN_OUTLINE {
-            // Headings we can already see but are skipping come first: they are
-            // the document's own, and inventing structure on top of them would
-            // be worse than using them.
-            // Open the fences first, then decide what the result is worth:
-            // its own nested headings if it has them, otherwise promoted
-            // structural labels, otherwise nothing and we leave the document
-            // exactly as it was.
-            let opened = without_fence_delimiters(md);
-            const REVEALED_ENOUGH: usize = 3;
-            let choice = if nested_headings(&opened) >= REVEALED_ENOUGH {
-                Some(opened)
-            } else {
-                promote_unheaded_structure(&opened)
-            };
-            match choice {
-                Some(p) => {
-                    promoted = p;
-                    promoted.as_str()
-                }
-                None => md,
-            }
+    // Count what the WALK will see, not what the text contains. These two
+    // disagreed and the fallback never fired on rfc2616: the document has
+    // 21 heading LINES, all of them inside fences, so a fence-unaware count
+    // said "well structured" about an outline that came out as one section
+    // of 9 343 lines.
+    let heads = visible_headings(md);
+    if heads < NEARLY_UNSTRUCTURED && md.lines().count() >= LONG_ENOUGH_TO_NEED_AN_OUTLINE {
+        // Headings we can already see but are skipping come first: they are
+        // the document's own, and inventing structure on top of them would
+        // be worse than using them.
+        // Open the fences first, then decide what the result is worth:
+        // its own nested headings if it has them, otherwise promoted
+        // structural labels, otherwise nothing and we leave the document
+        // exactly as it was.
+        let opened = without_fence_delimiters(md);
+        const REVEALED_ENOUGH: usize = 3;
+        if nested_headings(&opened) >= REVEALED_ENOUGH {
+            Some(opened)
         } else {
-            md
+            promote_unheaded_structure(&opened)
         }
-    };
+    } else {
+        None
+    }
+}
+
+// **What precedes the first heading is CONTENT, not emptiness.**
+//
+// A scientific paper opens with its title, its authors and its abstract,
+// and its first `##` only arrives at section 3. Those lines belonged
+// to no section, so the outline threw them away: MEASURED on 2026-09-11 on
+// `pdf_mid.pdf`, the delivered outline named four sections and **carried neither the
+// title nor the abstract** — that is, precisely what one reads of a paper
+// one will not read. The preamble is therefore a section without a heading, described
+// like the others.
+// Described, not invented: the label says WHERE this text sits, it does not
+// lend it a title the document does not write.
+const PREAMBLE: &str = "(before the first heading)";
+
+/// Split `md` into sections, one per heading of depth 1-4, after a preamble.
+fn split_sections(md: &str) -> Vec<Section> {
     let mut sections: Vec<Section> = Vec::new();
-    // **What precedes the first heading is CONTENT, not emptiness.**
-    //
-    // A scientific paper opens with its title, its authors and its abstract,
-    // and its first `##` only arrives at section 3. Those lines belonged
-    // to no section, so the outline threw them away: MEASURED on 2026-09-11 on
-    // `pdf_mid.pdf`, the delivered outline named four sections and **carried neither the
-    // title nor the abstract** — that is, precisely what one reads of a paper
-    // one will not read. The preamble is therefore a section without a heading, described
-    // like the others.
-    // Described, not invented: the label says WHERE this text sits, it does not
-    // lend it a title the document does not write.
-    const PREAMBLE: &str = "(before the first heading)";
     let mut current: Option<Section> = Some(Section {
         depth: 1,
         title: PREAMBLE.to_string(),
@@ -374,6 +370,16 @@ pub fn outline(md: &str) -> String {
             sections.push(s);
         }
     }
+    sections
+}
+
+pub fn outline(md: &str) -> String {
+    // Walk lines and split into sections each time we hit a heading
+    // line (`# ...` through `#### ...`). We track depth so we can
+    // count "(N sections)" per ancestor.
+    let promoted = promote_if_unstructured(md);
+    let md = promoted.as_deref().unwrap_or(md);
+    let mut sections = split_sections(md);
     // **The preamble is the SIBLING of the sections, not their parent.** Its depth
     // is only known once the document has been walked: set to 1 in advance, it
     // makes all the sections its children, and the "(N sections)" suffix

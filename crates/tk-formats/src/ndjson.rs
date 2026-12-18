@@ -144,110 +144,240 @@ fn extract_level(obj: &serde_json::Map<String, Value>) -> Level {
     Level::Other
 }
 
-pub fn compact(text: &str) -> String {
-    if !detect(text) {
-        return text.to_string();
-    }
+/// One representative line per distinct categorical value — keeps event-type
+/// diversity visible even when the stream is dominated by one type.
+const EVENT_KEYS: &[&str] = &["event", "event_type", "type", "action", "kind", "@type"];
 
-    // Collect non-blank lines once so we can also do a last-N pass cheaply.
-    let lines: Vec<&str> = text
-        .lines()
-        .map(str::trim_end)
-        .filter(|l| !l.trim().is_empty())
-        .collect();
-
-    let mut total_json = 0usize;
-    // Three `continue`s below drop a line without a word: a line that
+/// Running counts and samples of one pass over the NDJSON lines.
+#[derive(Default)]
+struct NdjsonScan {
+    total_json: usize,
+    // Three early returns in `feed` drop a line without a word: a line that
     // does not open on `{`, one that opens on `{` and does not parse, and one
     // that parses to something other than an object. The header then says
     // "N JSON lines" about a document with more lines than that, and `other`
     // is a LOG LEVEL, not a home for these. Measured on a 13-line document
     // carrying one plain-text line: "12 JSON lines", and nothing said the
     // thirteenth had existed.
-    let mut unparsed = 0usize;
-    let mut total_errors = 0usize;
-    let mut total_warnings = 0usize;
-    let mut total_info = 0usize;
-    let mut total_debug = 0usize;
-    let mut total_other = 0usize;
-    let mut all_keys: BTreeSet<String> = BTreeSet::new();
-    let mut samples_first: Vec<String> = Vec::new();
-    let mut errors_kept: Vec<String> = Vec::new();
-    let mut warnings_kept: Vec<String> = Vec::new();
-    // One representative line per distinct categorical value — keeps event-type
-    // diversity visible even when the stream is dominated by one type.
-    const EVENT_KEYS: &[&str] = &["event", "event_type", "type", "action", "kind", "@type"];
-    let mut event_type_order: Vec<String> = Vec::new();
-    let mut event_type_samples: std::collections::HashMap<String, String> =
-        std::collections::HashMap::new();
+    unparsed: usize,
+    total_errors: usize,
+    total_warnings: usize,
+    total_info: usize,
+    total_debug: usize,
+    total_other: usize,
+    all_keys: BTreeSet<String>,
+    samples_first: Vec<String>,
+    errors_kept: Vec<String>,
+    warnings_kept: Vec<String>,
+    event_type_order: Vec<String>,
+    event_type_samples: std::collections::HashMap<String, String>,
+}
 
-    for raw in &lines {
+impl NdjsonScan {
+    fn feed(&mut self, raw: &str) {
         let line = raw.trim();
         if !line.starts_with('{') {
-            unparsed += 1;
-            continue;
+            self.unparsed += 1;
+            return;
         }
         let v: Value = match serde_json::from_str(line) {
             Ok(v) => v,
             Err(_) => {
-                unparsed += 1;
-                continue;
+                self.unparsed += 1;
+                return;
             }
         };
         let obj = match v.as_object() {
             Some(o) => o,
             None => {
-                unparsed += 1;
-                continue;
+                self.unparsed += 1;
+                return;
             }
         };
-        total_json += 1;
+        self.total_json += 1;
 
-        if all_keys.len() < KEYS_CAP {
+        if self.all_keys.len() < KEYS_CAP {
             for k in obj.keys() {
-                if all_keys.len() >= KEYS_CAP {
+                if self.all_keys.len() >= KEYS_CAP {
                     break;
                 }
-                all_keys.insert(k.clone());
+                self.all_keys.insert(k.clone());
             }
         }
 
-        let level = extract_level(obj);
-        match level {
-            Level::Error => {
-                total_errors += 1;
-                if errors_kept.len() < ERRORS_CAP {
-                    errors_kept.push(line.to_string());
-                }
-            }
-            Level::Warning => {
-                total_warnings += 1;
-                if warnings_kept.len() < WARNINGS_CAP {
-                    warnings_kept.push(line.to_string());
-                }
-            }
-            Level::Info => total_info += 1,
-            Level::Debug => total_debug += 1,
-            Level::Other => total_other += 1,
-        }
+        self.count_level(extract_level(obj), line);
 
-        if samples_first.len() < SAMPLE_FIRST {
-            samples_first.push(line.to_string());
+        if self.samples_first.len() < SAMPLE_FIRST {
+            self.samples_first.push(line.to_string());
         }
 
         // Diversity sampling: keep one line per distinct categorical value.
-        for k in EVENT_KEYS {
-            if let Some(v) = obj.get(*k).and_then(|x| x.as_str()) {
-                if !event_type_samples.contains_key(v) {
-                    event_type_order.push(v.to_string());
-                    event_type_samples.insert(v.to_string(), line.to_string());
-                }
-                break;
+        if let Some(v) = EVENT_KEYS
+            .iter()
+            .find_map(|k| obj.get(*k).and_then(|x| x.as_str()))
+        {
+            if !self.event_type_samples.contains_key(v) {
+                self.event_type_order.push(v.to_string());
+                self.event_type_samples
+                    .insert(v.to_string(), line.to_string());
             }
         }
     }
 
-    // Walk from the end to grab the trailing SAMPLE_LAST JSON object lines.
+    fn count_level(&mut self, level: Level, line: &str) {
+        match level {
+            Level::Error => {
+                self.total_errors += 1;
+                if self.errors_kept.len() < ERRORS_CAP {
+                    self.errors_kept.push(line.to_string());
+                }
+            }
+            Level::Warning => {
+                self.total_warnings += 1;
+                if self.warnings_kept.len() < WARNINGS_CAP {
+                    self.warnings_kept.push(line.to_string());
+                }
+            }
+            Level::Info => self.total_info += 1,
+            Level::Debug => self.total_debug += 1,
+            Level::Other => self.total_other += 1,
+        }
+    }
+
+    /// Records, not a log: no levels, no event kinds, every line JSON.
+    fn is_records(&self, line_count: usize) -> bool {
+        self.total_errors + self.total_warnings + self.total_info + self.total_debug == 0
+            && self.event_type_order.len() <= 1
+            && self.unparsed == 0
+            && line_count >= 10
+    }
+
+    fn render(&self, samples_last: &[String]) -> String {
+        let mut out = String::with_capacity(4096);
+        let _ = writeln!(
+            out,
+            "{} JSON lines · {} error · {} warning · {} info · {} debug · {} other",
+            self.total_json,
+            self.total_errors,
+            self.total_warnings,
+            self.total_info,
+            self.total_debug,
+            self.total_other
+        );
+        // The empty-render rule, and here it has a second edge. The header is written
+        // unconditionally, so this render is never empty and the empty floor
+        // upstream cannot help; what protects a document of pure prose claimed as
+        // NDJSON is the all-zero-counts floor. A disclosure carrying a NON-ZERO
+        // count would defeat exactly that floor and hand back one line of elision
+        // in place of the document. So it is posted only once something did parse.
+        if self.unparsed > 0 && self.total_json > 0 {
+            let _ = writeln!(out, "… {} line(s) not JSON, elided …", self.unparsed);
+        }
+
+        self.render_keys_and_events(&mut out);
+
+        if !self.samples_first.is_empty() {
+            let _ = write!(out, "\nfirst {} line(s):\n", self.samples_first.len());
+            push_indented(&mut out, &self.samples_first);
+        }
+
+        crate::archetypes::capped_section_with_header(
+            &mut out,
+            &format!(
+                "errors ({} total, {} shown)",
+                self.total_errors,
+                self.errors_kept.len()
+            ),
+            &self.errors_kept,
+            self.total_errors,
+            "error(s)",
+        );
+
+        crate::archetypes::capped_section_with_header(
+            &mut out,
+            &format!(
+                "warnings ({} total, {} shown)",
+                self.total_warnings,
+                self.warnings_kept.len()
+            ),
+            &self.warnings_kept,
+            self.total_warnings,
+            "warning(s)",
+        );
+
+        self.render_middle_and_tail(&mut out, samples_last);
+
+        out.trim_end().to_string()
+    }
+
+    fn render_keys_and_events(&self, out: &mut String) {
+        if !self.all_keys.is_empty() {
+            let listed: Vec<&str> = self.all_keys.iter().map(String::as_str).collect();
+            let _ = write!(
+                out,
+                "\nkeys ({}{}): {}\n",
+                self.all_keys.len(),
+                if self.all_keys.len() >= KEYS_CAP {
+                    "+"
+                } else {
+                    ""
+                },
+                listed.join(", ")
+            );
+        }
+
+        if self.event_type_order.len() > 1 {
+            let _ = write!(out, "\nevent types ({}):\n", self.event_type_order.len());
+            for key in &self.event_type_order {
+                if let Some(sample) = self.event_type_samples.get(key) {
+                    let _ = writeln!(out, "  [{key}] {sample}");
+                }
+            }
+        }
+    }
+
+    fn render_middle_and_tail(&self, out: &mut String, samples_last: &[String]) {
+        let tail_shown = self.total_json > SAMPLE_FIRST + SAMPLE_LAST;
+        // The MIDDLE, which is where every line that is neither sampled nor an
+        // error nor a warning went.
+        //
+        // An earlier fix gave this compactor a counter for lines that are not JSON at all.
+        // A perfectly valid line whose value happens to be the one an agent is
+        // looking for has no counter: it falls between `first 3 line(s)` and
+        // `last 2 line(s)`, and those two headings imply a middle without ever
+        // naming one. Measured 2026-08-27 by substituting one field's value
+        // on a middle line: gone on both doors, and nothing in 230 tokens of
+        // output says a line went away.
+        //
+        // The header already carries the TOTAL, so this is the second half of a
+        // subtraction the reader should not have to do.
+        let sampled = self.samples_first.len() + if tail_shown { samples_last.len() } else { 0 };
+        let middle = self
+            .total_json
+            .saturating_sub(sampled)
+            .saturating_sub(self.errors_kept.len())
+            .saturating_sub(self.warnings_kept.len());
+        if middle > 0 {
+            let _ = writeln!(out, "\n… {middle} line(s) elided between the samples above");
+        }
+
+        if !samples_last.is_empty() && tail_shown {
+            let _ = write!(out, "\nlast {} line(s):\n", samples_last.len());
+            push_indented(out, samples_last);
+        }
+    }
+}
+
+fn push_indented(out: &mut String, lines: &[String]) {
+    for s in lines {
+        out.push_str("  ");
+        out.push_str(s);
+        out.push('\n');
+    }
+}
+
+/// Walk from the end to grab the trailing SAMPLE_LAST JSON object lines.
+fn trailing_samples(lines: &[&str]) -> Vec<String> {
     let mut samples_last: Vec<String> = Vec::new();
     for raw in lines.iter().rev() {
         if samples_last.len() >= SAMPLE_LAST {
@@ -266,14 +396,30 @@ pub fn compact(text: &str) -> String {
         }
     }
     samples_last.reverse();
+    samples_last
+}
+
+pub fn compact(text: &str) -> String {
+    if !detect(text) {
+        return text.to_string();
+    }
+
+    // Collect non-blank lines once so we can also do a last-N pass cheaply.
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim_end)
+        .filter(|l| !l.trim().is_empty())
+        .collect();
+
+    let mut scan = NdjsonScan::default();
+    for raw in &lines {
+        scan.feed(raw);
+    }
+
+    let samples_last = trailing_samples(&lines);
 
     // ---- Render ----
-    // Records, not a log: no levels, no event kinds, every line JSON.
-    if total_errors + total_warnings + total_info + total_debug == 0
-        && event_type_order.len() <= 1
-        && unparsed == 0
-        && lines.len() >= 10
-    {
+    if scan.is_records(lines.len()) {
         let objs: Option<Vec<serde_json::Map<String, Value>>> = lines
             .iter()
             .map(|l| {
@@ -288,106 +434,7 @@ pub fn compact(text: &str) -> String {
         }
     }
 
-    let mut out = String::with_capacity(4096);
-    let _ = writeln!(
-        out,
-        "{total_json} JSON lines · {total_errors} error · {total_warnings} warning · {total_info} info · {total_debug} debug · {total_other} other"
-    );
-    // The empty-render rule, and here it has a second edge. The header is written
-    // unconditionally, so this render is never empty and the empty floor
-    // upstream cannot help; what protects a document of pure prose claimed as
-    // NDJSON is the all-zero-counts floor. A disclosure carrying a NON-ZERO
-    // count would defeat exactly that floor and hand back one line of elision
-    // in place of the document. So it is posted only once something did parse.
-    if unparsed > 0 && total_json > 0 {
-        let _ = writeln!(out, "… {unparsed} line(s) not JSON, elided …");
-    }
-
-    if !all_keys.is_empty() {
-        let listed: Vec<&str> = all_keys.iter().map(String::as_str).collect();
-        let _ = write!(
-            out,
-            "\nkeys ({}{}): {}\n",
-            all_keys.len(),
-            if all_keys.len() >= KEYS_CAP { "+" } else { "" },
-            listed.join(", ")
-        );
-    }
-
-    if event_type_order.len() > 1 {
-        let _ = write!(out, "\nevent types ({}):\n", event_type_order.len());
-        for key in &event_type_order {
-            if let Some(sample) = event_type_samples.get(key) {
-                let _ = writeln!(out, "  [{key}] {sample}");
-            }
-        }
-    }
-
-    if !samples_first.is_empty() {
-        let _ = write!(out, "\nfirst {} line(s):\n", samples_first.len());
-        for s in &samples_first {
-            out.push_str("  ");
-            out.push_str(s);
-            out.push('\n');
-        }
-    }
-
-    crate::archetypes::capped_section_with_header(
-        &mut out,
-        &format!("errors ({total_errors} total, {} shown)", errors_kept.len()),
-        &errors_kept,
-        total_errors,
-        "error(s)",
-    );
-
-    crate::archetypes::capped_section_with_header(
-        &mut out,
-        &format!(
-            "warnings ({total_warnings} total, {} shown)",
-            warnings_kept.len()
-        ),
-        &warnings_kept,
-        total_warnings,
-        "warning(s)",
-    );
-
-    // The MIDDLE, which is where every line that is neither sampled nor an
-    // error nor a warning went.
-    //
-    // An earlier fix gave this compactor a counter for lines that are not JSON at all.
-    // A perfectly valid line whose value happens to be the one an agent is
-    // looking for has no counter: it falls between `first 3 line(s)` and
-    // `last 2 line(s)`, and those two headings imply a middle without ever
-    // naming one. Measured 2026-08-27 by substituting one field's value
-    // on a middle line: gone on both doors, and nothing in 230 tokens of
-    // output says a line went away.
-    //
-    // The header already carries the TOTAL, so this is the second half of a
-    // subtraction the reader should not have to do.
-    let sampled = samples_first.len()
-        + if total_json > SAMPLE_FIRST + SAMPLE_LAST {
-            samples_last.len()
-        } else {
-            0
-        };
-    let middle = total_json
-        .saturating_sub(sampled)
-        .saturating_sub(errors_kept.len())
-        .saturating_sub(warnings_kept.len());
-    if middle > 0 {
-        let _ = writeln!(out, "\n… {middle} line(s) elided between the samples above");
-    }
-
-    if !samples_last.is_empty() && total_json > SAMPLE_FIRST + SAMPLE_LAST {
-        let _ = write!(out, "\nlast {} line(s):\n", samples_last.len());
-        for s in &samples_last {
-            out.push_str("  ");
-            out.push_str(s);
-            out.push('\n');
-        }
-    }
-
-    out.trim_end().to_string()
+    scan.render(&samples_last)
 }
 
 pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
@@ -676,5 +723,31 @@ mod tests {
             row.contains("| vid007 |") && (row.contains("| 834 |") || row.contains("| 13:54 |")),
             "{out}"
         );
+    }
+}
+
+#[cfg(test)]
+mod event_type_tests {
+    use super::*;
+
+    #[test]
+    fn one_sample_per_event_type_in_first_seen_order() {
+        let mut s = String::new();
+        for i in 0..6 {
+            let kind = ["login", "logout", "login"][i % 3];
+            s.push_str(&format!(
+                "{{\"level\":\"info\",\"event\":\"{kind}\",\"n\":{i}}}\n"
+            ));
+        }
+        s.push_str("{\"level\":\"info\",\"type\":\"purge\",\"event\":5,\"n\":6}\n");
+        let out = compact(&s);
+        assert!(out.contains("event types (3):"), "{out}");
+        assert!(
+            out.contains("[login] {\"level\":\"info\",\"event\":\"login\",\"n\":0}"),
+            "{out}"
+        );
+        assert!(out.contains("[logout]"), "{out}");
+        assert!(out.contains("[purge]"), "{out}");
+        assert!(out.find("[login]") < out.find("[logout]"), "{out}");
     }
 }

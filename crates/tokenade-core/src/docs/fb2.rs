@@ -43,214 +43,262 @@ const BLOCK_ENDS: &[&str] = &[
 ];
 
 pub(super) fn render(xml: &str) -> String {
-    let mut out = String::new();
-    let mut line = String::new();
-    // Section depth, and whether we are inside a <title> (whose <p>s are one heading).
-    let mut depth = 0usize;
-    let mut in_title = 0usize;
-    let mut title: Vec<String> = Vec::new();
-    let mut row: Option<Vec<String>> = None;
-    let mut rows: Vec<(Vec<String>, bool)> = Vec::new();
-    let mut header_row = false;
-    let flush_line = |line: &mut String, out: &mut String| {
-        let t = line.split_whitespace().collect::<Vec<_>>().join(" ");
-        if !t.is_empty() {
-            out.push_str(&t);
-            out.push('\n');
-        }
-        line.clear();
-    };
     // The prologue, comments and CDATA are not elements of the book.
     let xml = re(r"(?s)<\?.*?\?>|<!--.*?-->|<!\[CDATA\[.*?\]\]>").replace_all(xml, " ");
-    let mut poem = 0usize;
-    let blank_before = |out: &mut String| {
-        if !out.is_empty() && !out.ends_with("\n\n") {
-            out.push('\n');
+    let tok = re(r#"(?s)<(/?)([\w:.-]+)([^>]*?)(/?)>|([^<]+)"#);
+    let mut walk = Fb2Walk::default();
+    for c in tok.captures_iter(&xml) {
+        match c.get(5) {
+            Some(text) => walk.text(text.as_str()),
+            None => walk.tag(&c[2], &c[3], &c[1] == "/", &c[4] == "/"),
         }
-    };
+    }
+    walk.finish()
+}
+
+/// The walk's state between two tokens of the book.
+#[derive(Default)]
+struct Fb2Walk {
+    out: String,
+    line: String,
+    // Section depth, and whether we are inside a <title> (whose <p>s are one heading).
+    depth: usize,
+    in_title: usize,
+    title: Vec<String>,
+    row: Option<Vec<String>>,
+    rows: Vec<(Vec<String>, bool)>,
+    header_row: bool,
+    poem: usize,
     // Links and notes: `<a l:href="https://…">`, and the call
     // `<a l:href="#n1" type="note">[1]</a>` of a note stored in the
     // `<body name="notes">` — rendered `[text](url)`, `[^1]` and `[^1]: …`
     // like those of a `.docx` (2026-10-04: `See the site`, `note[1]`,
     // `## 1` at the end of the book).
-    let mut link: Option<(usize, String)> = None;
-    let mut in_call = false;
-    let mut calls: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-    let mut notes: Vec<(usize, String)> = Vec::new();
-    let mut in_notes_body = false;
-    let mut note_open: Option<(usize, usize)> = None;
-    let mut codes = 0usize;
-    let attr = |attrs: &str, name: &str| {
-        re(&format!(r#"(?:^|\s)(?:\w+:)?{name}="([^"]*)""#))
-            .captures(attrs)
-            .map(|m| m[1].to_string())
-    };
-    let tok = re(r#"(?s)<(/?)([\w:.-]+)([^>]*?)(/?)>|([^<]+)"#);
-    for c in tok.captures_iter(&xml) {
-        if let Some(text) = c.get(5) {
-            if in_call || codes > 0 {
-                continue;
-            }
-            let text = decode_entities(text.as_str());
-            match (&mut row, in_title > 0) {
-                (Some(r), _) => {
-                    if let Some(cell) = r.last_mut() {
-                        cell.push_str(&text);
-                    }
-                }
-                (None, true) => match title.last_mut() {
-                    Some(part) => part.push_str(&text),
-                    None => title.push(text),
-                },
-                (None, false) => line.push_str(&text),
-            }
-            continue;
+    link: Option<(usize, String)>,
+    in_call: bool,
+    calls: std::collections::HashMap<String, usize>,
+    notes: Vec<(usize, String)>,
+    in_notes_body: bool,
+    note_open: Option<(usize, usize)>,
+    codes: usize,
+}
+
+fn attr(attrs: &str, name: &str) -> Option<String> {
+    re(&format!(r#"(?:^|\s)(?:\w+:)?{name}="([^"]*)""#))
+        .captures(attrs)
+        .map(|m| m[1].to_string())
+}
+
+impl Fb2Walk {
+    fn flush_line(&mut self) {
+        let t = self.line.split_whitespace().collect::<Vec<_>>().join(" ");
+        if !t.is_empty() {
+            self.out.push_str(&t);
+            self.out.push('\n');
         }
-        let closing = &c[1] == "/";
-        let self_closing = &c[4] == "/";
-        let name = c[2].rsplit(':').next().unwrap_or("").to_string();
-        match (name.as_str(), closing) {
-            (n, false) if CODES.contains(&n) && !self_closing => codes += 1,
-            (n, true) if CODES.contains(&n) => codes = codes.saturating_sub(1),
+        self.line.clear();
+    }
+
+    fn blank_before(&mut self) {
+        if !self.out.is_empty() && !self.out.ends_with("\n\n") {
+            self.out.push('\n');
+        }
+    }
+
+    fn text(&mut self, raw: &str) {
+        if self.in_call || self.codes > 0 {
+            return;
+        }
+        let text = decode_entities(raw);
+        match (&mut self.row, self.in_title > 0) {
+            (Some(r), _) => {
+                if let Some(cell) = r.last_mut() {
+                    cell.push_str(&text);
+                }
+            }
+            (None, true) => match self.title.last_mut() {
+                Some(part) => part.push_str(&text),
+                None => self.title.push(text),
+            },
+            (None, false) => self.line.push_str(&text),
+        }
+    }
+
+    fn tag(&mut self, raw_name: &str, attrs: &str, closing: bool, self_closing: bool) {
+        let name = raw_name.rsplit(':').next().unwrap_or("");
+        match (name, closing) {
+            (n, false) if CODES.contains(&n) && !self_closing => self.codes += 1,
+            (n, true) if CODES.contains(&n) => self.codes = self.codes.saturating_sub(1),
             ("body", false) => {
-                in_notes_body = matches!(attr(&c[3], "name").as_deref(), Some("notes" | "comments"))
+                self.in_notes_body =
+                    matches!(attr(attrs, "name").as_deref(), Some("notes" | "comments"))
             }
-            ("a", false) if !self_closing => {
-                let href = attr(&c[3], "href").unwrap_or_default();
-                if attr(&c[3], "type").as_deref() == Some("note") {
-                    if let Some(id) = href.strip_prefix('#') {
-                        let n = calls.len() + 1;
-                        let n = *calls.entry(id.to_string()).or_insert(n);
-                        line.push_str(&format!("[^{n}]"));
-                        in_call = true;
-                    }
-                } else if super::markup_marks::has_scheme(&href) && row.is_none() && in_title == 0 {
-                    link = Some((line.len(), href));
-                }
-            }
-            ("a", true) => {
-                in_call = false;
-                if let Some((at, url)) = link.take() {
-                    let text = line.get(at..).unwrap_or("").trim().to_string();
-                    if !text.is_empty() {
-                        line.truncate(at);
-                        line.push_str(&format!("[{text}]({url})"));
-                    }
-                }
-            }
-            // A section called from the notes body becomes a note.
-            ("section", false) if in_notes_body && note_open.is_none() => {
-                flush_line(&mut line, &mut out);
-                if let Some(&n) = attr(&c[3], "id").and_then(|id| calls.get(&id)) {
-                    note_open = Some((n, out.len()));
-                }
-                depth += 1;
-            }
-            ("section", true) if note_open.is_some() && depth == 1 => {
-                depth = 0;
-                flush_line(&mut line, &mut out);
-                if let Some((n, at)) = note_open.take() {
-                    let body: Vec<&str> = out[at..]
-                        .lines()
-                        .filter(|l| !l.starts_with('#'))
-                        .map(str::trim)
-                        .filter(|l| !l.is_empty())
-                        .collect();
-                    notes.push((n, body.join(" ")));
-                    out.truncate(at);
-                }
-            }
-            ("section", false) => {
-                flush_line(&mut line, &mut out);
-                depth += 1;
-            }
-            ("section", true) => {
-                depth = depth.saturating_sub(1);
-                flush_line(&mut line, &mut out);
-                blank_before(&mut out);
-            }
-            ("poem", false) => poem += 1,
+            ("a", false) if !self_closing => self.open_link(attrs),
+            ("a", true) => self.close_link(),
+            ("section", false) => self.open_section(attrs),
+            ("section", true) => self.close_section(),
+            ("poem", false) => self.poem += 1,
             ("poem", true) => {
-                poem = poem.saturating_sub(1);
-                flush_line(&mut line, &mut out);
-                blank_before(&mut out);
+                self.poem = self.poem.saturating_sub(1);
+                self.flush_line();
+                self.blank_before();
             }
             ("title", false) => {
-                flush_line(&mut line, &mut out);
-                blank_before(&mut out);
-                in_title += 1;
-                title.clear();
+                self.flush_line();
+                self.blank_before();
+                self.in_title += 1;
+                self.title.clear();
             }
-            ("title", true) => {
-                in_title = in_title.saturating_sub(1);
-                let t = title
-                    .iter()
-                    .map(|p| p.split_whitespace().collect::<Vec<_>>().join(" "))
-                    .filter(|p| !p.is_empty())
-                    .collect::<Vec<_>>()
-                    .join(" — ");
-                if !t.is_empty() {
-                    // A poem's title sits one level under its section.
-                    out.push_str(&format!(
-                        "{} {t}\n\n",
-                        "#".repeat((depth + 1 + poem.min(1)).min(6))
-                    ));
-                }
-                title.clear();
-                continue;
-            }
+            ("title", true) => self.close_title(),
             // Inside a title its paragraphs are parts of ONE heading.
-            ("p", false) if in_title > 0 => title.push(String::new()),
-            ("tr", false) => row = Some(Vec::new()),
+            ("p", false) if self.in_title > 0 => self.title.push(String::new()),
+            ("tr" | "th" | "td" | "table", _) => self.table_tag(raw_name, name, closing),
+            _ => self.boundary(name, closing, self_closing),
+        }
+    }
+
+    fn open_link(&mut self, attrs: &str) {
+        let href = attr(attrs, "href").unwrap_or_default();
+        if attr(attrs, "type").as_deref() == Some("note") {
+            if let Some(id) = href.strip_prefix('#') {
+                let n = self.calls.len() + 1;
+                let n = *self.calls.entry(id.to_string()).or_insert(n);
+                self.line.push_str(&format!("[^{n}]"));
+                self.in_call = true;
+            }
+        } else if super::markup_marks::has_scheme(&href) && self.row.is_none() && self.in_title == 0
+        {
+            self.link = Some((self.line.len(), href));
+        }
+    }
+
+    fn close_link(&mut self) {
+        self.in_call = false;
+        if let Some((at, url)) = self.link.take() {
+            let text = self.line.get(at..).unwrap_or("").trim().to_string();
+            if !text.is_empty() {
+                self.line.truncate(at);
+                self.line.push_str(&format!("[{text}]({url})"));
+            }
+        }
+    }
+
+    fn open_section(&mut self, attrs: &str) {
+        self.flush_line();
+        // A section called from the notes body becomes a note.
+        if self.in_notes_body && self.note_open.is_none() {
+            if let Some(&n) = attr(attrs, "id").and_then(|id| self.calls.get(&id)) {
+                self.note_open = Some((n, self.out.len()));
+            }
+        }
+        self.depth += 1;
+    }
+
+    fn close_section(&mut self) {
+        if self.note_open.is_none() || self.depth != 1 {
+            self.depth = self.depth.saturating_sub(1);
+            self.flush_line();
+            self.blank_before();
+            return;
+        }
+        self.depth = 0;
+        self.flush_line();
+        if let Some((n, at)) = self.note_open.take() {
+            let body: Vec<&str> = self.out[at..]
+                .lines()
+                .filter(|l| !l.starts_with('#'))
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .collect();
+            self.notes.push((n, body.join(" ")));
+            self.out.truncate(at);
+        }
+    }
+
+    fn close_title(&mut self) {
+        self.in_title = self.in_title.saturating_sub(1);
+        let t = self
+            .title
+            .iter()
+            .map(|p| p.split_whitespace().collect::<Vec<_>>().join(" "))
+            .filter(|p| !p.is_empty())
+            .collect::<Vec<_>>()
+            .join(" — ");
+        if !t.is_empty() {
+            // A poem's title sits one level under its section.
+            let level = (self.depth + 1 + self.poem.min(1)).min(6);
+            self.out.push_str(&format!("{} {t}\n\n", "#".repeat(level)));
+        }
+        self.title.clear();
+    }
+
+    fn table_tag(&mut self, raw_name: &str, name: &str, closing: bool) {
+        match (name, closing) {
+            ("tr", false) => self.row = Some(Vec::new()),
             ("th" | "td", false) => {
-                header_row |= &c[2] == "th";
-                if let Some(r) = row.as_mut() {
+                self.header_row |= raw_name == "th";
+                if let Some(r) = self.row.as_mut() {
                     r.push(String::new());
                 }
             }
             ("tr", true) => {
-                if let Some(r) = row.take() {
-                    rows.push((r, std::mem::take(&mut header_row)));
+                if let Some(r) = self.row.take() {
+                    self.rows.push((r, std::mem::take(&mut self.header_row)));
                 }
             }
             ("table", true) => {
-                flush_line(&mut line, &mut out);
-                blank_before(&mut out);
-                out.push_str(&markdown_table(&std::mem::take(&mut rows)));
-                out.push('\n');
-            }
-            ("image", _) if self_closing || !closing => {
-                flush_line(&mut line, &mut out);
-                out.push_str(&crate::markdown::image_marker(None));
-                out.push('\n');
-            }
-            ("first-name" | "middle-name" | "last-name" | "nickname", true) => line.push(' '),
-            (n, true) if LINE_ENDS.contains(&n) => flush_line(&mut line, &mut out),
-            (n, true) if BLOCK_ENDS.contains(&n) => {
-                flush_line(&mut line, &mut out);
-                if !out.ends_with("\n\n") && !out.is_empty() {
-                    out.push('\n');
-                }
-            }
-            ("empty-line", false) if self_closing => {
-                flush_line(&mut line, &mut out);
-                out.push('\n');
+                self.flush_line();
+                self.blank_before();
+                self.out
+                    .push_str(&markdown_table(&std::mem::take(&mut self.rows)));
+                self.out.push('\n');
             }
             _ => {}
         }
     }
-    flush_line(&mut line, &mut out);
-    if !notes.is_empty() {
-        notes.sort_by_key(|(n, _)| *n);
-        let lines: Vec<String> = notes.iter().map(|(n, t)| format!("[^{n}]: {t}")).collect();
-        out.push_str(&format!(
-            "\n## {}\n{}\n",
-            super::notes_pages::NOTE_SECTIONS[0],
-            lines.join("\n")
-        ));
+
+    /// Images, name parts, and the elements whose end closes a line or a block.
+    fn boundary(&mut self, name: &str, closing: bool, self_closing: bool) {
+        match (name, closing) {
+            ("image", _) if self_closing || !closing => {
+                self.flush_line();
+                self.out.push_str(&crate::markdown::image_marker(None));
+                self.out.push('\n');
+            }
+            ("first-name" | "middle-name" | "last-name" | "nickname", true) => self.line.push(' '),
+            (n, true) if LINE_ENDS.contains(&n) => self.flush_line(),
+            (n, true) if BLOCK_ENDS.contains(&n) => {
+                self.flush_line();
+                if !self.out.ends_with("\n\n") && !self.out.is_empty() {
+                    self.out.push('\n');
+                }
+            }
+            ("empty-line", false) if self_closing => {
+                self.flush_line();
+                self.out.push('\n');
+            }
+            _ => {}
+        }
     }
-    let collapsed = re(r"\n{3,}").replace_all(&out, "\n\n");
-    collapsed.trim().to_string() + "\n"
+
+    fn finish(mut self) -> String {
+        self.flush_line();
+        if !self.notes.is_empty() {
+            self.notes.sort_by_key(|(n, _)| *n);
+            let lines: Vec<String> = self
+                .notes
+                .iter()
+                .map(|(n, t)| format!("[^{n}]: {t}"))
+                .collect();
+            self.out.push_str(&format!(
+                "\n## {}\n{}\n",
+                super::notes_pages::NOTE_SECTIONS[0],
+                lines.join("\n")
+            ));
+        }
+        let collapsed = re(r"\n{3,}").replace_all(&self.out, "\n\n");
+        collapsed.trim().to_string() + "\n"
+    }
 }
 
 fn markdown_table(rows: &[(Vec<String>, bool)]) -> String {
@@ -312,5 +360,14 @@ mod tests {
             out.contains("Uncalled.") && !out.contains("## 1\n"),
             "{out}"
         );
+    }
+
+    /// Headings by depth (a poem's one level down), verses, an image, a
+    /// table with an escaped pipe, author name parts, an empty line.
+    #[test]
+    fn structure_renders_headings_tables_and_blocks() {
+        let xml = r##"<?xml version="1.0"?><FictionBook><description><title-info><author><first-name>Ada</first-name><last-name>Lovelace</last-name></author><lang/></title-info></description><body><section><title><p>Part</p><p>One</p></title><section><title><p>Deep</p></title><poem><title><p>Ode</p></title><stanza><v>a line</v><v>b line</v></stanza></poem><empty-line/><p>Text <image l:href="#i"/> more</p><table><tr><th>K</th><th>V|x</th></tr><tr><td>1</td></tr></table><epigraph><p>epi</p><text-author>Me</text-author></epigraph></section></section><!-- c --></body></FictionBook>"##;
+        let want = "Ada Lovelace\n\n## Part — One\n\n### Deep\n\n#### Ode\n\na line\nb line\n\nText\n[image]\nmore\n\n| K | V\\|x |\n| --- | --- |\n| 1 |  |\n\nepi\nMe\n";
+        assert_eq!(render(xml), want);
     }
 }

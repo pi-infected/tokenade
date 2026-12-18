@@ -152,6 +152,185 @@ fn extract_host_after_status(line: &str, status: &str) -> Option<String> {
     Some(after[open + 1..open + 1 + close].to_string())
 }
 
+/// Per-host outcome of a status line, plus the exact status prefix the host
+/// is read after. Per-host outcome lines are very common and dominate byte
+/// count with -v/-vv/-vvv.
+fn outcome_of(line: &str) -> Option<(&'static str, &'static str)> {
+    if line.starts_with("ok: [") {
+        Some(("ok", "ok: "))
+    } else if line.starts_with("changed: [") {
+        Some(("changed", "changed: "))
+    } else if line.starts_with("skipping: [") {
+        Some(("skipping", "skipping: "))
+    } else if line.starts_with("fatal: [") {
+        Some(("fatal", "fatal: "))
+    } else if line.starts_with("unreachable: [") {
+        Some(("unreachable", "unreachable: "))
+    } else if line.starts_with("failed: [") {
+        // Less common spelling; treat as fatal.
+        Some(("fatal", "failed: "))
+    } else {
+        None
+    }
+}
+
+/// Cap a failure line at `FAILURE_LINE_CAP` bytes, marking the cut with `…`.
+fn snip_failure_line(line: &str) -> String {
+    let mut snipped = line.to_string();
+    if snipped.len() > FAILURE_LINE_CAP {
+        // Truncate at a char boundary so we never split a UTF-8
+        // code point (Ansible facts JSON can contain Unicode
+        // hostnames, error messages in non-ASCII locales, etc.).
+        let cap = (0..=FAILURE_LINE_CAP)
+            .rev()
+            .find(|i| snipped.is_char_boundary(*i))
+            .unwrap_or(0);
+        snipped.truncate(cap);
+        snipped.push('…');
+    }
+    snipped
+}
+
+/// Line-by-line parse state of an `ansible-playbook` run.
+#[derive(Default)]
+struct AnsibleParse {
+    plays: Vec<PlaySummary>,
+    current_play: Option<PlaySummary>,
+    current_task: Option<TaskSummary>,
+    failures: Vec<Failure>,
+    recap_rows: Vec<HostRecap>,
+    in_recap: bool,
+}
+
+impl AnsibleParse {
+    fn flush_task(&mut self) {
+        if let Some(t) = self.current_task.take() {
+            if let Some(p) = self.current_play.as_mut() {
+                if p.tasks.len() < TASKS_CAP_PER_PLAY {
+                    p.tasks.push(t);
+                }
+            }
+        }
+    }
+
+    fn close_play(&mut self) {
+        self.flush_task();
+        if let Some(p) = self.current_play.take() {
+            self.plays.push(p);
+        }
+    }
+
+    fn feed(&mut self, raw_line: &str) {
+        let line = raw_line.trim_end();
+
+        if self.in_recap {
+            self.recap_line(line);
+            return;
+        }
+
+        // PLAY RECAP banner — switch into recap mode.
+        if line.starts_with("PLAY RECAP") {
+            self.close_play();
+            self.in_recap = true;
+            return;
+        }
+
+        // PLAY [name] banner.
+        if line.starts_with("PLAY [") {
+            self.play_banner(line);
+            return;
+        }
+
+        // TASK [name] banner. Some Ansible versions emit `RUNNING HANDLER [name]`
+        // for handler executions — treat them as tasks for our purposes.
+        if line.starts_with("TASK [") || line.starts_with("RUNNING HANDLER [") {
+            self.task_banner(line);
+            return;
+        }
+
+        if let Some((outcome, status_prefix)) = outcome_of(line) {
+            self.outcome_line(line, outcome, status_prefix);
+        }
+
+        // All other lines (`*` separator banners, `=> {…}` continuations,
+        // retry-file hints, blank lines) are intentionally ignored.
+    }
+
+    /// Recap rows: `host : ok=N changed=N …`.
+    fn recap_line(&mut self, line: &str) {
+        let t = line.trim();
+        if t.is_empty() {
+            return;
+        }
+        if let Some((host_raw, stats_raw)) = t.split_once(" :") {
+            let host = host_raw.trim().to_string();
+            let stats = stats_raw.trim().to_string();
+            if !host.is_empty() && stats.contains("ok=") {
+                self.recap_rows.push(HostRecap { host, line: stats });
+            }
+        }
+    }
+
+    fn play_banner(&mut self, line: &str) {
+        self.close_play();
+        if let Some(name) = extract_bracketed(line, "PLAY ") {
+            self.current_play = Some(PlaySummary {
+                name,
+                tasks: Vec::new(),
+            });
+        }
+    }
+
+    fn task_banner(&mut self, line: &str) {
+        self.flush_task();
+        let name = extract_bracketed(line, "TASK ")
+            .or_else(|| extract_bracketed(line, "RUNNING HANDLER "))
+            .unwrap_or_default();
+        // Ensure there is a current play (some plays-less invocations exist).
+        if self.current_play.is_none() {
+            self.current_play = Some(PlaySummary {
+                name: "(no play)".to_string(),
+                tasks: Vec::new(),
+            });
+        }
+        self.current_task = Some(TaskSummary {
+            name,
+            ..TaskSummary::default()
+        });
+    }
+
+    fn outcome_line(&mut self, line: &str, outcome: &str, status_prefix: &str) {
+        let host = extract_host_after_status(line, status_prefix).unwrap_or_default();
+
+        if let Some(task) = self.current_task.as_mut() {
+            match outcome {
+                "ok" => task.ok += 1,
+                "changed" => task.changed += 1,
+                "skipping" => task.skipping += 1,
+                "fatal" => task.failed += 1,
+                "unreachable" => task.unreachable += 1,
+                _ => {}
+            }
+        }
+
+        if outcome == "fatal" || outcome == "unreachable" {
+            let task_name = self
+                .current_task
+                .as_ref()
+                .map(|t| t.name.clone())
+                .unwrap_or_default();
+            let snipped = snip_failure_line(line);
+            if self.failures.len() < FAILURES_CAP {
+                self.failures.push(Failure {
+                    task: task_name,
+                    host,
+                    line: snipped,
+                });
+            }
+        }
+    }
+}
+
 pub fn compact(text: &str) -> String {
     if !detect(text) {
         return text.to_string();
@@ -163,174 +342,18 @@ pub fn compact(text: &str) -> String {
     let stripped = crate::ansi::strip_ansi(text);
     let text = stripped.as_str();
 
-    let mut plays: Vec<PlaySummary> = Vec::new();
-    let mut current_play: Option<PlaySummary> = None;
-    let mut current_task: Option<TaskSummary> = None;
-    let mut failures: Vec<Failure> = Vec::new();
-    let mut recap_rows: Vec<HostRecap> = Vec::new();
-    let mut in_recap = false;
-    // Flush helpers.
-    let flush_task = |current_task: &mut Option<TaskSummary>,
-                      current_play: &mut Option<PlaySummary>| {
-        if let Some(t) = current_task.take() {
-            if let Some(p) = current_play.as_mut() {
-                if p.tasks.len() < TASKS_CAP_PER_PLAY {
-                    p.tasks.push(t);
-                }
-            }
-        }
-    };
-
+    let mut parse = AnsibleParse::default();
     for raw_line in text.lines() {
-        let line = raw_line.trim_end();
-
-        if in_recap {
-            // Recap rows: `host : ok=N changed=N …`.
-            let t = line.trim();
-            if t.is_empty() {
-                continue;
-            }
-            if let Some((host_raw, stats_raw)) = t.split_once(" :") {
-                let host = host_raw.trim().to_string();
-                let stats = stats_raw.trim().to_string();
-                if !host.is_empty() && stats.contains("ok=") {
-                    recap_rows.push(HostRecap { host, line: stats });
-                }
-            }
-            continue;
-        }
-
-        // PLAY RECAP banner — switch into recap mode.
-        if line.starts_with("PLAY RECAP") {
-            flush_task(&mut current_task, &mut current_play);
-            if let Some(p) = current_play.take() {
-                plays.push(p);
-            }
-            in_recap = true;
-            continue;
-        }
-
-        // PLAY [name] banner.
-        if line.starts_with("PLAY [") {
-            flush_task(&mut current_task, &mut current_play);
-            if let Some(p) = current_play.take() {
-                plays.push(p);
-            }
-            if let Some(name) = extract_bracketed(line, "PLAY ") {
-                current_play = Some(PlaySummary {
-                    name,
-                    tasks: Vec::new(),
-                });
-            }
-            continue;
-        }
-
-        // TASK [name] banner. Some Ansible versions emit `RUNNING HANDLER [name]`
-        // for handler executions — treat them as tasks for our purposes.
-        if line.starts_with("TASK [") || line.starts_with("RUNNING HANDLER [") {
-            flush_task(&mut current_task, &mut current_play);
-            let name = extract_bracketed(line, "TASK ")
-                .or_else(|| extract_bracketed(line, "RUNNING HANDLER "))
-                .unwrap_or_default();
-            // Ensure there is a current play (some plays-less invocations exist).
-            if current_play.is_none() {
-                current_play = Some(PlaySummary {
-                    name: "(no play)".to_string(),
-                    tasks: Vec::new(),
-                });
-            }
-            current_task = Some(TaskSummary {
-                name,
-                ..TaskSummary::default()
-            });
-            continue;
-        }
-
-        // Per-host outcome lines — these are very common and dominate byte
-        // count with -v/-vv/-vvv.
-        let outcome = if line.starts_with("ok: [") {
-            Some("ok")
-        } else if line.starts_with("changed: [") {
-            Some("changed")
-        } else if line.starts_with("skipping: [") {
-            Some("skipping")
-        } else if line.starts_with("fatal: [") {
-            Some("fatal")
-        } else if line.starts_with("unreachable: [") {
-            Some("unreachable")
-        } else if line.starts_with("failed: [") {
-            // Less common spelling; treat as fatal.
-            Some("fatal")
-        } else {
-            None
-        };
-
-        if let Some(outcome) = outcome {
-            let status_prefix = match outcome {
-                "ok" => "ok: ",
-                "changed" => "changed: ",
-                "skipping" => "skipping: ",
-                "fatal" => {
-                    if line.starts_with("failed: [") {
-                        "failed: "
-                    } else {
-                        "fatal: "
-                    }
-                }
-                "unreachable" => "unreachable: ",
-                _ => unreachable!(),
-            };
-            let host = extract_host_after_status(line, status_prefix).unwrap_or_default();
-
-            if let Some(task) = current_task.as_mut() {
-                match outcome {
-                    "ok" => task.ok += 1,
-                    "changed" => task.changed += 1,
-                    "skipping" => task.skipping += 1,
-                    "fatal" => task.failed += 1,
-                    "unreachable" => task.unreachable += 1,
-                    _ => {}
-                }
-            }
-
-            if outcome == "fatal" || outcome == "unreachable" {
-                let task_name = current_task
-                    .as_ref()
-                    .map(|t| t.name.clone())
-                    .unwrap_or_default();
-                let mut snipped = line.to_string();
-                if snipped.len() > FAILURE_LINE_CAP {
-                    // Truncate at a char boundary so we never split a UTF-8
-                    // code point (Ansible facts JSON can contain Unicode
-                    // hostnames, error messages in non-ASCII locales, etc.).
-                    let cap = (0..=FAILURE_LINE_CAP)
-                        .rev()
-                        .find(|i| snipped.is_char_boundary(*i))
-                        .unwrap_or(0);
-                    snipped.truncate(cap);
-                    snipped.push('…');
-                }
-                if failures.len() < FAILURES_CAP {
-                    failures.push(Failure {
-                        task: task_name,
-                        host,
-                        line: snipped,
-                    });
-                }
-            }
-            continue;
-        }
-
-        // All other lines (`*` separator banners, `=> {…}` continuations,
-        // retry-file hints, blank lines) are intentionally ignored.
+        parse.feed(raw_line);
     }
-
     // Final flush.
-    flush_task(&mut current_task, &mut current_play);
-    if let Some(p) = current_play.take() {
-        plays.push(p);
-    }
-
+    parse.close_play();
+    let AnsibleParse {
+        plays,
+        failures,
+        recap_rows,
+        ..
+    } = parse;
     // ---- Aggregate counters for the header ----
     let total_plays = plays.len();
     let total_tasks: usize = plays.iter().map(|p| p.tasks.len()).sum();
@@ -632,5 +655,25 @@ mod a_run_that_never_happened {
         let out = super::compact(run);
         assert!(out.len() < run.len(), "real output must still fold");
         assert!(out.contains("1 play(s)"), "{out}");
+    }
+}
+
+#[cfg(test)]
+mod outcome_spelling_tests {
+    use super::*;
+
+    #[test]
+    fn failed_unreachable_and_handler_lines_are_counted() {
+        let s = "PLAY [p] ****\n\nTASK [t1] ****\nfailed: [h1] (item=x) => {\"msg\": \"boom\"}\nunreachable: [h2]: UNREACHABLE! => {}\n\nRUNNING HANDLER [restart] ****\nchanged: [h1]\n\nPLAY RECAP ****\nh1 : ok=0 changed=1 unreachable=0 failed=1 skipped=0\nh2 : ok=0 changed=0 unreachable=1 failed=0 skipped=0\n";
+        let out = compact(s);
+        assert!(out.contains("FAILED=1 UNREACHABLE=1"), "{out}");
+        assert!(out.contains("restart"), "{out}");
+        assert!(out.contains("changed=1"), "{out}");
+        assert!(out.contains("failures (2):"), "{out}");
+        assert!(out.contains("TASK [t1] on h1\n    failed: [h1]"), "{out}");
+        assert!(
+            out.contains("TASK [t1] on h2\n    unreachable: [h2]"),
+            "{out}"
+        );
     }
 }

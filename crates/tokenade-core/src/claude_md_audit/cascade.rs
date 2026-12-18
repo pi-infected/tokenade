@@ -84,223 +84,151 @@ pub(crate) fn rules_files_for_agent(
 ) -> Vec<PathBuf> {
     use crate::detect::Agent;
 
-    fn push_unique(p: PathBuf, out: &mut Vec<PathBuf>) {
-        if !out.contains(&p) {
-            out.push(p);
-        }
-    }
-
     match agent {
         // T3 drives Claude with user+project settingSources — same cascade.
         Agent::ClaudeCode | Agent::T3Code | Agent::Unknown => cascade_paths(start, home),
 
-        Agent::Cursor => {
-            let mut out = Vec::new();
-            if let Some(h) = home {
-                push_unique(h.join(".cursor").join("rules"), &mut out);
-                push_unique(h.join(".cursorrules"), &mut out);
-            }
-            for dir in start.ancestors() {
-                push_unique(dir.join(".cursorrules"), &mut out);
-                push_unique(dir.join("cursor.md"), &mut out);
-            }
-            out
-        }
+        Agent::Cursor => layered(
+            start,
+            home,
+            &[&[".cursor", "rules"], &[".cursorrules"]],
+            &[&[".cursorrules"], &["cursor.md"]],
+        ),
 
-        Agent::Cline => {
-            // cline.bot docs: global `~/.cline/rules/` (+ `~/Documents/Cline/Rules`,
-            // `~/.agents/AGENTS.md`). Workspace `.clinerules/` / `.cline/rules/`.
-            // `~/.clinerules` is not the global location.
-            let mut out = Vec::new();
-            if let Some(h) = home {
-                push_unique(h.join(".cline").join("rules"), &mut out);
-                push_unique(h.join(".agents").join("AGENTS.md"), &mut out);
-            }
-            for dir in start.ancestors() {
-                push_unique(dir.join(".clinerules"), &mut out);
-                push_unique(dir.join(".cline").join("rules"), &mut out);
-                push_unique(dir.join("AGENTS.md"), &mut out);
-            }
-            out
-        }
+        // cline.bot docs: global `~/.cline/rules/` (+ `~/Documents/Cline/Rules`,
+        // `~/.agents/AGENTS.md`). Workspace `.clinerules/` / `.cline/rules/`.
+        // `~/.clinerules` is not the global location.
+        Agent::Cline => layered(
+            start,
+            home,
+            &[&[".cline", "rules"], &[".agents", "AGENTS.md"]],
+            &[&[".clinerules"], &[".cline", "rules"], &["AGENTS.md"]],
+        ),
 
         // Same file, read by both halves of the product: the CLI and the VS
         // Code extension each look for `.github/copilot-instructions.md`.
         // Splitting the agent at rank 4 does not split its rules cascade.
         Agent::Copilot | Agent::CopilotVsCode => {
-            let mut out = Vec::new();
-            for dir in start.ancestors() {
-                push_unique(
-                    dir.join(".github").join("copilot-instructions.md"),
-                    &mut out,
-                );
-            }
-            out
+            layered(start, None, &[], &[&[".github", "copilot-instructions.md"]])
         }
 
         // Devin Desktop (Windsurf fork): global
         // `~/.codeium/windsurf/memories/global_rules.md`, project `.windsurfrules`
         // and `AGENTS.md` (nested included) — read in its installed bundle.
-        Agent::DevinDesktop => {
-            let mut out = Vec::new();
-            if let Some(h) = home {
-                push_unique(
-                    h.join(".codeium")
-                        .join("windsurf")
-                        .join("memories")
-                        .join("global_rules.md"),
-                    &mut out,
-                );
-            }
-            for dir in start.ancestors() {
-                push_unique(dir.join(".windsurfrules"), &mut out);
-                push_unique(dir.join("AGENTS.md"), &mut out);
-            }
-            out
-        }
+        Agent::DevinDesktop => layered(
+            start,
+            home,
+            &[&[".codeium", "windsurf", "memories", "global_rules.md"]],
+            &[&[".windsurfrules"], &["AGENTS.md"]],
+        ),
 
-        Agent::Codex => {
-            // Global is `$CODEX_HOME/AGENTS.md` (default `~/.codex/AGENTS.md`),
-            // not `~/AGENTS.md`. Binary 0.147.0: « Failed to read global
-            // AGENTS.md instructions from `..` » via `codex-home`.
-            let mut out = Vec::new();
-            if let Some(h) = home {
-                push_unique(h.join(".codex").join("AGENTS.md"), &mut out);
-            }
-            for dir in start.ancestors() {
-                push_unique(dir.join("AGENTS.md"), &mut out);
-            }
-            out
-        }
+        // Global is `$CODEX_HOME/AGENTS.md` (default `~/.codex/AGENTS.md`),
+        // not `~/AGENTS.md`. Binary 0.147.0: « Failed to read global
+        // AGENTS.md instructions from `..` » via `codex-home`.
+        Agent::Codex => layered(start, home, &[&[".codex", "AGENTS.md"]], &[&["AGENTS.md"]]),
 
         // Factory Droid: personal dir `~/.factory/` (docs.factory.ai), plus
         // AGENTS.md / CLAUDE.md from cwd up to git root.
-        Agent::Droid => {
-            let mut out = Vec::new();
-            if let Some(h) = home {
-                push_unique(h.join(".factory").join("AGENTS.md"), &mut out);
-            }
-            for dir in start.ancestors() {
-                push_unique(dir.join("AGENTS.md"), &mut out);
-                push_unique(dir.join("CLAUDE.md"), &mut out);
-            }
-            out
-        }
+        Agent::Droid => layered(
+            start,
+            home,
+            &[&[".factory", "AGENTS.md"]],
+            &[&["AGENTS.md"], &["CLAUDE.md"]],
+        ),
 
-        Agent::OpenCode => {
-            // Binary 1.18.16: project `AGENTS.md` / `CLAUDE.md` / `CONTEXT.md`,
-            // plus `~/.claude/CLAUDE.md` as long as `disableClaudeCodePrompt` is
-            // false (default). No global location of its own.
-            let mut out = Vec::new();
-            if let Some(h) = home {
-                push_unique(h.join(".claude").join("CLAUDE.md"), &mut out);
-            }
-            for dir in start.ancestors() {
-                push_unique(dir.join("AGENTS.md"), &mut out);
-                push_unique(dir.join("CLAUDE.md"), &mut out);
-                push_unique(dir.join("opencode.md"), &mut out);
-            }
-            out
-        }
+        // Binary 1.18.16: project `AGENTS.md` / `CLAUDE.md` / `CONTEXT.md`,
+        // plus `~/.claude/CLAUDE.md` as long as `disableClaudeCodePrompt` is
+        // false (default). No global location of its own.
+        Agent::OpenCode => layered(
+            start,
+            home,
+            &[&[".claude", "CLAUDE.md"]],
+            &[&["AGENTS.md"], &["CLAUDE.md"], &["opencode.md"]],
+        ),
 
         // Pi reads AGENTS.md (home + project cascade) — the same channel the
         // tokenade scaffold writes into. Project-local `.pi/` resources are
         // trust-gated and not part of the bloat-prone rules cascade.
-        Agent::Pi => {
-            // Shipped README: `~/.pi/agent/AGENTS.md` (global), not `~/AGENTS.md`.
-            let mut out = Vec::new();
-            if let Some(h) = home {
-                push_unique(h.join(".pi").join("agent").join("AGENTS.md"), &mut out);
-            }
-            for dir in start.ancestors() {
-                push_unique(dir.join("AGENTS.md"), &mut out);
-                push_unique(dir.join("CLAUDE.md"), &mut out);
-            }
-            out
-        }
+        // Shipped README: `~/.pi/agent/AGENTS.md` (global), not `~/AGENTS.md`.
+        Agent::Pi => layered(
+            start,
+            home,
+            &[&[".pi", "agent", "AGENTS.md"]],
+            &[&["AGENTS.md"], &["CLAUDE.md"]],
+        ),
 
-        Agent::KiloCode => {
-            let mut out = Vec::new();
-            for dir in start.ancestors() {
-                push_unique(dir.join(".kilocoderules"), &mut out);
-            }
-            out
-        }
+        Agent::KiloCode => layered(start, None, &[], &[&[".kilocoderules"]]),
 
-        Agent::Aider => {
-            let mut out = Vec::new();
-            if let Some(h) = home {
-                push_unique(h.join(".aider.conf.yml"), &mut out);
-            }
-            for dir in start.ancestors() {
-                push_unique(dir.join("CONVENTIONS.md"), &mut out);
-                push_unique(dir.join(".aider.conf.yml"), &mut out);
-            }
-            out
-        }
+        Agent::Aider => layered(
+            start,
+            home,
+            &[&[".aider.conf.yml"]],
+            &[&["CONVENTIONS.md"], &[".aider.conf.yml"]],
+        ),
 
-        Agent::Hermes => {
-            // Shipped skill: first match wins. `.hermes.md`/`HERMES.md` walks
-            // up to the git root; `AGENTS.md`/`CLAUDE.md` cwd only.
-            // `SOUL.md` in `$HERMES_HOME` is the identity, not the rules.
-            // No `~/.hermes/rules.md`.
-            let mut out = Vec::new();
-            if let Some(h) = home {
-                push_unique(h.join(".hermes").join("SOUL.md"), &mut out);
-            }
-            for dir in start.ancestors() {
-                push_unique(dir.join(".hermes.md"), &mut out);
-                push_unique(dir.join("HERMES.md"), &mut out);
-                push_unique(dir.join("AGENTS.md"), &mut out);
-            }
-            out
-        }
+        // Shipped skill: first match wins. `.hermes.md`/`HERMES.md` walks
+        // up to the git root; `AGENTS.md`/`CLAUDE.md` cwd only.
+        // `SOUL.md` in `$HERMES_HOME` is the identity, not the rules.
+        // No `~/.hermes/rules.md`.
+        Agent::Hermes => layered(
+            start,
+            home,
+            &[&[".hermes", "SOUL.md"]],
+            &[&[".hermes.md"], &["HERMES.md"], &["AGENTS.md"]],
+        ),
 
         // Qwen Code mirrors Gemini CLI's cascade under ~/.qwen/ + QWEN.md.
-        Agent::Qwen => {
-            let mut out = Vec::new();
-            if let Some(h) = home {
-                push_unique(h.join(".qwen").join("QWEN.md"), &mut out);
-            }
-            for dir in start.ancestors() {
-                push_unique(dir.join("QWEN.md"), &mut out);
-            }
-            out
-        }
+        Agent::Qwen => layered(start, home, &[&[".qwen", "QWEN.md"]], &[&["QWEN.md"]]),
 
-        Agent::Grok => {
-            // User-guide 12-project-rules.md (Grok 1.0.41): `$GROK_HOME/rules/*.md`
-            // (not a `rules.md` file), plus named files (AGENTS.md, CLAUDE.md, …)
-            // and, compat on, `~/.claude/` + `~/.cursor/rules/*.md`.
-            let mut out = Vec::new();
-            if let Some(h) = home {
-                push_unique(h.join(".grok").join("rules").join("tokenade.md"), &mut out);
-                push_unique(h.join(".claude").join("CLAUDE.md"), &mut out);
-                push_unique(h.join(".claude").join("AGENTS.md"), &mut out);
-                push_unique(
-                    h.join(".cursor").join("rules").join("tokenade.md"),
-                    &mut out,
-                );
-            }
-            for dir in start.ancestors() {
-                push_unique(dir.join("AGENTS.md"), &mut out);
-                push_unique(dir.join("CLAUDE.md"), &mut out);
-                push_unique(dir.join(".grokrules"), &mut out);
-            }
-            out
-        }
+        // User-guide 12-project-rules.md (Grok 1.0.41): `$GROK_HOME/rules/*.md`
+        // (not a `rules.md` file), plus named files (AGENTS.md, CLAUDE.md, …)
+        // and, compat on, `~/.claude/` + `~/.cursor/rules/*.md`.
+        Agent::Grok => layered(
+            start,
+            home,
+            &[
+                &[".grok", "rules", "tokenade.md"],
+                &[".claude", "CLAUDE.md"],
+                &[".claude", "AGENTS.md"],
+                &[".cursor", "rules", "tokenade.md"],
+            ],
+            &[&["AGENTS.md"], &["CLAUDE.md"], &[".grokrules"]],
+        ),
 
         Agent::OpenClaw | Agent::Antigravity => cascade_paths(start, home),
 
         // Odysseus has no formal rules cascade. The proposed convention is
         // `data/soul.md` relative to the workspace root — check for it only;
         // fall back to empty (no CLAUDE.md-style inheritance).
-        Agent::Odysseus => {
-            let mut out = Vec::new();
-            push_unique(start.join("data").join("soul.md"), &mut out);
-            out
+        Agent::Odysseus => vec![start.join("data").join("soul.md")],
+    }
+}
+
+/// One agent's rules cascade: each `home_files` entry joined under `home`
+/// (when known), then, for every ancestor of `start` (nearest first), each
+/// `dir_files` entry joined under it. First occurrence of a path wins.
+#[cfg(test)]
+fn layered(
+    start: &Path,
+    home: Option<&Path>,
+    home_files: &[&[&str]],
+    dir_files: &[&[&str]],
+) -> Vec<PathBuf> {
+    let join =
+        |base: &Path, parts: &[&str]| parts.iter().fold(base.to_path_buf(), |p, s| p.join(s));
+    let homes = home
+        .into_iter()
+        .flat_map(|h| home_files.iter().map(move |f| join(h, f)));
+    let dirs = start
+        .ancestors()
+        .flat_map(|d| dir_files.iter().map(move |f| join(d, f)));
+    let mut out = Vec::new();
+    for p in homes.chain(dirs) {
+        if !out.contains(&p) {
+            out.push(p);
         }
     }
+    out
 }
 
 /// Read the existing members of a cascade from disk, returning each as

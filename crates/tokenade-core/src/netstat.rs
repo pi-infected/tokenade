@@ -356,61 +356,112 @@ fn render(text: &str, small_table_up_to: usize) -> String {
     if !detect(text) {
         return text.to_string();
     }
-
-    let mut by_state: BTreeMap<String, usize> = BTreeMap::new();
-    let mut listens: Vec<Conn> = Vec::new();
-    let mut others: Vec<Conn> = Vec::new();
-    let mut by_process: BTreeMap<String, usize> = BTreeMap::new();
-    let mut total_conns = 0usize;
-    let mut n_listen = 0usize;
-    let mut unmatched: Vec<String> = Vec::new();
-    let mut table: Vec<&str> = Vec::new();
-    let mut last_header: Option<&str> = None;
-    let mut last_conn = 0usize;
-
-    for (idx, raw) in text.lines().enumerate() {
-        if raw.trim().is_empty() {
-            continue;
-        }
-        let Some(c) = parse_any(raw) else {
-            // Headers ARE noise; anything else is another command's output.
-            let t = raw.trim();
-            let is_header = t.starts_with("Proto ")
-                || t.starts_with("Netid ")
-                || t.starts_with("State ")
-                || t.starts_with("Active ")
-                || t.starts_with("COMMAND ");
-            if !is_header {
-                unmatched.push(raw.to_string());
-            } else if table.is_empty() {
-                last_header = Some(raw);
-            }
-            continue;
-        };
-        if table.is_empty() {
-            table.extend(last_header);
-        }
-        table.push(raw);
-        last_conn = idx;
-        total_conns += 1;
-        *by_state.entry(c.state.clone()).or_insert(0) += 1;
-        if !c.process.is_empty() {
-            *by_process.entry(c.process.clone()).or_insert(0) += 1;
-        }
-        if is_listening(&c) {
-            n_listen += 1;
-            if listens.len() < LISTEN_CAP {
-                listens.push(c);
-            }
-        } else {
-            others.push(c);
-        }
-    }
-
-    if total_conns == 0 {
+    let t = Tally::scan(text);
+    if t.total_conns == 0 {
         return text.to_string();
     }
-    if total_conns <= small_table_up_to {
+    if t.total_conns <= small_table_up_to {
+        return t.small_table(text);
+    }
+
+    // ---- Render ----
+    let n_estab =
+        *t.by_state.get("ESTABLISHED").unwrap_or(&0) + *t.by_state.get("ESTAB").unwrap_or(&0);
+
+    let mut out = String::with_capacity(2048);
+    let _ = writeln!(
+        out,
+        "{} connection(s), {} listening, {n_estab} ESTABLISHED",
+        t.total_conns, t.n_listen
+    );
+
+    // State distribution.
+    out.push_str("\nstate distribution:\n");
+    let mut state_sorted: Vec<_> = t.by_state.iter().collect();
+    state_sorted.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+    for (state, count) in &state_sorted {
+        let _ = writeln!(out, "  {state:<14}{count:>6}");
+    }
+
+    t.write_listens(&mut out);
+    t.write_endpoints(&mut out);
+    t.write_processes(&mut out);
+
+    let rest = remainder(text, t.last_conn, &t.unmatched);
+    if !rest.is_empty() {
+        out.push('\n');
+        out.push_str(&rest);
+    }
+    out.trim_end().to_string()
+}
+
+/// The connection lines of a listing, counted.
+#[derive(Default)]
+struct Tally<'a> {
+    by_state: BTreeMap<String, usize>,
+    listens: Vec<Conn>,
+    others: Vec<Conn>,
+    by_process: BTreeMap<String, usize>,
+    total_conns: usize,
+    n_listen: usize,
+    unmatched: Vec<String>,
+    table: Vec<&'a str>,
+    last_header: Option<&'a str>,
+    last_conn: usize,
+}
+
+impl<'a> Tally<'a> {
+    fn scan(text: &'a str) -> Self {
+        let mut t = Tally::default();
+        for (idx, raw) in text.lines().enumerate() {
+            if raw.trim().is_empty() {
+                continue;
+            }
+            match parse_any(raw) {
+                Some(c) => t.conn(idx, raw, c),
+                None => t.other_line(raw),
+            }
+        }
+        t
+    }
+
+    /// Headers ARE noise; anything else is another command's output.
+    fn other_line(&mut self, raw: &'a str) {
+        let t = raw.trim();
+        let is_header = t.starts_with("Proto ")
+            || t.starts_with("Netid ")
+            || t.starts_with("State ")
+            || t.starts_with("Active ")
+            || t.starts_with("COMMAND ");
+        if !is_header {
+            self.unmatched.push(raw.to_string());
+        } else if self.table.is_empty() {
+            self.last_header = Some(raw);
+        }
+    }
+
+    fn conn(&mut self, idx: usize, raw: &'a str, c: Conn) {
+        if self.table.is_empty() {
+            self.table.extend(self.last_header);
+        }
+        self.table.push(raw);
+        self.last_conn = idx;
+        self.total_conns += 1;
+        *self.by_state.entry(c.state.clone()).or_insert(0) += 1;
+        if !c.process.is_empty() {
+            *self.by_process.entry(c.process.clone()).or_insert(0) += 1;
+        }
+        if is_listening(&c) {
+            self.n_listen += 1;
+            if self.listens.len() < LISTEN_CAP {
+                self.listens.push(c);
+            }
+        } else {
+            self.others.push(c);
+        }
+    }
+
+    fn small_table(&self, text: &str) -> String {
         if tk_base::delivery::fits(text) {
             return text.trim_end().to_string();
         }
@@ -418,39 +469,25 @@ fn render(text: &str, small_table_up_to: usize) -> String {
         // UNIX and kernel-control sockets: the whole did not fit, so the
         // connections went to the summary while those sockets did not.
         // The small table is still the answer; the rest is what folds.
-        let mut out = table.join("\n");
-        let rest = remainder(text, last_conn, &unmatched);
+        let mut out = self.table.join("\n");
+        let rest = remainder(text, self.last_conn, &self.unmatched);
         if !rest.is_empty() {
             out.push_str("\n\n");
             out.push_str(&rest);
         }
-        return out.trim_end().to_string();
+        out.trim_end().to_string()
     }
 
-    // ---- Render ----
-    let n_estab = *by_state.get("ESTABLISHED").unwrap_or(&0) + *by_state.get("ESTAB").unwrap_or(&0);
-
-    let mut out = String::with_capacity(2048);
-    let _ = writeln!(
-        out,
-        "{total_conns} connection(s), {n_listen} listening, {n_estab} ESTABLISHED"
-    );
-
-    // State distribution.
-    out.push_str("\nstate distribution:\n");
-    let mut state_sorted: Vec<_> = by_state.iter().collect();
-    state_sorted.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
-    for (state, count) in &state_sorted {
-        let _ = writeln!(out, "  {state:<14}{count:>6}");
-    }
-
-    // LISTEN entries (the open ports — diagnostic gold).
-    if !listens.is_empty() {
-        let _ = write!(out, "\nlistening ports ({}):\n", listens.len());
+    /// LISTEN entries (the open ports — diagnostic gold).
+    fn write_listens(&self, out: &mut String) {
+        if self.listens.is_empty() {
+            return;
+        }
+        let _ = write!(out, "\nlistening ports ({}):\n", self.listens.len());
         // One socket per process THREAD: a real `ss -tulpn` held mDNS
         // (`224.0.0.251:5353`) seven times for chrome, alike but for pid/fd.
         let mut seen: Vec<((&str, &str, &str), usize)> = Vec::new();
-        for c in &listens {
+        for c in &self.listens {
             let key = (c.proto.as_str(), c.local.as_str(), c.process.as_str());
             match seen.iter_mut().find(|(k, _)| *k == key) {
                 Some((_, n)) => *n += 1,
@@ -470,21 +507,24 @@ fn render(text: &str, small_table_up_to: usize) -> String {
             };
             let _ = writeln!(out, "  {proto:<6} {local:<28} {proc_str}{times}");
         }
-        if n_listen > listens.len() {
+        if self.n_listen > self.listens.len() {
             let _ = writeln!(
                 out,
                 "  … {} more listening entr(y/ies) elided",
-                n_listen - listens.len()
+                self.n_listen - self.listens.len()
             );
         }
     }
 
-    // The connections that are NOT rendered anywhere above: one line per
-    // endpoint pair, every peer named. Counted by state alone (the shape this
-    // replaced, which said so: `addresses not shown`), a real `ss -t` of 117
-    // connections named none of them; by pair, they are 41 lines.
-    if !others.is_empty() {
-        let groups = endpoint_census(&others);
+    /// The connections that are NOT rendered anywhere above: one line per
+    /// endpoint pair, every peer named. Counted by state alone (the shape this
+    /// replaced, which said so: `addresses not shown`), a real `ss -t` of 117
+    /// connections named none of them; by pair, they are 41 lines.
+    fn write_endpoints(&self, out: &mut String) {
+        if self.others.is_empty() {
+            return;
+        }
+        let groups = endpoint_census(&self.others);
         let lines: Vec<String> = groups
             .iter()
             .map(|((state, pair, process), n)| {
@@ -519,9 +559,12 @@ fn render(text: &str, small_table_up_to: usize) -> String {
         }
     }
 
-    // Top processes by connection count.
-    if !by_process.is_empty() {
-        let mut proc_sorted: Vec<_> = by_process.iter().collect();
+    /// Top processes by connection count.
+    fn write_processes(&self, out: &mut String) {
+        if self.by_process.is_empty() {
+            return;
+        }
+        let mut proc_sorted: Vec<_> = self.by_process.iter().collect();
         proc_sorted.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
         let _ = write!(
             out,
@@ -532,13 +575,6 @@ fn render(text: &str, small_table_up_to: usize) -> String {
             let _ = writeln!(out, "  {proc_name:<32}{count:>6}");
         }
     }
-
-    let rest = remainder(text, last_conn, &unmatched);
-    if !rest.is_empty() {
-        out.push('\n');
-        out.push_str(&rest);
-    }
-    out.trim_end().to_string()
 }
 
 /// Pairs listed when they do not all fit.

@@ -176,171 +176,25 @@ pub fn distill_page_with(
         }
     }
 
-    let (mut md, mut sav) = crate::web::distill_text_with_savings_from(body, ct, body_tokens);
+    let (md, mut sav) = crate::web::distill_text_with_savings_from(body, ct, body_tokens);
     // **Relative references finally say which host they live under.** This
     // is where the page URL is known; `html_to_markdown`, which writes the
     // table, does not receive it. See `note_the_origin_of_relative_references`.
     // `<base href>` wins over the page address: that is the HTML rule, and
     // ignoring it would announce an origin the document contradicts.
     let base = crate::web_tree::declared_base_href(body, url);
-    md =
-        crate::web_tree::note_the_origin_of_relative_references(md, base.as_deref().unwrap_or(url));
-    // When there is almost nothing to render, say what the page says about
-    // ITSELF: the frame where the document lives is a FACT, the three causes
-    // listed by the diagnostic are hypotheses.
-    if md.contains(crate::web_tree::THIN_RESULT_MARK) {
-        if let Some(frame) = crate::web_tree::declared_frame_url(body, url) {
-            md = md.replacen(
-                crate::web_tree::THIN_RESULT_MARK,
-                &format!(
-                    "{} the document may be in a FRAME — fetch it directly: {frame} —",
-                    crate::web_tree::THIN_RESULT_MARK
-                ),
-                1,
-            );
-        }
-    } else if nothing_but_a_title(&md) {
-        // A FRAMESET page does not trigger the "thin page" diagnostic: it
-        // renders its title, so it renders something. And yet it has nothing
-        // else by construction — its document is elsewhere. Without this
-        // branch, `web` on an old portal returns one line and stays silent on
-        // the only useful thing the page declares.
-        // ALL the frames, not the first: a `<frameset cols="20%,80%">` opens
-        // with its MENU, and naming that one alone sends the reader into the
-        // navigation. There are two or three, the list fits on one line.
-        let frames = crate::web_tree::declared_frame_urls(body, url);
-        if !frames.is_empty() {
-            md.push_str(&format!(
-                "\n[tokenade: the document is in a FRAME — fetch it directly: {}]\n",
-                frames.join(" · ")
-            ));
-        }
-    }
+    let base_url = base.as_deref().unwrap_or(url);
+    let md = crate::web_tree::note_the_origin_of_relative_references(md, base_url);
+    let mut md = name_the_frames(md, body, url);
     let mut source = if body_took_the_json_outline(body, ct) {
         Source::JsonOutline
     } else {
         Source::Distilled
     };
-
-    // `distill_text` sends JSON to `json_outline`, which on a uniform array
-    // emits the item count and the fields of the FIRST record only. Everything
-    // downstream then labels that "ALL text preserved", which is false: 99 of
-    // 100 records are gone and nothing on this path holds the bytes that had
-    // them. Stash the RAW body and point at it, so the outline stays the cheap
-    // inline view and every dropped record is still reachable.
-    if sav.tokens_before > sav.tokens_after && source == Source::JsonOutline {
-        if let Some((hash, path)) =
-            crate::disclose::stash_for_reference(body, &crate::disclose::SourceHint::web())
-        {
-            md.push_str(&format!(
-                "\n[full JSON stashed: {} · ~{} tokens · the outline above gives the SHAPE \
-                 and the FIRST record only — ASK it what you need → `tokenade expand-ref \
-                 {hash} --prompt \"q1, q2\"`, or `jq` the stashed file directly]\n",
-                path.display(),
-                sav.tokens_before,
-            ));
-            sav = Savings::new(sav.tokens_before, crate::tokenizer::estimate(&md));
-        }
+    if source == Source::JsonOutline {
+        stash_the_json(&mut md, &mut sav, body);
     }
-
-    // **The hard cap SAMPLES a page, and stashed nothing.**
-    //
-    // `filter::generic` keeps one line every N and puts a marker between
-    // each: that is the right answer to a 400,000-line command output, and a
-    // wrong answer to an ARTICLE. MEASURED 2026-09-10 on `pages/zhwiki`: **53
-    // headings reduced to 6**, and a paragraph fidelity of **0.039** over
-    // 1,599 trigrams where the corpus median is 0.950. The cap is not wrong to
-    // trigger — the estimator counts CJK at ~1 token/character, so an
-    // 86,000-character Chinese article exceeds 50,000 tokens where its
-    // English equivalent is worth ~23,000.
-    //
-    // What was missing was the STASH. The fold footer pointed to the body as
-    // it was fetched — HTML — that is, it left the agent to redo the
-    // distillation itself. The JSON branch forty lines above already does the
-    // right thing for the same reason; here we stash the FULL MARKDOWN, the
-    // form the caller wanted, and the footer points to it. The copy is only
-    // taken if the cap is really going to bite.
-    let mut full_md_stash = None;
-    let mut full_md_before_the_cap = None;
-    let over_cap = sav.tokens_after > crate::filter::HARD_CAP_TOKENS;
-    // **A kept heading must not cost a paragraph.** First version measured:
-    // keeping headings within the SAME 180-line window returns 59 headings
-    // instead of 6 — and drops paragraph fidelity from 0.039 to **0.019**,
-    // because the 53 heading lines come out of the body's budget. The ratchet
-    // refused it, rightly: the outline arrived in exchange for half of what
-    // was left to read.
-    //
-    // But the line window is a PROXY. What is capped is the token, and this
-    // page's headings weigh a few hundred tokens against the cap's 50,000. So
-    // they are paid for ON TOP, without touching the body. The extension is
-    // bounded so that a page with five thousand headings is still served
-    // under the cap.
-    let structural = md.lines().filter(|l| l.starts_with('#')).count();
-    let lines_budget =
-        crate::filter::HARD_CAP_LINES.saturating_add(structural.min(HEADINGS_PAID_ON_TOP));
-    if let Some((truncated, trunc_tokens)) = crate::filter::apply_hard_cap_rescuing(
-        &md,
-        sav.tokens_after,
-        "web",
-        lines_budget,
-        // What a PAGE holds dear in its middle: its headings. An error line is
-        // the criterion for a command output, and it says nothing about an
-        // article — sampling took away 47 of the 53 headings of
-        // `pages/zhwiki`. The leading `#` is the form `html_to_markdown` gives
-        // a heading, whatever its level.
-        &|l: &str| l.starts_with('#'),
-    ) {
-        // **The pre-cut markdown is MOVED, not copied.** It weighed 233,794
-        // bytes on the hooks page, and it was copied TWICE: once before
-        // knowing whether the cap would bite, once to be both stashed and
-        // returned. `mem::replace` takes the old body out by swapping it for
-        // the new one — zero copies — and the stash reads it by reference
-        // before it is returned.
-        let before_cap = if over_cap {
-            Some(std::mem::replace(&mut md, truncated))
-        } else {
-            md = truncated;
-            None
-        };
-        sav = Savings::new(sav.tokens_before, trunc_tokens);
-        if let Some(full) = before_cap {
-            // The type is DECLARED, not sniffed: we are the ones who just
-            // produced this markdown. The sniffer gets it wrong as soon as a
-            // page is made of prose without headings or lists — it returned
-            // `api.rest.txt`, a label that reaches the file NAME and tells the
-            // next reader to read it as an API response.
-            full_md_stash = crate::disclose::stash_for_reference(
-                &full,
-                &crate::disclose::SourceHint::web_with_content_type("text/markdown"),
-            );
-            // What the DELIVERY must stash: the page, not the cut. The fold
-            // footer below stashes the same text, and the stash is
-            // content-addressed — so both calls write only ONE file and name
-            // the same hash.
-            full_md_before_the_cap = Some(full);
-        }
-        // **The cap also takes away the NOTE that makes the rest followable.**
-        //
-        // `note_the_origin_of_relative_references` writes the origin on the
-        // HEADING of the references table, and its comment says why: "the
-        // heading is what survives the outline when the page is too big". That
-        // is true of the outline, and false of the hard cap, which keeps one
-        // line in N without knowing anything about the structure. MEASURED
-        // 2026-09-10: `pages/zhwiki` delivers **59 relative targets and not a
-        // word about the host**, because the line
-        // `## Link targets — relative entries are under https://zh.wikipedia.org/`
-        // fell with the others. The origin guarantee therefore only held below
-        // the cap.
-        //
-        // Re-applied HERE, on the text actually delivered. The function is
-        // silent when nothing is relative any more and never duplicates an
-        // existing announcement, so re-applying it costs nothing to a page the
-        // cap spared on this point.
-        md = crate::web_tree::note_the_origin_of_relative_references(
-            md,
-            base.as_deref().unwrap_or(url),
-        );
-    }
+    let (full_md_stash, full_md_before_the_cap) = cap_the_page(&mut md, &mut sav, base_url);
 
     // **A regular fact, said once — on the web route too.**
     //
@@ -369,123 +223,21 @@ pub fn distill_page_with(
         sav = Savings::new(sav.tokens_before, crate::tokenizer::estimate(&md));
     }
 
-    // **A fold that promises a hash must have one.**
-    //
-    // Placed AFTER the hard cap, because IT is what folds: written before,
-    // the replacement found nothing and the promise went out intact.
-    //
-    // The fold footer comes from the world of COMMANDS: it points to a
-    // `full output:` banner and, failing that, to `tokenade raw <cmd>`. A page
-    // has neither. MEASURED 2026-09-09 on a 3,000-row catalogue: 2,824 lines
-    // folded, and the output points to a missing banner and then to a command
-    // that does not exist. The reader has NO way to recover the missing rows.
-    //
-    // Same move as the JSON branch twelve lines above: we stash the source
-    // and point to it, so the preview stays cheap and nothing that was
-    // removed becomes unrecoverable.
-    let promise = crate::elision::fold_footer_promise();
-    if md.contains(&promise) {
-        // The MARKDOWN stash first: it is the whole page in the form the
-        // caller asked for, so `--prompt` answers from it directly. The HTML
-        // body only comes as a fallback — it has to be re-distilled to be
-        // used, which is better than nothing and worse than that.
-        let replacement = match full_md_stash.as_ref() {
-            Some((hash, path)) => page_fold_recovery(hash, path, "the FULL distilled page"),
-            None => match crate::disclose::stash_for_reference(
-                body,
-                &crate::disclose::SourceHint::web(),
-            ) {
-                Some((hash, path)) => page_fold_recovery(&hash, &path, "the page as fetched"),
-                // The stash could not be written: say so, rather than promise.
-                None => "recover the folded lines by fetching the page again".to_string(),
-            },
-        };
-        md = md.replace(&promise, &replacement);
+    keep_the_fold_promise(&mut md, full_md_stash.as_ref(), body);
+
+    if harvest_the_scripts(&mut md, &mut sav, body, url) {
+        source = Source::JsHarvest;
     }
 
-    // The page said nothing because there was nothing in the MARKUP: its text
-    // sits in inline scripts that never ran (a Relay payload, a preloaded state
-    // object). Run them in the embedded JS engine and harvest what they leave
-    // behind. Gated on the shell check so a page that distilled fine never pays
-    // for the engine — on the measured corpus this fires on 6 pages in 25 and
-    // wins on 3, and the margin in `beats_extraction` is what keeps a marginal
-    // harvest from displacing structured markup.
-    if crate::web::looks_like_spa_shell(&md, sav.tokens_before, sav.tokens_after) {
-        if let Some(js_text) = crate::js_render::render(body, url) {
-            if crate::js_render::beats_extraction(&js_text, &md) {
-                crate::debug_log::log(
-                    "web-pipeline",
-                    "js_rendered",
-                    serde_json::json!({
-                        "url": url,
-                        "extracted_chars": md.len(),
-                        "js_chars": js_text.len(),
-                    }),
-                );
-                md = redact(&crate::js_render::label_as_js_harvest(url, &js_text));
-                sav = Savings::new(sav.tokens_before, crate::tokenizer::estimate(&md));
-                source = Source::JsHarvest;
-            }
-        }
-    }
-
-    // The page said nothing: ask it where its content is, via the feed it
-    // declares itself. Two admissible cases, and the difference is what the
-    // substitution CLAIMS:
-    //   * a site index — the feed is the site's latest, which is the honest
-    //     answer to "what is on this site";
-    //   * a page-scoped feed (`/@user` → `/@user.rss`) — the feed IS this
-    //     page's own content, so it answers the question that was asked.
-    // Anything else (an article URL declaring the site-wide feed) would answer
-    // a different question, which is why the guard is not simply dropped.
-    if crate::web::looks_like_spa_shell(&md, sav.tokens_before, sav.tokens_after) {
-        if let Some(feed_url) = crate::site_readers::declared_feed_url(body, url) {
-            let page_scoped = crate::site_readers::feed_is_page_scoped(&feed_url, url);
-            if crate::site_readers::is_site_index(url) || page_scoped {
-                if let Some(f) = crate::web_fetch::fetch(
-                    &feed_url,
-                    &crate::web_fetch::FetchOpts::api("12", FEED_FETCH_CAP),
-                ) {
-                    if let Some(feed_md) = crate::site_readers::render(
-                        &crate::site_readers::Kind::FeedDocument,
-                        &String::from_utf8_lossy(&f.bytes),
-                    ) {
-                        // The note must say which of the two substitutions this is.
-                        // A page-scoped feed IS this page's content; the site-index
-                        // one is not, and calling both "the site's latest" would
-                        // understate the first and overstate the second.
-                        let provenance = if page_scoped {
-                            "this page's own items, from the feed it declares — the page itself \
-                         renders them client-side"
-                        } else {
-                            "these are the site's LATEST items, not the requested page's own content"
-                        };
-                        let feed_md = redact(&format!(
-                            "> source: {feed_url} (this page distilled to nothing; \
-                         {provenance})\n\n{feed_md}"
-                        ));
-                        crate::debug_log::log(
-                            "web-pipeline",
-                            "feed_discovered",
-                            serde_json::json!({
-                                "url": url,
-                                "feed_url": feed_url,
-                                "page_scoped": page_scoped,
-                                "shell_tokens": sav.tokens_after,
-                            }),
-                        );
-                        return finish(
-                            feed_md,
-                            full_tokens,
-                            Source::FeedDiscovered(feed_url),
-                            truncated_input,
-                            None,
-                            url,
-                        );
-                    }
-                }
-            }
-        }
+    if let Some((feed_md, feed_url)) = discover_the_feed(&md, &sav, body, url) {
+        return finish(
+            feed_md,
+            full_tokens,
+            Source::FeedDiscovered(feed_url),
+            truncated_input,
+            None,
+            url,
+        );
     }
 
     // A product page states its price and availability in metadata the
@@ -517,6 +269,297 @@ pub fn distill_page_with(
         full_md_before_the_cap.map(|f| redact(&f)),
         url,
     )
+}
+
+/// When there is almost nothing to render, say what the page says about
+/// ITSELF: the frame where the document lives is a FACT, the three causes
+/// listed by the diagnostic are hypotheses.
+fn name_the_frames(mut md: String, body: &str, url: &str) -> String {
+    if md.contains(crate::web_tree::THIN_RESULT_MARK) {
+        if let Some(frame) = crate::web_tree::declared_frame_url(body, url) {
+            md = md.replacen(
+                crate::web_tree::THIN_RESULT_MARK,
+                &format!(
+                    "{} the document may be in a FRAME — fetch it directly: {frame} —",
+                    crate::web_tree::THIN_RESULT_MARK
+                ),
+                1,
+            );
+        }
+    } else if nothing_but_a_title(&md) {
+        // A FRAMESET page does not trigger the "thin page" diagnostic: it
+        // renders its title, so it renders something. And yet it has nothing
+        // else by construction — its document is elsewhere. Without this
+        // branch, `web` on an old portal returns one line and stays silent on
+        // the only useful thing the page declares.
+        // ALL the frames, not the first: a `<frameset cols="20%,80%">` opens
+        // with its MENU, and naming that one alone sends the reader into the
+        // navigation. There are two or three, the list fits on one line.
+        let frames = crate::web_tree::declared_frame_urls(body, url);
+        if !frames.is_empty() {
+            md.push_str(&format!(
+                "\n[tokenade: the document is in a FRAME — fetch it directly: {}]\n",
+                frames.join(" · ")
+            ));
+        }
+    }
+    md
+}
+
+/// `distill_text` sends JSON to `json_outline`, which on a uniform array
+/// emits the item count and the fields of the FIRST record only. Everything
+/// downstream then labels that "ALL text preserved", which is false: 99 of
+/// 100 records are gone and nothing on this path holds the bytes that had
+/// them. Stash the RAW body and point at it, so the outline stays the cheap
+/// inline view and every dropped record is still reachable.
+fn stash_the_json(md: &mut String, sav: &mut Savings, body: &str) {
+    if sav.tokens_before <= sav.tokens_after {
+        return;
+    }
+    if let Some((hash, path)) =
+        crate::disclose::stash_for_reference(body, &crate::disclose::SourceHint::web())
+    {
+        md.push_str(&format!(
+            "\n[full JSON stashed: {} · ~{} tokens · the outline above gives the SHAPE \
+             and the FIRST record only — ASK it what you need → `tokenade expand-ref \
+             {hash} --prompt \"q1, q2\"`, or `jq` the stashed file directly]\n",
+            path.display(),
+            sav.tokens_before,
+        ));
+        *sav = Savings::new(sav.tokens_before, crate::tokenizer::estimate(md));
+    }
+}
+
+/// **The hard cap SAMPLES a page, and stashed nothing.**
+///
+/// `filter::generic` keeps one line every N and puts a marker between
+/// each: that is the right answer to a 400,000-line command output, and a
+/// wrong answer to an ARTICLE. MEASURED 2026-09-10 on `pages/zhwiki`: **53
+/// headings reduced to 6**, and a paragraph fidelity of **0.039** over
+/// 1,599 trigrams where the corpus median is 0.950. The cap is not wrong to
+/// trigger — the estimator counts CJK at ~1 token/character, so an
+/// 86,000-character Chinese article exceeds 50,000 tokens where its
+/// English equivalent is worth ~23,000.
+///
+/// What was missing was the STASH. The fold footer pointed to the body as
+/// it was fetched — HTML — that is, it left the agent to redo the
+/// distillation itself. The JSON branch (`stash_the_json`) already does the
+/// right thing for the same reason; here we stash the FULL MARKDOWN, the
+/// form the caller wanted, and the footer points to it. The copy is only
+/// taken if the cap is really going to bite.
+///
+/// Returns the stash of the pre-cut markdown and that markdown itself, when
+/// the cap bit.
+fn cap_the_page(
+    md: &mut String,
+    sav: &mut Savings,
+    base_url: &str,
+) -> (Option<(String, std::path::PathBuf)>, Option<String>) {
+    let over_cap = sav.tokens_after > crate::filter::HARD_CAP_TOKENS;
+    // **A kept heading must not cost a paragraph.** First version measured:
+    // keeping headings within the SAME 180-line window returns 59 headings
+    // instead of 6 — and drops paragraph fidelity from 0.039 to **0.019**,
+    // because the 53 heading lines come out of the body's budget. The ratchet
+    // refused it, rightly: the outline arrived in exchange for half of what
+    // was left to read.
+    //
+    // But the line window is a PROXY. What is capped is the token, and this
+    // page's headings weigh a few hundred tokens against the cap's 50,000. So
+    // they are paid for ON TOP, without touching the body. The extension is
+    // bounded so that a page with five thousand headings is still served
+    // under the cap.
+    let structural = md.lines().filter(|l| l.starts_with('#')).count();
+    let lines_budget =
+        crate::filter::HARD_CAP_LINES.saturating_add(structural.min(HEADINGS_PAID_ON_TOP));
+    let Some((truncated, trunc_tokens)) = crate::filter::apply_hard_cap_rescuing(
+        md,
+        sav.tokens_after,
+        "web",
+        lines_budget,
+        // What a PAGE holds dear in its middle: its headings. An error line is
+        // the criterion for a command output, and it says nothing about an
+        // article — sampling took away 47 of the 53 headings of
+        // `pages/zhwiki`. The leading `#` is the form `html_to_markdown` gives
+        // a heading, whatever its level.
+        &|l: &str| l.starts_with('#'),
+    ) else {
+        return (None, None);
+    };
+    // **The pre-cut markdown is MOVED, not copied.** It weighed 233,794
+    // bytes on the hooks page, and it was copied TWICE: once before
+    // knowing whether the cap would bite, once to be both stashed and
+    // returned. `mem::replace` takes the old body out by swapping it for
+    // the new one — zero copies — and the stash reads it by reference
+    // before it is returned.
+    let before_cap = if over_cap {
+        Some(std::mem::replace(md, truncated))
+    } else {
+        *md = truncated;
+        None
+    };
+    *sav = Savings::new(sav.tokens_before, trunc_tokens);
+    // The type is DECLARED, not sniffed: we are the ones who just
+    // produced this markdown. The sniffer gets it wrong as soon as a
+    // page is made of prose without headings or lists — it returned
+    // `api.rest.txt`, a label that reaches the file NAME and tells the
+    // next reader to read it as an API response.
+    let full_md_stash = before_cap.as_deref().and_then(|full| {
+        crate::disclose::stash_for_reference(
+            full,
+            &crate::disclose::SourceHint::web_with_content_type("text/markdown"),
+        )
+    });
+    // What the DELIVERY must stash: the page, not the cut. The fold
+    // footer below stashes the same text, and the stash is
+    // content-addressed — so both calls write only ONE file and name
+    // the same hash.
+    //
+    // **The cap also takes away the NOTE that makes the rest followable.**
+    //
+    // `note_the_origin_of_relative_references` writes the origin on the
+    // HEADING of the references table, and its comment says why: "the
+    // heading is what survives the outline when the page is too big". That
+    // is true of the outline, and false of the hard cap, which keeps one
+    // line in N without knowing anything about the structure. MEASURED
+    // 2026-09-10: `pages/zhwiki` delivers **59 relative targets and not a
+    // word about the host**, because the line
+    // `## Link targets — relative entries are under https://zh.wikipedia.org/`
+    // fell with the others. The origin guarantee therefore only held below
+    // the cap.
+    //
+    // Re-applied HERE, on the text actually delivered. The function is
+    // silent when nothing is relative any more and never duplicates an
+    // existing announcement, so re-applying it costs nothing to a page the
+    // cap spared on this point.
+    *md = crate::web_tree::note_the_origin_of_relative_references(std::mem::take(md), base_url);
+    (full_md_stash, before_cap)
+}
+
+/// **A fold that promises a hash must have one.**
+///
+/// Placed AFTER the hard cap, because IT is what folds: written before,
+/// the replacement found nothing and the promise went out intact.
+///
+/// The fold footer comes from the world of COMMANDS: it points to a
+/// `full output:` banner and, failing that, to `tokenade raw <cmd>`. A page
+/// has neither. MEASURED 2026-09-09 on a 3,000-row catalogue: 2,824 lines
+/// folded, and the output points to a missing banner and then to a command
+/// that does not exist. The reader has NO way to recover the missing rows.
+///
+/// Same move as the JSON branch (`stash_the_json`): we stash the source
+/// and point to it, so the preview stays cheap and nothing that was
+/// removed becomes unrecoverable.
+fn keep_the_fold_promise(
+    md: &mut String,
+    full_md_stash: Option<&(String, std::path::PathBuf)>,
+    body: &str,
+) {
+    let promise = crate::elision::fold_footer_promise();
+    if !md.contains(&promise) {
+        return;
+    }
+    // The MARKDOWN stash first: it is the whole page in the form the
+    // caller asked for, so `--prompt` answers from it directly. The HTML
+    // body only comes as a fallback — it has to be re-distilled to be
+    // used, which is better than nothing and worse than that.
+    let replacement = match full_md_stash {
+        Some((hash, path)) => page_fold_recovery(hash, path, "the FULL distilled page"),
+        None => {
+            match crate::disclose::stash_for_reference(body, &crate::disclose::SourceHint::web()) {
+                Some((hash, path)) => page_fold_recovery(&hash, &path, "the page as fetched"),
+                // The stash could not be written: say so, rather than promise.
+                None => "recover the folded lines by fetching the page again".to_string(),
+            }
+        }
+    };
+    *md = md.replace(&promise, &replacement);
+}
+
+/// The page said nothing because there was nothing in the MARKUP: its text
+/// sits in inline scripts that never ran (a Relay payload, a preloaded state
+/// object). Run them in the embedded JS engine and harvest what they leave
+/// behind. Gated on the shell check so a page that distilled fine never pays
+/// for the engine — on the measured corpus this fires on 6 pages in 25 and
+/// wins on 3, and the margin in `beats_extraction` is what keeps a marginal
+/// harvest from displacing structured markup. True when the harvest won.
+fn harvest_the_scripts(md: &mut String, sav: &mut Savings, body: &str, url: &str) -> bool {
+    if !crate::web::looks_like_spa_shell(md, sav.tokens_before, sav.tokens_after) {
+        return false;
+    }
+    let Some(js_text) = crate::js_render::render(body, url) else {
+        return false;
+    };
+    if !crate::js_render::beats_extraction(&js_text, md) {
+        return false;
+    }
+    crate::debug_log::log(
+        "web-pipeline",
+        "js_rendered",
+        serde_json::json!({
+            "url": url,
+            "extracted_chars": md.len(),
+            "js_chars": js_text.len(),
+        }),
+    );
+    *md = redact(&crate::js_render::label_as_js_harvest(url, &js_text));
+    *sav = Savings::new(sav.tokens_before, crate::tokenizer::estimate(md));
+    true
+}
+
+/// The page said nothing: ask it where its content is, via the feed it
+/// declares itself. Two admissible cases, and the difference is what the
+/// substitution CLAIMS:
+///   * a site index — the feed is the site's latest, which is the honest
+///     answer to "what is on this site";
+///   * a page-scoped feed (`/@user` → `/@user.rss`) — the feed IS this
+///     page's own content, so it answers the question that was asked.
+///
+/// Anything else (an article URL declaring the site-wide feed) would answer
+/// a different question, which is why the guard is not simply dropped.
+///
+/// Returns the rendered, redacted feed and its URL.
+fn discover_the_feed(md: &str, sav: &Savings, body: &str, url: &str) -> Option<(String, String)> {
+    if !crate::web::looks_like_spa_shell(md, sav.tokens_before, sav.tokens_after) {
+        return None;
+    }
+    let feed_url = crate::site_readers::declared_feed_url(body, url)?;
+    let page_scoped = crate::site_readers::feed_is_page_scoped(&feed_url, url);
+    if !crate::site_readers::is_site_index(url) && !page_scoped {
+        return None;
+    }
+    let f = crate::web_fetch::fetch(
+        &feed_url,
+        &crate::web_fetch::FetchOpts::api("12", FEED_FETCH_CAP),
+    )?;
+    let feed_md = crate::site_readers::render(
+        &crate::site_readers::Kind::FeedDocument,
+        &String::from_utf8_lossy(&f.bytes),
+    )?;
+    // The note must say which of the two substitutions this is.
+    // A page-scoped feed IS this page's content; the site-index
+    // one is not, and calling both "the site's latest" would
+    // understate the first and overstate the second.
+    let provenance = if page_scoped {
+        "this page's own items, from the feed it declares — the page itself \
+                         renders them client-side"
+    } else {
+        "these are the site's LATEST items, not the requested page's own content"
+    };
+    let feed_md = redact(&format!(
+        "> source: {feed_url} (this page distilled to nothing; \
+                         {provenance})\n\n{feed_md}"
+    ));
+    crate::debug_log::log(
+        "web-pipeline",
+        "feed_discovered",
+        serde_json::json!({
+            "url": url,
+            "feed_url": feed_url,
+            "page_scoped": page_scoped,
+            "shell_tokens": sav.tokens_after,
+        }),
+    );
+    Some((feed_md, feed_url))
 }
 
 fn redact(s: &str) -> String {

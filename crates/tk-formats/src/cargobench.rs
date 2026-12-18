@@ -159,6 +159,126 @@ fn parse_classic_bench_line(line: &str) -> Option<(String, String)> {
     Some((name, format!("{} ns/iter", time_str)))
 }
 
+/// criterion verdict lines (last line of a bench block).
+fn verdict_line(trimmed: &str) -> Option<Verdict> {
+    if trimmed.starts_with("No change in performance")
+        || trimmed.starts_with("Change within noise threshold")
+    {
+        Some(Verdict::NoChange)
+    } else if trimmed.starts_with("Performance has improved") {
+        Some(Verdict::Improved)
+    } else if trimmed.starts_with("Performance has regressed") {
+        Some(Verdict::Regressed)
+    } else {
+        None
+    }
+}
+
+fn is_criterion_chatter(trimmed: &str) -> bool {
+    // criterion `Benchmarking <name>: <stage>` — drop chatter.
+    trimmed.starts_with("Benchmarking ")
+        // criterion outlier-stats lines — drop.
+        || (trimmed.starts_with("Found ") && trimmed.contains("outliers among"))
+        || (trimmed.contains('(') && trimmed.contains("%) high "))
+        || (trimmed.contains('(') && trimmed.contains("%) low "))
+}
+
+/// Line-by-line parse state of a `cargo bench` / criterion run.
+#[derive(Default)]
+struct BenchParse {
+    benches: Vec<Bench>,
+    current: Option<Bench>,
+    final_summary: Option<String>,
+}
+
+impl BenchParse {
+    fn flush(&mut self) {
+        if let Some(c) = self.current.take() {
+            self.benches.push(c);
+        }
+    }
+
+    fn feed(&mut self, raw: &str) {
+        let line = raw.trim_end();
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+
+        // Classic bench line is self-contained — emit immediately.
+        if let Some((name, time)) = parse_classic_bench_line(trimmed) {
+            // Flush any in-progress criterion bench first.
+            self.flush();
+            self.benches.push(Bench {
+                name,
+                time,
+                change: None,
+                verdict: Verdict::Unknown,
+            });
+            return;
+        }
+
+        // Classic final summary line.
+        if trimmed.starts_with("test result:") {
+            self.final_summary = Some(trimmed.to_string());
+            return;
+        }
+
+        if is_criterion_chatter(trimmed) {
+            return;
+        }
+
+        if let Some(verdict) = verdict_line(trimmed) {
+            if let Some(c) = self.current.as_mut() {
+                c.verdict = verdict;
+            }
+            return;
+        }
+
+        if self.criterion_time(line) {
+            return;
+        }
+        self.criterion_change(line);
+
+        // All other lines (blanks, prose) intentionally dropped.
+    }
+
+    /// criterion `<name>  time: [..]` line — start new bench.
+    fn criterion_time(&mut self, line: &str) -> bool {
+        if !(line.contains("time:") && line.contains('[')) {
+            return false;
+        }
+        let Some((name, time)) = parse_criterion_time_line(line) else {
+            return false;
+        };
+        self.flush();
+        self.current = Some(Bench {
+            name: name.to_string(),
+            time,
+            change: None,
+            verdict: Verdict::New, // default until we see a change line
+        });
+        true
+    }
+
+    /// criterion `                  change: [..] (p ...)` line.
+    fn criterion_change(&mut self, line: &str) {
+        if !(line.contains("change:") && line.contains('[')) {
+            return;
+        }
+        if let Some(change) = parse_criterion_change_line(line) {
+            if let Some(c) = self.current.as_mut() {
+                c.change = Some(change);
+                // Default verdict when change line is present but no
+                // verdict-text follows yet.
+                if c.verdict == Verdict::New {
+                    c.verdict = Verdict::Unknown;
+                }
+            }
+        }
+    }
+}
+
 pub fn compact(text: &str) -> String {
     if !detect(text) {
         return text.to_string();
@@ -169,115 +289,16 @@ pub fn compact(text: &str) -> String {
     let stripped = crate::ansi::strip_ansi(text);
     let text = stripped.as_str();
 
-    let mut benches: Vec<Bench> = Vec::new();
-    let mut current: Option<Bench> = None;
-    let mut final_summary: Option<String> = None;
-
+    let mut parse = BenchParse::default();
     for raw in text.lines() {
-        let line = raw.trim_end();
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-
-        // Classic bench line is self-contained — emit immediately.
-        if let Some((name, time)) = parse_classic_bench_line(trimmed) {
-            // Flush any in-progress criterion bench first.
-            if let Some(c) = current.take() {
-                benches.push(c);
-            }
-            benches.push(Bench {
-                name,
-                time,
-                change: None,
-                verdict: Verdict::Unknown,
-            });
-            continue;
-        }
-
-        // Classic final summary line.
-        if trimmed.starts_with("test result:") {
-            final_summary = Some(trimmed.to_string());
-            continue;
-        }
-
-        // criterion `Benchmarking <name>: <stage>` — drop chatter.
-        if trimmed.starts_with("Benchmarking ") {
-            continue;
-        }
-
-        // criterion outlier-stats lines — drop.
-        if trimmed.starts_with("Found ") && trimmed.contains("outliers among") {
-            continue;
-        }
-        if (trimmed.contains('(') && trimmed.contains("%) high "))
-            || (trimmed.contains('(') && trimmed.contains("%) low "))
-        {
-            continue;
-        }
-
-        // criterion verdict lines (last line of a bench block).
-        if trimmed.starts_with("No change in performance") {
-            if let Some(c) = current.as_mut() {
-                c.verdict = Verdict::NoChange;
-            }
-            continue;
-        }
-        if trimmed.starts_with("Change within noise threshold") {
-            if let Some(c) = current.as_mut() {
-                c.verdict = Verdict::NoChange;
-            }
-            continue;
-        }
-        if trimmed.starts_with("Performance has improved") {
-            if let Some(c) = current.as_mut() {
-                c.verdict = Verdict::Improved;
-            }
-            continue;
-        }
-        if trimmed.starts_with("Performance has regressed") {
-            if let Some(c) = current.as_mut() {
-                c.verdict = Verdict::Regressed;
-            }
-            continue;
-        }
-
-        // criterion `<name>  time: [..]` line — start new bench.
-        if line.contains("time:") && line.contains('[') {
-            if let Some((name, time)) = parse_criterion_time_line(line) {
-                if let Some(c) = current.take() {
-                    benches.push(c);
-                }
-                current = Some(Bench {
-                    name: name.to_string(),
-                    time,
-                    change: None,
-                    verdict: Verdict::New, // default until we see a change line
-                });
-                continue;
-            }
-        }
-
-        // criterion `                  change: [..] (p ...)` line.
-        if line.contains("change:") && line.contains('[') {
-            if let Some(change) = parse_criterion_change_line(line) {
-                if let Some(c) = current.as_mut() {
-                    c.change = Some(change);
-                    // Default verdict when change line is present but no
-                    // verdict-text follows yet.
-                    if c.verdict == Verdict::New {
-                        c.verdict = Verdict::Unknown;
-                    }
-                }
-                continue;
-            }
-        }
-
-        // All other lines (blanks, prose) intentionally dropped.
+        parse.feed(raw);
     }
-    if let Some(c) = current.take() {
-        benches.push(c);
-    }
+    parse.flush();
+    let BenchParse {
+        benches,
+        final_summary,
+        ..
+    } = parse;
 
     if benches.is_empty() {
         return text.to_string();
@@ -625,5 +646,19 @@ mod a_capture_quoted_inside_a_larger_file {
         let out = super::compact(&run);
         assert_ne!(out, run, "real output must still be summarised");
         assert!(out.contains("50 benchmark(s)"), "{out}");
+    }
+}
+
+#[cfg(test)]
+mod verdict_line_tests {
+    use super::*;
+
+    #[test]
+    fn noise_threshold_reads_as_no_change() {
+        let s = "Benchmarking bench_a: Analyzing\nbench_a                 time:   [1.0000 ms 1.1000 ms 1.2000 ms]\n                        change: [-1.0000% +0.5000% +2.0000%] (p = 0.50 > 0.05)\n                        Change within noise threshold.\nbench_b                 time:   [2.0000 ms 2.1000 ms 2.2000 ms]\n                        change: [+9.0000% +10.000% +11.000%] (p = 0.00 < 0.05)\n                        Performance has regressed.\n";
+        let out = compact(s);
+        assert!(out.contains("[no change] (+0.5000%)"), "{out}");
+        assert!(out.contains("regressions (1):"), "{out}");
+        assert!(out.contains("1.1000 ms"), "{out}");
     }
 }

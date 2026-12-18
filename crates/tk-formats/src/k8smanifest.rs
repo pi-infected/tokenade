@@ -83,10 +83,136 @@ fn split_docs(text: &str) -> Vec<&str> {
         .collect()
 }
 
+fn push_unique(list: &mut Vec<String>, v: &str) {
+    if !list.iter().any(|x| x == v.trim()) {
+        list.push(v.trim().to_string());
+    }
+}
+
+/// Which column-0 section of the document the scanner is in.
+#[derive(Default)]
+struct DocSections {
+    in_metadata: bool,
+    in_data: bool,
+}
+
+impl Resource {
+    /// Column-0 keys are top-level keys for this doc. Returns `true` when the
+    /// line is fully consumed.
+    fn top_level_key(&mut self, t: &str, sections: &mut DocSections) -> bool {
+        if let Some(v) = t
+            .strip_prefix("apiVersion: ")
+            .or_else(|| t.strip_prefix("apiVersion:"))
+        {
+            self.api_version = v.trim().to_string();
+            return true;
+        }
+        if let Some(v) = t.strip_prefix("kind: ").or_else(|| t.strip_prefix("kind:")) {
+            self.kind = v.trim().to_string();
+            return true;
+        }
+        // Section toggles.
+        if t == "metadata:" || t.starts_with("metadata:") {
+            sections.in_metadata = true;
+            sections.in_data = false;
+            return true;
+        }
+        if t == "data:" || t == "stringData:" {
+            sections.in_data = true;
+            sections.in_metadata = false;
+            return true;
+        }
+        // Any other column-0 key terminates active sections.
+        sections.in_metadata = false;
+        sections.in_data = false;
+        false
+    }
+
+    /// metadata sub-keys at indent 2.
+    fn metadata_line(&mut self, t: &str) {
+        if let Some(v) = t.strip_prefix("name: ") {
+            if self.name.is_empty() {
+                self.name = v.trim().to_string();
+            }
+        } else if let Some(v) = t.strip_prefix("namespace: ") {
+            if self.namespace.is_empty() {
+                self.namespace = v.trim().to_string();
+            }
+        }
+    }
+
+    /// ConfigMap / Secret data block: keys live at indent 2 (single-block
+    /// YAML) and have the `key: value` or `key: |` shape.
+    fn data_key_line(&mut self, t: &str) {
+        if let Some((key_raw, _)) = t.split_once(':') {
+            let key = key_raw.trim().to_string();
+            if !key.is_empty()
+                && !self.data_keys.contains(&key)
+                && self.data_keys.len() < KEYS_CAP_PER_CONFIGMAP
+            {
+                self.data_keys.push(key);
+            }
+        }
+    }
+
+    /// Per-field extractions of a structural (non-`data:`) line.
+    fn field_line(&mut self, t: &str) {
+        // Container images: any line matching `image: …` regardless of nesting.
+        if let Some(v) = t
+            .strip_prefix("image: ")
+            .or_else(|| t.strip_prefix("- image: "))
+        {
+            if self.images.len() < IMAGES_CAP_PER_RESOURCE {
+                self.images.push(v.trim().to_string());
+            }
+        }
+
+        // Replicas — gated by kind to avoid picking up `replicas: …` text
+        // accidentally present in a ConfigMap value (we already skip when
+        // in_data, but a Secret might use stringData or non-standard layouts).
+        if matches!(
+            self.kind.as_str(),
+            "Deployment" | "StatefulSet" | "ReplicaSet" | "ReplicationController"
+        ) && self.replicas.is_none()
+        {
+            self.replicas = t.strip_prefix("replicas: ").map(|v| v.trim().to_string());
+        }
+
+        match self.kind.as_str() {
+            "Service" => self.service_line(t),
+            "Ingress" => {
+                // Ingress hosts.
+                if let Some(v) = t.strip_prefix("host: ") {
+                    push_unique(&mut self.ingress_hosts, v);
+                }
+                if let Some(v) = t.strip_prefix("- host: ") {
+                    push_unique(&mut self.ingress_hosts, v);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn service_line(&mut self, t: &str) {
+        // Service type — must be a Service AND must be the `spec.type` not
+        // `metadata.type` (no such thing in standard k8s, so safe heuristic).
+        if self.service_type.is_none() {
+            self.service_type = t.strip_prefix("type: ").map(|v| v.trim().to_string());
+        }
+
+        // Ports.
+        if let Some(v) = t.strip_prefix("port: ") {
+            push_unique(&mut self.ports, v);
+        }
+        if let Some(v) = t.strip_prefix("- port: ") {
+            push_unique(&mut self.ports, v);
+        }
+    }
+}
+
 fn parse_resource(doc: &str) -> Option<Resource> {
     let mut r = Resource::default();
-    let mut in_metadata = false;
-    let mut in_data = false;
+    let mut sections = DocSections::default();
 
     for raw in doc.lines() {
         let line = raw.trim_end();
@@ -100,137 +226,27 @@ fn parse_resource(doc: &str) -> Option<Resource> {
         let t = line.trim_start();
         let indent = line.len() - t.len();
 
-        // Column-0 keys are top-level keys for this doc.
-        if indent == 0 {
-            if let Some(v) = t.strip_prefix("apiVersion: ") {
-                r.api_version = v.trim().to_string();
-                continue;
-            }
-            if let Some(v) = t.strip_prefix("apiVersion:") {
-                r.api_version = v.trim().to_string();
-                continue;
-            }
-            if let Some(v) = t.strip_prefix("kind: ") {
-                r.kind = v.trim().to_string();
-                continue;
-            }
-            if let Some(v) = t.strip_prefix("kind:") {
-                r.kind = v.trim().to_string();
-                continue;
-            }
-            // Section toggles.
-            if t == "metadata:" || t.starts_with("metadata:") {
-                in_metadata = true;
-                in_data = false;
-                continue;
-            }
-            if t == "data:" || t == "stringData:" {
-                in_data = true;
-                in_metadata = false;
-                continue;
-            }
-            // Any other column-0 key terminates active sections.
-            in_metadata = false;
-            in_data = false;
+        if indent == 0 && r.top_level_key(t, &mut sections) {
+            continue;
         }
 
-        // metadata sub-keys at indent 2.
-        if in_metadata && indent <= 4 {
-            if let Some(v) = t.strip_prefix("name: ") {
-                if r.name.is_empty() {
-                    r.name = v.trim().to_string();
-                }
-            } else if let Some(v) = t.strip_prefix("namespace: ") {
-                if r.namespace.is_empty() {
-                    r.namespace = v.trim().to_string();
-                }
-            }
+        if sections.in_metadata && indent <= 4 {
+            r.metadata_line(t);
         }
 
-        // ConfigMap / Secret data block: keys live at indent 2 (single-block
-        // YAML) and have the `key: value` or `key: |` shape.
-        if in_data && indent == 2 {
-            if let Some((key_raw, _)) = t.split_once(':') {
-                let key = key_raw.trim().to_string();
-                if !key.is_empty()
-                    && !r.data_keys.contains(&key)
-                    && r.data_keys.len() < KEYS_CAP_PER_CONFIGMAP
-                {
-                    r.data_keys.push(key);
-                }
-            }
+        if sections.in_data && indent == 2 {
+            r.data_key_line(t);
         }
 
         // Once inside a `data:` block, every further line is part of a
         // string VALUE — even an indented `replicas: 99` is just text inside
         // a ConfigMap entry, not a structural field of THIS resource. Skip
         // the per-field extractions that follow.
-        if in_data {
+        if sections.in_data {
             continue;
         }
 
-        // Container images: any line matching `image: …` regardless of nesting.
-        if let Some(v) = t.strip_prefix("image: ") {
-            if r.images.len() < IMAGES_CAP_PER_RESOURCE {
-                r.images.push(v.trim().to_string());
-            }
-        } else if let Some(v) = t.strip_prefix("- image: ") {
-            if r.images.len() < IMAGES_CAP_PER_RESOURCE {
-                r.images.push(v.trim().to_string());
-            }
-        }
-
-        // Replicas — gated by kind to avoid picking up `replicas: …` text
-        // accidentally present in a ConfigMap value (we already skip when
-        // in_data, but a Secret might use stringData or non-standard layouts).
-        if matches!(
-            r.kind.as_str(),
-            "Deployment" | "StatefulSet" | "ReplicaSet" | "ReplicationController"
-        ) {
-            if let Some(v) = t.strip_prefix("replicas: ") {
-                if r.replicas.is_none() {
-                    r.replicas = Some(v.trim().to_string());
-                }
-            }
-        }
-
-        // Service type — must be a Service AND must be the `spec.type` not
-        // `metadata.type` (no such thing in standard k8s, so safe heuristic).
-        if r.kind == "Service" {
-            if let Some(v) = t.strip_prefix("type: ") {
-                if r.service_type.is_none() {
-                    r.service_type = Some(v.trim().to_string());
-                }
-            }
-        }
-
-        // Ports.
-        if r.kind == "Service" {
-            if let Some(v) = t.strip_prefix("port: ") {
-                if !r.ports.iter().any(|p| p == v.trim()) {
-                    r.ports.push(v.trim().to_string());
-                }
-            }
-            if let Some(v) = t.strip_prefix("- port: ") {
-                if !r.ports.iter().any(|p| p == v.trim()) {
-                    r.ports.push(v.trim().to_string());
-                }
-            }
-        }
-
-        // Ingress hosts.
-        if r.kind == "Ingress" {
-            if let Some(v) = t.strip_prefix("host: ") {
-                if !r.ingress_hosts.iter().any(|h| h == v.trim()) {
-                    r.ingress_hosts.push(v.trim().to_string());
-                }
-            }
-            if let Some(v) = t.strip_prefix("- host: ") {
-                if !r.ingress_hosts.iter().any(|h| h == v.trim()) {
-                    r.ingress_hosts.push(v.trim().to_string());
-                }
-            }
-        }
+        r.field_line(t);
     }
 
     if r.api_version.is_empty() || r.kind.is_empty() {

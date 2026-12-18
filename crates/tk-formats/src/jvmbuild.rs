@@ -152,6 +152,53 @@ fn reactor_row(line: &str) -> Option<(String, &'static str)> {
     Some((name.trim().to_string(), st))
 }
 
+fn render_maven_modules(out: &mut String, module_names: &[String], reactor: &[(String, &str)]) {
+    if module_names.is_empty() {
+        return;
+    }
+    let _ = write!(out, "\nmodules ({}):\n", module_names.len());
+    // The Reactor Summary says WHICH module failed and which were skipped
+    // behind it; a cap on names taken in build order dropped the 25th
+    // module's FAILURE with the 24 successes. Every non-SUCCESS row stays.
+    let status = |m: &str| {
+        reactor
+            .iter()
+            .find(|(n, _)| {
+                m == n
+                    || m.strip_prefix(n.as_str())
+                        .is_some_and(|r| r.starts_with(' '))
+            })
+            .map(|(_, s)| *s)
+    };
+    let mut shown_ok = 0usize;
+    for m in module_names {
+        match status(m) {
+            Some(st) if st != "SUCCESS" => {
+                let _ = writeln!(out, "  {m}  {st}");
+            }
+            _ if shown_ok < 20 => {
+                shown_ok += 1;
+                out.push_str("  ");
+                out.push_str(m);
+                out.push('\n');
+            }
+            _ => {}
+        }
+    }
+    let shown = shown_ok
+        + module_names
+            .iter()
+            .filter(|m| status(m).is_some_and(|s| s != "SUCCESS"))
+            .count();
+    if module_names.len() > shown {
+        let _ = writeln!(
+            out,
+            "  … {} more module(s) elided",
+            module_names.len() - shown
+        );
+    }
+}
+
 fn compact_maven(text: &str) -> String {
     let mut errors: Vec<String> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
@@ -180,13 +227,9 @@ fn compact_maven(text: &str) -> String {
             }
         }
         if build_status.is_none() {
-            if line.contains("BUILD SUCCESS") {
-                build_status = Some("BUILD SUCCESS");
-            } else if line.contains("BUILD FAILURE") {
-                build_status = Some("BUILD FAILURE");
-            } else if line.contains("BUILD ABORTED") {
-                build_status = Some("BUILD ABORTED");
-            }
+            build_status = ["BUILD SUCCESS", "BUILD FAILURE", "BUILD ABORTED"]
+                .into_iter()
+                .find(|s| line.contains(s));
         }
         if total_time.is_none() && line.contains("Total time:") {
             total_time = Some(line.to_string());
@@ -226,49 +269,7 @@ fn compact_maven(text: &str) -> String {
             out.push('\n');
         }
     }
-    if !module_names.is_empty() {
-        let _ = write!(out, "\nmodules ({}):\n", module_names.len());
-        // The Reactor Summary says WHICH module failed and which were skipped
-        // behind it; a cap on names taken in build order dropped the 25th
-        // module's FAILURE with the 24 successes. Every non-SUCCESS row stays.
-        let status = |m: &str| {
-            reactor
-                .iter()
-                .find(|(n, _)| {
-                    m == n
-                        || m.strip_prefix(n.as_str())
-                            .is_some_and(|r| r.starts_with(' '))
-                })
-                .map(|(_, s)| *s)
-        };
-        let mut shown_ok = 0usize;
-        for m in &module_names {
-            match status(m) {
-                Some(st) if st != "SUCCESS" => {
-                    let _ = writeln!(out, "  {m}  {st}");
-                }
-                _ if shown_ok < 20 => {
-                    shown_ok += 1;
-                    out.push_str("  ");
-                    out.push_str(m);
-                    out.push('\n');
-                }
-                _ => {}
-            }
-        }
-        let shown = shown_ok
-            + module_names
-                .iter()
-                .filter(|m| status(m).is_some_and(|s| s != "SUCCESS"))
-                .count();
-        if module_names.len() > shown {
-            let _ = writeln!(
-                out,
-                "  … {} more module(s) elided",
-                module_names.len() - shown
-            );
-        }
-    }
+    render_maven_modules(&mut out, &module_names, &reactor);
     if !test_summaries.is_empty() {
         let _ = write!(out, "\ntest summaries ({}):\n", test_summaries.len());
         for t in test_summaries.iter().take(50) {
@@ -292,6 +293,37 @@ fn compact_maven(text: &str) -> String {
         "warning line(s)",
     );
     out.trim_end().to_string()
+}
+
+/// Record the identifying payload of one `> Task :` line (`rest` is what
+/// follows the prefix).
+fn record_gradle_task(rest: &str, module_names: &mut Vec<String>, task_names: &mut Vec<String>) {
+    match rest.split_once(':') {
+        Some((project, _)) if !project.trim().is_empty() => {
+            let project = project.trim();
+            if !module_names.iter().any(|m| m == project) {
+                module_names.push(project.to_string());
+            }
+        }
+        // A SINGLE-project build has no project segment at all —
+        // `> Task :compileKotlin`, not `> Task :app:compileKotlin`
+        // — and that is the common case. There the TASK is the
+        // identifying payload, so it takes the same block. Without
+        // this the summary is one status line naming nothing, and
+        // the floor correctly refuses it and hands back the raw
+        // log: safe, and 760 tokens where 60 would do.
+        _ => {
+            let task = rest
+                .split_whitespace()
+                .next()
+                .unwrap_or("")
+                .trim_end_matches(':')
+                .trim();
+            if !task.is_empty() && !task_names.iter().any(|t| t == task) {
+                task_names.push(task.to_string());
+            }
+        }
+    }
 }
 
 fn compact_gradle(text: &str) -> String {
@@ -321,43 +353,16 @@ fn compact_gradle(text: &str) -> String {
             // on and no disclosure that thirty-three task lines went away.
             // One rule, two arms, and only one of them had it.
             if let Some(rest) = line.strip_prefix("> Task :") {
-                match rest.split_once(':') {
-                    Some((project, _)) if !project.trim().is_empty() => {
-                        let project = project.trim();
-                        if !module_names.iter().any(|m| m == project) {
-                            module_names.push(project.to_string());
-                        }
-                    }
-                    // A SINGLE-project build has no project segment at all —
-                    // `> Task :compileKotlin`, not `> Task :app:compileKotlin`
-                    // — and that is the common case. There the TASK is the
-                    // identifying payload, so it takes the same block. Without
-                    // this the summary is one status line naming nothing, and
-                    // the floor correctly refuses it and hands back the raw
-                    // log: safe, and 760 tokens where 60 would do.
-                    _ => {
-                        let task = rest
-                            .split_whitespace()
-                            .next()
-                            .unwrap_or("")
-                            .trim_end_matches(':')
-                            .trim();
-                        if !task.is_empty() && !task_names.iter().any(|t| t == task) {
-                            task_names.push(task.to_string());
-                        }
-                    }
-                }
+                record_gradle_task(rest, &mut module_names, &mut task_names);
             }
             if line.contains(" FAILED") {
                 failing_tasks.push(line.to_string());
             }
         }
         if build_status.is_none() {
-            if line.contains("BUILD SUCCESSFUL") {
-                build_status = Some("BUILD SUCCESSFUL");
-            } else if line.contains("BUILD FAILED") {
-                build_status = Some("BUILD FAILED");
-            }
+            build_status = ["BUILD SUCCESSFUL", "BUILD FAILED"]
+                .into_iter()
+                .find(|s| line.contains(s));
         }
         if line.contains(" actionable task") {
             actionable_summary = Some(line.to_string());

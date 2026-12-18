@@ -42,57 +42,14 @@ function readPage(html, targetUrl) {
   });
 
   var win = shim.window;
-  var BUILTINS = ['Object', 'Array', 'Function', 'Boolean', 'Symbol', 'Error', 'TypeError', 'RangeError',
-    'SyntaxError', 'ReferenceError', 'EvalError', 'URIError', 'Number', 'Math', 'Date', 'String', 'RegExp',
-    'Map', 'Set', 'WeakMap', 'WeakSet', 'ArrayBuffer', 'DataView', 'Uint8Array', 'Int8Array', 'Int16Array',
-    'Uint16Array', 'Int32Array', 'Uint32Array', 'Float32Array', 'Float64Array', 'JSON', 'Promise',
-    'Reflect', 'Proxy', 'BigInt', 'parseInt', 'parseFloat', 'isNaN', 'isFinite', 'decodeURI',
-    'decodeURIComponent', 'encodeURI', 'encodeURIComponent', 'escape', 'unescape', 'NaN', 'Infinity', 'undefined'];
-  for (var i = 0; i < BUILTINS.length; i++) {
-    var b = BUILTINS[i];
-    if (!(b in win) && typeof globalThis[b] !== 'undefined') win[b] = globalThis[b];
-  }
-
-  var scope = new Proxy(win, {
-    has: function () { return true; },
-    get: function (t, p) {
-      if (typeof p === 'symbol') return p === Symbol.unscopables ? undefined : Reflect.get(t, p);
-      return p in t ? Reflect.get(t, p) : undefined;
-    },
-    set: function (t, p, v) { return Reflect.set(t, p, v); },
-  });
+  copyBuiltins(win);
+  var scope = makeWithScope(win);
 
   // Snapshot the pristine surface: anything the page adds is what we harvest.
   var baseline = Object.keys(win);
 
-  // --- execute inline scripts ---------------------------------------------
-  var ran = 0, failed = 0, errs = [];
-  var re = /<script([^>]*)>([\s\S]*?)<\/script>/g;
-  var m;
-  while ((m = re.exec(html)) !== null) {
-    var attrs = m[1];
-    if (/\bsrc\s*=/.test(attrs)) continue;
-    // JSON-typed script tags are data, not code — feed them straight in
-    var typeM = /\btype\s*=\s*["']?([^"'\s>]+)/.exec(attrs);
-    var type = typeM ? typeM[1].toLowerCase() : '';
-    var src = m[2];
-    if (!src || !src.replace(/\s/g, '')) continue;
-    if (type && type.indexOf('json') >= 0) {
-      try { win['__jsonScript' + ran] = JSON.parse(src); ran++; } catch (e) { failed++; }
-      continue;
-    }
-    if (type && type !== 'text/javascript' && type !== 'application/javascript' && type !== 'module') continue;
-    try {
-      new Function('__scope__', 'with(__scope__){' + src + '\n}')(scope);
-      ran++;
-    } catch (e) {
-      failed++;
-      // Keep the distinct reasons: a script that dies takes its slice of page
-      // state with it, and the message names the shim gap that caused it.
-      var msg = String((e && e.message) || e).slice(0, 120);
-      if (errs.indexOf(msg) < 0 && errs.length < 12) errs.push(msg);
-    }
-  }
+  var run = runInlineScripts(html, win, scope);
+  var ran = run.ran, failed = run.failed, errs = run.errs;
 
   shim.fire('DOMContentLoaded');
   shim.document.readyState = 'complete';
@@ -125,4 +82,61 @@ function readPage(html, targetUrl) {
 function parseUrl(url) {
   var m = /^https?:\/\/([^\/?#]+)([^?#]*)(\?[^#]*)?/.exec(url) || [];
   return { host: m[1] || '', pathname: m[2] || '/', search: m[3] || '' };
+}
+
+var BUILTINS = ['Object', 'Array', 'Function', 'Boolean', 'Symbol', 'Error', 'TypeError', 'RangeError',
+  'SyntaxError', 'ReferenceError', 'EvalError', 'URIError', 'Number', 'Math', 'Date', 'String', 'RegExp',
+  'Map', 'Set', 'WeakMap', 'WeakSet', 'ArrayBuffer', 'DataView', 'Uint8Array', 'Int8Array', 'Int16Array',
+  'Uint16Array', 'Int32Array', 'Uint32Array', 'Float32Array', 'Float64Array', 'JSON', 'Promise',
+  'Reflect', 'Proxy', 'BigInt', 'parseInt', 'parseFloat', 'isNaN', 'isFinite', 'decodeURI',
+  'decodeURIComponent', 'encodeURI', 'encodeURIComponent', 'escape', 'unescape', 'NaN', 'Infinity', 'undefined'];
+
+function copyBuiltins(win) {
+  for (var i = 0; i < BUILTINS.length; i++) {
+    var b = BUILTINS[i];
+    if (!(b in win) && typeof globalThis[b] !== 'undefined') win[b] = globalThis[b];
+  }
+}
+
+function makeWithScope(win) {
+  return new Proxy(win, {
+    has: function () { return true; },
+    get: function (t, p) {
+      if (typeof p === 'symbol') return p === Symbol.unscopables ? undefined : Reflect.get(t, p);
+      return p in t ? Reflect.get(t, p) : undefined;
+    },
+    set: function (t, p, v) { return Reflect.set(t, p, v); },
+  });
+}
+
+// --- execute inline scripts ---------------------------------------------
+function runInlineScripts(html, win, scope) {
+  var run = { ran: 0, failed: 0, errs: [] };
+  var re = /<script([^>]*)>([\s\S]*?)<\/script>/g;
+  var m;
+  while ((m = re.exec(html)) !== null) runOneScript(m[1], m[2], win, scope, run);
+  return run;
+}
+
+function runOneScript(attrs, src, win, scope, run) {
+  if (/\bsrc\s*=/.test(attrs)) return;
+  // JSON-typed script tags are data, not code — feed them straight in
+  var typeM = /\btype\s*=\s*["']?([^"'\s>]+)/.exec(attrs);
+  var type = typeM ? typeM[1].toLowerCase() : '';
+  if (!src || !src.replace(/\s/g, '')) return;
+  if (type && type.indexOf('json') >= 0) {
+    try { win['__jsonScript' + run.ran] = JSON.parse(src); run.ran++; } catch (e) { run.failed++; }
+    return;
+  }
+  if (type && type !== 'text/javascript' && type !== 'application/javascript' && type !== 'module') return;
+  try {
+    new Function('__scope__', 'with(__scope__){' + src + '\n}')(scope);
+    run.ran++;
+  } catch (e) {
+    run.failed++;
+    // Keep the distinct reasons: a script that dies takes its slice of page
+    // state with it, and the message names the shim gap that caused it.
+    var msg = String((e && e.message) || e).slice(0, 120);
+    if (run.errs.indexOf(msg) < 0 && run.errs.length < 12) run.errs.push(msg);
+  }
 }

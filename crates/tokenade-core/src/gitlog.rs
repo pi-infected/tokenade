@@ -100,32 +100,11 @@ pub fn compact(text: &str) -> String {
 
     for line in text.lines() {
         if is_commit_header(line) {
-            if let Some(c) = current.take() {
-                commits.push(c);
-            }
-            let hash: String = line[7..]
-                .split_whitespace()
-                .next()
-                .unwrap_or("")
-                .chars()
-                .take(12)
-                .collect();
-            current = Some(Commit {
-                hash,
-                author: String::new(),
-                date: String::new(),
-                subject: String::new(),
-                files_changed: None,
-                insertions: None,
-                deletions: None,
-                is_merge: false,
-                files: Vec::new(),
-                files_seen: 0,
-            });
+            commits.extend(current.take());
+            current = Some(Commit::from_header(line));
             subject_found = false;
             continue;
         }
-
         let Some(c) = current.as_mut() else {
             // Before the first `commit` header: another command's output
             // (`git status; git log …`) — keep instead of dropping.
@@ -134,121 +113,197 @@ pub fn compact(text: &str) -> String {
             }
             continue;
         };
+        if c.meta_line(line) {
+            continue;
+        }
+        // Subject: first non-blank indented (4-space) line in body.
+        if !subject_found && c.subject_line(line) {
+            subject_found = true;
+            continue;
+        }
+        if c.stat_line(line) {
+            continue;
+        }
+        if is_foreign(line) {
+            unmatched.push(line.to_string());
+        }
+    }
+    commits.extend(current.take());
+    render(&commits, &unmatched)
+}
 
+impl Commit {
+    fn from_header(line: &str) -> Self {
+        let hash: String = line[7..]
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .chars()
+            .take(12)
+            .collect();
+        Commit {
+            hash,
+            author: String::new(),
+            date: String::new(),
+            subject: String::new(),
+            files_changed: None,
+            insertions: None,
+            deletions: None,
+            is_merge: false,
+            files: Vec::new(),
+            files_seen: 0,
+        }
+    }
+
+    /// `Author:`, `Date:`, `Merge:` and the `fuller` dates. True when consumed.
+    fn meta_line(&mut self, line: &str) -> bool {
         if let Some(rest) = line.strip_prefix("Author: ") {
             let mut author = rest.trim().to_string();
             // Strip email part to keep the row narrow.
             if let Some(idx) = author.find(" <") {
                 author.truncate(idx);
             }
-            c.author = author;
-            continue;
+            self.author = author;
+            return true;
         }
         if let Some(rest) = line.strip_prefix("Date:") {
-            c.date = rest.trim().to_string();
-            continue;
+            self.date = rest.trim().to_string();
+            return true;
         }
         if line.starts_with("Merge: ") {
-            c.is_merge = true;
-            continue;
+            self.is_merge = true;
+            return true;
         }
-        if line.starts_with("CommitDate:") || line.starts_with("AuthorDate:") {
-            // `git log --pretty=fuller` emits both — we don't separately
-            // track them.
-            continue;
-        }
+        // `git log --pretty=fuller` emits both — we don't separately
+        // track them.
+        line.starts_with("CommitDate:") || line.starts_with("AuthorDate:")
+    }
 
-        // Subject: first non-blank indented (4-space) line in body.
-        if !subject_found {
-            if let Some(rest) = line.strip_prefix("    ") {
-                let s = rest.trim();
-                if !s.is_empty() {
-                    let mut subject = s.to_string();
-                    if subject.chars().count() > SUBJECT_CHARS_CAP {
-                        // Char-boundary-safe truncation: find the byte
-                        // index of the (cap+1)-th char.
-                        let end = subject
-                            .char_indices()
-                            .nth(SUBJECT_CHARS_CAP)
-                            .map(|(i, _)| i)
-                            .unwrap_or(subject.len());
-                        subject.truncate(end);
-                        subject.push('…');
-                    }
-                    c.subject = subject;
-                    subject_found = true;
-                    continue;
-                }
-            }
+    /// A non-blank 4-space-indented line becomes the subject. True when taken.
+    fn subject_line(&mut self, line: &str) -> bool {
+        let Some(s) = line.strip_prefix("    ").map(str::trim) else {
+            return false;
+        };
+        if s.is_empty() {
+            return false;
         }
+        let mut subject = s.to_string();
+        if subject.chars().count() > SUBJECT_CHARS_CAP {
+            // Char-boundary-safe truncation: find the byte
+            // index of the (cap+1)-th char.
+            let end = subject
+                .char_indices()
+                .nth(SUBJECT_CHARS_CAP)
+                .map(|(i, _)| i)
+                .unwrap_or(subject.len());
+            subject.truncate(end);
+            subject.push('…');
+        }
+        self.subject = subject;
+        true
+    }
 
+    /// A `--stat` summary or per-file line. True when consumed.
+    fn stat_line(&mut self, line: &str) -> bool {
         // `--stat` summary line: ` N files changed, M insertions(+), K deletions(-)`.
         if line.starts_with(' ') && line.contains("file") && line.contains("changed") {
             let s = line.trim();
             // Parse leading integer from any of the three substrings.
             if let Some(n) = leading_int_before(s, " file") {
-                c.files_changed = Some(n);
+                self.files_changed = Some(n);
             }
             if let Some(n) = leading_int_before(s, " insertion") {
-                c.insertions = Some(n);
+                self.insertions = Some(n);
             }
             if let Some(n) = leading_int_before(s, " deletion") {
-                c.deletions = Some(n);
+                self.deletions = Some(n);
             }
-            continue;
+            return true;
         }
-
         // Per-file `--stat` line: ` <path> | <n> <bars>` or ` <path> | Bin …`.
         // Single-space indent (body is 4-space) + a ` | ` whose right side
         // starts with a digit or `Bin`. We keep the *name*, drop the bars.
-        if line.starts_with(' ') && !line.starts_with("    ") {
-            if let Some(bar) = line.find(" | ") {
-                let fname = line[..bar].trim();
-                let after = line[bar + 3..].trim_start();
-                let is_stat =
-                    after.starts_with(|ch: char| ch.is_ascii_digit()) || after.starts_with("Bin");
-                if !fname.is_empty() && is_stat {
-                    c.files_seen += 1;
-                    if c.files.len() < FILES_PER_COMMIT {
-                        c.files.push(fname.to_string());
-                    }
-                    continue;
-                }
+        if !line.starts_with(' ') || line.starts_with("    ") {
+            return false;
+        }
+        let Some(bar) = line.find(" | ") else {
+            return false;
+        };
+        let fname = line[..bar].trim();
+        let after = line[bar + 3..].trim_start();
+        let is_stat = after.starts_with(|ch: char| ch.is_ascii_digit()) || after.starts_with("Bin");
+        if fname.is_empty() || !is_stat {
+            return false;
+        }
+        self.files_seen += 1;
+        if self.files.len() < FILES_PER_COMMIT {
+            self.files.push(fname.to_string());
+        }
+        true
+    }
+
+    /// The commit's row in the list.
+    fn row(&self) -> String {
+        let short_date = short_date(&self.date);
+        let merge_marker = if self.is_merge { " (merge)" } else { "" };
+        let stat = match (self.files_changed, self.insertions, self.deletions) {
+            (Some(n), i, d) => {
+                let i = i.unwrap_or(0);
+                let d = d.unwrap_or(0);
+                format!(" ({n} file{}, +{i} -{d})", plural(n))
             }
-        }
-
-        // Commit BODY text (4-space indented) and diff/-p content (diff/
-        // index/@@/+/-/… shapes) are the compaction target — dropped as
-        // before. An UNINDENTED line matching neither is the next command's
-        // output (`git log -3; git status`) — keep it.
-        let is_diff_shape = line.starts_with("diff --git")
-            || line.starts_with("index ")
-            || line.starts_with("@@")
-            || line.starts_with('+')
-            || line.starts_with('-')
-            || line.starts_with("new file mode")
-            || line.starts_with("deleted file mode")
-            || line.starts_with("similarity index")
-            || line.starts_with("rename ")
-            || line.starts_with("Binary files ")
-            || line.starts_with("\\ No newline");
-        let is_body = line.starts_with("    ") || line.trim().is_empty();
-        if !is_diff_shape && !is_body {
-            unmatched.push(line.to_string());
-        }
+            _ => String::new(),
+        };
+        let subj = if self.subject.is_empty() {
+            "(no message)"
+        } else {
+            &self.subject
+        };
+        let files = if self.files.is_empty() {
+            String::new()
+        } else {
+            let extra = self.files_seen.saturating_sub(self.files.len());
+            let more = if extra > 0 {
+                format!(" +{extra} more")
+            } else {
+                String::new()
+            };
+            format!("  files: {}{more}", self.files.join(", "))
+        };
+        format!(
+            "  {} [{}] {}  {}{}{}{}",
+            self.hash, self.author, short_date, subj, merge_marker, stat, files
+        )
     }
+}
 
-    if let Some(c) = current.take() {
-        commits.push(c);
-    }
+/// Commit BODY text (4-space indented) and diff/-p content (diff/
+/// index/@@/+/-/… shapes) are the compaction target — dropped as
+/// before. An UNINDENTED line matching neither is the next command's
+/// output (`git log -3; git status`) — keep it.
+fn is_foreign(line: &str) -> bool {
+    let is_diff_shape = line.starts_with("diff --git")
+        || line.starts_with("index ")
+        || line.starts_with("@@")
+        || line.starts_with('+')
+        || line.starts_with('-')
+        || line.starts_with("new file mode")
+        || line.starts_with("deleted file mode")
+        || line.starts_with("similarity index")
+        || line.starts_with("rename ")
+        || line.starts_with("Binary files ")
+        || line.starts_with("\\ No newline");
+    let is_body = line.starts_with("    ") || line.trim().is_empty();
+    !is_diff_shape && !is_body
+}
 
+fn render(commits: &[Commit], unmatched: &[String]) -> String {
     let total = commits.len();
-    let mut authors: HashSet<&str> = HashSet::new();
-    for c in &commits {
-        if !c.author.is_empty() {
-            authors.insert(c.author.as_str());
-        }
-    }
+    let authors: HashSet<&str> = commits
+        .iter()
+        .filter(|c| !c.author.is_empty())
+        .map(|c| c.author.as_str())
+        .collect();
     let merges = commits.iter().filter(|c| c.is_merge).count();
 
     let mut out = String::with_capacity(4096);
@@ -264,37 +319,7 @@ pub fn compact(text: &str) -> String {
     if !commits.is_empty() {
         out.push_str("\ncommits:\n");
         for c in commits.iter().take(COMMITS_CAP) {
-            let short_date = short_date(&c.date);
-            let merge_marker = if c.is_merge { " (merge)" } else { "" };
-            let stat = match (c.files_changed, c.insertions, c.deletions) {
-                (Some(n), i, d) => {
-                    let i = i.unwrap_or(0);
-                    let d = d.unwrap_or(0);
-                    format!(" ({n} file{}, +{i} -{d})", plural(n))
-                }
-                _ => String::new(),
-            };
-            let subj = if c.subject.is_empty() {
-                "(no message)"
-            } else {
-                &c.subject
-            };
-            let files = if c.files.is_empty() {
-                String::new()
-            } else {
-                let extra = c.files_seen.saturating_sub(c.files.len());
-                let more = if extra > 0 {
-                    format!(" +{extra} more")
-                } else {
-                    String::new()
-                };
-                format!("  files: {}{more}", c.files.join(", "))
-            };
-            let _ = writeln!(
-                out,
-                "  {} [{}] {}  {}{}{}{}",
-                c.hash, c.author, short_date, subj, merge_marker, stat, files
-            );
+            let _ = writeln!(out, "{}", c.row());
         }
         if total > COMMITS_CAP {
             let _ = writeln!(out, "  … {} more commit(s) elided", total - COMMITS_CAP);
@@ -559,5 +584,27 @@ Date:   Sat Jan 13 12:34:56 2024 +0100
         let out = compact(s);
         assert!(out.contains("(no message)"));
         assert!(out.contains("Has a message"));
+    }
+
+    /// Foreign lines before the first header and after the log survive;
+    /// fuller dates, body and diff lines do not; a long subject is cut at
+    /// the cap; a binary `--stat` line keeps its name.
+    #[test]
+    fn keeps_foreign_lines_truncates_subject_and_reads_binary_stat() {
+        let long = "x".repeat(SUBJECT_CHARS_CAP + 5);
+        let s = format!(
+            "On branch main\ncommit abc1234567890\nAuthor: a <a@b>\nAuthorDate: never\nDate: Mon Jan 1 10:00:00 2024 +0000\n\n    {long}\n    body text\n\n img.png | Bin 0 -> 12 bytes\n 1 file changed\ndiff --git a/x b/x\n+added\ncommit def4567890abc\nAuthor: b <b@c>\nDate: Mon Jan 1 11:00:00 2024 +0000\n\n    second\ntrailing output\n"
+        );
+        let out = compact(&s);
+        let cut = format!("{}…", "x".repeat(SUBJECT_CHARS_CAP));
+        assert!(out.contains(&cut) && !out.contains(&long), "{out}");
+        assert!(out.contains("(1 file, +0 -0)  files: img.png"), "{out}");
+        assert!(
+            out.contains("On branch main") && out.contains("trailing output"),
+            "{out}"
+        );
+        for gone in ["never", "body text", "+added", "diff --git"] {
+            assert!(!out.contains(gone), "{gone}: {out}");
+        }
     }
 }

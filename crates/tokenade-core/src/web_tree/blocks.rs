@@ -6,7 +6,6 @@
 
 use super::*;
 
-/// Walk a node in block context, appending markdown to `out`.
 /// The last non-empty line of `out` opens with a list marker (`- `, `N. `).
 fn last_line_is_a_list_item(out: &str) -> bool {
     let Some(line) = out.trim_end_matches('\n').rsplit('\n').next() else {
@@ -17,6 +16,7 @@ fn last_line_is_a_list_item(out: &str) -> bool {
     body.starts_with("- ") || (digits > 0 && body[digits..].starts_with(". "))
 }
 
+/// Walk a node in block context, appending markdown to `out`.
 pub(super) fn block(n: NodeRef<Node>, out: &mut String, depth: usize) {
     // `depth` is LIST-NESTING depth (indentation), not recursion depth — it only
     // advances through `list_item`, so it cannot bound this walk. See
@@ -38,294 +38,300 @@ pub(super) fn block(n: NodeRef<Node>, out: &mut String, depth: usize) {
             out.push_str(&text);
         }
         Node::Element(e) => {
-            let name = e.name();
-            // Recover content from elements the drop list would otherwise eat.
-            if name == "svg" {
-                if let Some(m) = mermaid_fence(n) {
-                    out.push_str(&m);
-                } else if let Some(m) = svg_illustration(n) {
-                    out.push_str(&m);
-                    out.push('\n');
-                }
-                return;
-            }
-            if name == "iframe" {
-                if let Some(v) = video_link(n) {
-                    out.push_str(&v);
-                }
-                return;
-            }
-            if dropped_at(n, name) {
-                return;
-            }
-            if is_dup_drop(n) {
-                return;
-            }
-            if is_boilerplate(n) {
-                // Render what the unskipped walk WOULD have emitted here and
-                // keep only its size: the misfire guard needs `full_vis`, not
-                // the full string, so this replaces a whole second traversal
-                // (F2). Skipping is off inside, exactly as in the full walk,
-                // so nested boilerplate is counted the same way.
-                let mut dropped = String::new();
-                SKIP_BOILERPLATE.with(|c| c.set(false));
-                block(n, &mut dropped, depth);
-                SKIP_BOILERPLATE.with(|c| c.set(true));
-                SKIPPED_VIS.with(|c| c.set(c.get() + vis_len(&dropped)));
-                return;
-            }
-            // **A region that DECLARES itself a heading is one.** ARIA sets
-            // the equivalence `role="heading"` + `aria-level` ≡ `<hN>`, as it
-            // does for `role="navigation"` ≡ `<nav>`. Accordion components
-            // write their label in a `<button>` wrapped in that role: the
-            // button is discarded and the label went with it, leaving the
-            // panel open on nothing.
-            if let Some(level) = declares_itself_a_heading(n) {
-                let text = collapse_ws(&subtree_text(n));
-                let text = escape_atx_openers(text.trim());
-                if !text.is_empty() {
-                    out.push_str(&format!("\n\n{} {}\n\n", "#".repeat(level), text));
-                }
-                return;
-            }
-            match name {
-                "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
-                    let level = name[1..].parse::<usize>().unwrap_or(1);
-                    let text = inline(n);
-                    let text = text.trim();
-                    if !text.is_empty() {
-                        out.push_str(&format!("\n\n{} {}\n\n", "#".repeat(level), text));
-                    }
-                }
-                // A paragraph is prose, but nothing stops its text from opening
-                // with CommonMark's own heading marker, and `markdown::outline`
-                // reads a `#` line as the document's structure. `<p># systemctl
-                // daemon-reload</p>` — the Arch wiki's root prompt, 15 of them
-                // on that one page — becomes an H1 that RE-PARENTS everything
-                // after it: measured on a 12-section page, the outline reported
-                // the real title as "(3 sections)" and opened a second
-                // top-level document holding the other 9. Escape per LINE,
-                // because a `<br>` puts several inside one paragraph, which is
-                // exactly the archwiki shape.
-                "p" => {
-                    let mut body = String::new();
-                    for c in n.children() {
-                        block(c, &mut body, depth);
-                    }
-                    out.push_str("\n\n");
-                    out.push_str(&escape_atx_openers(&body));
-                    out.push_str("\n\n");
-                }
-                // A `<figure>` whose `<img>` carried no `alt` emits NOTHING for
-                // the picture, so its `<figcaption>` is left standing alone and
-                // reads as the section's own prose. On
-                // en.wikipedia.org/wiki/Ada_Lovelace that is how "Sonnet titled
-                // The Rainbow in Lovelace's own hand" became the preview for
-                // `## Education`. Anchor the caption with a bare `[image]` so
-                // `markdown::outline` can pass over it like any other figure.
-                // Only when the alt produced no marker of its own — measured on
-                // five real pages, that is 6 and 7 anchors on two Wikipedia
-                // articles and ZERO on britannica, MDN and bbc.com, whose 27
-                // alt-less images carry no caption at all. The caption text is
-                // left verbatim: wrapping it instead is what a nested link in
-                // the caption breaks.
-                "figure" => {
-                    let mut inner = String::new();
-                    for c in n.children() {
-                        block(c, &mut inner, depth);
-                    }
-                    let inner = inner.trim();
-                    if !inner.is_empty() {
-                        out.push_str("\n\n");
-                        // …and only if the figure really carries a MEDIA,
-                        // named for what it is.
-                        // `<figure>` is the container of content DETACHED from
-                        // the flow of the text, not of an illustration: HTML
-                        // puts a list, a quote, a table, a listing in it.
-                        // MEASURED 2026-09-10 on the 39 pages: `rust_book`
-                        // carries five that are Rust code blocks and
-                        // `yahoofin` one that is a list of analyst
-                        // recommendations — six `[image]` claiming an
-                        // illustration the page does not have. The Guardian's
-                        // four figures all carry an `<img>` or an `<svg>` and
-                        // keep theirs.
-                        if !inner.contains("[image:") {
-                            if let Some(mark) = figure_marker(n) {
-                                out.push_str(mark);
-                                out.push('\n');
-                            }
-                        }
-                        out.push_str(inner);
-                        out.push_str("\n\n");
-                    }
-                }
-                "br" => out.push('\n'),
-                "hr" => out.push_str("\n\n"),
-                "ul" | "ol" => {
-                    let ordered = name == "ol";
-                    // **An ordered list does not always start at 1.** HTML says
-                    // so in two ways — `<ol start="7">` for the list and
-                    // `<li value="12">` for an item — and renumbering from 1
-                    // does not lose a number: it INVENTS one. An agent asked
-                    // for step 7 was reading step 1, on exactly the kind of
-                    // page where a procedure is split into pieces.
-                    let mut idx = attr(n, "start")
-                        .and_then(|v| v.trim().parse::<usize>().ok())
-                        .unwrap_or(1);
-                    list_items_into(n, out, depth, ordered, &mut idx);
-                    out.push('\n');
-                }
-                "li" => list_item(n, out, depth, false, 1),
-                "dl" => {
-                    for c in n.children() {
-                        block(c, out, depth);
-                    }
-                }
-                // `<summary>` is the LABEL of its `<details>`: the same thing as
-                // a `<dt>` for its `<dd>`, and the page renders it as the only
-                // visible line while the block is collapsed. Rendered as a
-                // paragraph, it became indistinguishable from the answer it
-                // announces, and a large page's OUTLINE carried none of its
-                // sections — on `pages/go_pkg`, 25 examples of which not one
-                // was named.
-                //
-                // A `<summary>` that ALREADY carries a heading keeps its own:
-                // prefixing a second one would render `#### ### Question`.
-                "summary"
-                    if !n.descendants().any(|d| {
-                        matches!(el_name(d), Some("h1" | "h2" | "h3" | "h4" | "h5" | "h6"))
-                    }) =>
-                {
-                    let t = inline(n);
-                    let t = t.trim();
-                    if !t.is_empty() {
-                        out.push_str(&format!("\n#### {t}\n"));
-                    }
-                }
-                "dt" => {
-                    let t = inline(n);
-                    let t = t.trim();
-                    if !t.is_empty() {
-                        out.push_str(&format!("\n#### {t}\n"));
-                    }
-                }
-                "dd" => {
-                    let t = inline_lines(n).join("\n");
-                    if !t.is_empty() {
-                        out.push_str(&format!("\n{t}\n"));
-                    }
-                }
-                "pre" => {
-                    let lang = fence_lang(n).unwrap_or_default();
-                    out.push_str(&code_fence(&pre_text(n), &lang));
-                }
-                "blockquote" => {
-                    let mut inner = String::new();
-                    for c in n.children() {
-                        block(c, &mut inner, depth);
-                    }
-                    out.push_str("\n\n");
-                    for line in inner.trim().lines() {
-                        out.push_str("> ");
-                        out.push_str(line);
-                        out.push('\n');
-                    }
-                    out.push('\n');
-                }
-                "table" if is_a_layout_table(n) => {
-                    // Not a table: its cells ARE the document. Recurse as
-                    // blocks, like the anchor that wraps a card.
-                    //
-                    // Boilerplate sorting is NOT suspended in there, and it
-                    // took a measurement to see it: a cell went through
-                    // `inline`, which does not consult `is_boilerplate`, so
-                    // rendering it as blocks suddenly subjects it to a sort it
-                    // has never seen. The suspension was written, then
-                    // REMOVED — on the corpus's 10 table pages it did not
-                    // change a byte, and the hand-built case
-                    // (`<div class="comment">` in a cell) is already caught by
-                    // the misfire guard, which falls back to the unsorted pass
-                    // as soon as the sort has eaten most of the page.
-                    out.push('\n');
-                    for c in n.children() {
-                        block(c, out, depth);
-                    }
-                    out.push('\n');
-                }
-                "table" => {
-                    out.push_str("\n\n");
-                    // **The caption says what the table IS.** `<caption>` is
-                    // the only place where a page names its table, and nothing
-                    // rendered it: `table_to_md` starts from the `<tr>`s, and
-                    // the caption is not one. A report or documentation page
-                    // thus delivered columns without a subject. It comes out
-                    // above, in italics, because that is what a markdown table
-                    // can carry — it has no caption of its own.
-                    if let Some(cap) = table_caption(n) {
-                        out.push_str(&format!("*{cap}*\n\n"));
-                    }
-                    out.push_str(&table_to_md(n));
-                    out.push_str("\n\n");
-                }
-                // An anchor that wraps block content (the whole card is a link,
-                // `<a><div><h3>Title</h3>…</a>`) must recurse as blocks or the
-                // nested heading is flattened into a link label and the page's
-                // section structure collapses. Inline anchors render inline.
-                "a" if has_block_descendant(n) => {
-                    let mut buf = String::new();
-                    for c in n.children() {
-                        block(c, &mut buf, depth);
-                    }
-                    // Keep the card's link on its heading (matches the regex
-                    // path's hoist_headings_out_of_links): a movie/product
-                    // listing's whole point is the per-item URLs.
-                    match attr(n, "href")
-                        .map(str::trim)
-                        .filter(|h| !h.is_empty() && !h.starts_with("javascript:"))
-                    {
-                        Some(href) => out.push_str(&linkify_first_heading(&buf, href)),
-                        None => out.push_str(&buf),
-                    }
-                }
-                // Inline elements appearing at block level: render inline.
-                // An UNKNOWN element is one of them — see `renders_inline_here`.
-                _ if renders_inline_here(name, n) => {
-                    // `inline` starts from a FRESH buffer, so the boundary an
-                    // empty element puts there cannot reach what precedes.
-                    // This is where `matchingdesks` was being fabricated.
-                    let piece = inline(n);
-                    if piece.is_empty() {
-                        if holds_only_whitespace(n) {
-                            push_break(out);
-                        }
-                    } else {
-                        // The SAME question as in the generic arm, and it has
-                        // to be asked again here for the same reason: `inline`
-                        // starts from a fresh buffer, so a boundary placed
-                        // inside cannot see what precedes. Two sibling
-                        // `<span>`s directly under a `<p>` go through here.
-                        if welds_a_token(out, &piece) && prev_sibling_is_an_element(n) {
-                            out.push(' ');
-                        }
-                        out.push_str(&piece);
-                    }
-                }
-                // Structural block containers: separate and recurse.
-                _ => {
-                    out.push('\n');
-                    for c in n.children() {
-                        block(c, out, depth);
-                    }
-                    out.push('\n');
-                }
+            if !consumed_before_its_name(n, e.name(), out, depth) {
+                element(n, e.name(), out, depth);
             }
         }
-        _ => {
-            for c in n.children() {
-                block(c, out, depth);
+        _ => children_into(n, out, depth),
+    }
+}
+
+/// Every child of `n`, walked as blocks into `out`.
+fn children_into(n: NodeRef<Node>, out: &mut String, depth: usize) {
+    for c in n.children() {
+        block(c, out, depth);
+    }
+}
+
+/// `n`'s children walked as blocks into a fresh buffer.
+fn children_block(n: NodeRef<Node>, depth: usize) -> String {
+    let mut buf = String::new();
+    children_into(n, &mut buf, depth);
+    buf
+}
+
+/// The elements settled before their name is read: recovered media, drops,
+/// boilerplate, declared headings. True when `n` is done with.
+fn consumed_before_its_name(n: NodeRef<Node>, name: &str, out: &mut String, depth: usize) -> bool {
+    // Recover content from elements the drop list would otherwise eat.
+    if name == "svg" {
+        if let Some(m) = mermaid_fence(n) {
+            out.push_str(&m);
+        } else if let Some(m) = svg_illustration(n) {
+            out.push_str(&m);
+            out.push('\n');
+        }
+        return true;
+    }
+    if name == "iframe" {
+        if let Some(v) = video_link(n) {
+            out.push_str(&v);
+        }
+        return true;
+    }
+    if dropped_at(n, name) || is_dup_drop(n) {
+        return true;
+    }
+    if is_boilerplate(n) {
+        // Render what the unskipped walk WOULD have emitted here and
+        // keep only its size: the misfire guard needs `full_vis`, not
+        // the full string, so this replaces a whole second traversal
+        // (F2). Skipping is off inside, exactly as in the full walk,
+        // so nested boilerplate is counted the same way.
+        let mut dropped = String::new();
+        SKIP_BOILERPLATE.with(|c| c.set(false));
+        block(n, &mut dropped, depth);
+        SKIP_BOILERPLATE.with(|c| c.set(true));
+        SKIPPED_VIS.with(|c| c.set(c.get() + vis_len(&dropped)));
+        return true;
+    }
+    // **A region that DECLARES itself a heading is one.** ARIA sets
+    // the equivalence `role="heading"` + `aria-level` ≡ `<hN>`, as it
+    // does for `role="navigation"` ≡ `<nav>`. Accordion components
+    // write their label in a `<button>` wrapped in that role: the
+    // button is discarded and the label went with it, leaving the
+    // panel open on nothing.
+    let Some(level) = declares_itself_a_heading(n) else {
+        return false;
+    };
+    let text = collapse_ws(&subtree_text(n));
+    let text = escape_atx_openers(text.trim());
+    if !text.is_empty() {
+        out.push_str(&format!("\n\n{} {}\n\n", "#".repeat(level), text));
+    }
+    true
+}
+
+/// `#### label` on its own line — a `<summary>` or a `<dt>`.
+fn label_heading(n: NodeRef<Node>, out: &mut String) {
+    let t = inline(n);
+    let t = t.trim();
+    if !t.is_empty() {
+        out.push_str(&format!("\n#### {t}\n"));
+    }
+}
+
+/// An element in block context, by its name.
+fn element(n: NodeRef<Node>, name: &str, out: &mut String, depth: usize) {
+    match name {
+        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
+            let level = name[1..].parse::<usize>().unwrap_or(1);
+            let text = inline(n);
+            let text = text.trim();
+            if !text.is_empty() {
+                out.push_str(&format!("\n\n{} {}\n\n", "#".repeat(level), text));
             }
+        }
+        // A paragraph is prose, but nothing stops its text from opening
+        // with CommonMark's own heading marker, and `markdown::outline`
+        // reads a `#` line as the document's structure. `<p># systemctl
+        // daemon-reload</p>` — the Arch wiki's root prompt, 15 of them
+        // on that one page — becomes an H1 that RE-PARENTS everything
+        // after it: measured on a 12-section page, the outline reported
+        // the real title as "(3 sections)" and opened a second
+        // top-level document holding the other 9. Escape per LINE,
+        // because a `<br>` puts several inside one paragraph, which is
+        // exactly the archwiki shape.
+        "p" => {
+            let body = children_block(n, depth);
+            out.push_str("\n\n");
+            out.push_str(&escape_atx_openers(&body));
+            out.push_str("\n\n");
+        }
+        "figure" => figure(n, out, depth),
+        "br" => out.push('\n'),
+        "hr" => out.push_str("\n\n"),
+        "ul" | "ol" => {
+            let ordered = name == "ol";
+            // **An ordered list does not always start at 1.** HTML says
+            // so in two ways — `<ol start="7">` for the list and
+            // `<li value="12">` for an item — and renumbering from 1
+            // does not lose a number: it INVENTS one. An agent asked
+            // for step 7 was reading step 1, on exactly the kind of
+            // page where a procedure is split into pieces.
+            let mut idx = attr(n, "start")
+                .and_then(|v| v.trim().parse::<usize>().ok())
+                .unwrap_or(1);
+            list_items_into(n, out, depth, ordered, &mut idx);
+            out.push('\n');
+        }
+        "li" => list_item(n, out, depth, false, 1),
+        "dl" => children_into(n, out, depth),
+        // `<summary>` is the LABEL of its `<details>`: the same thing as
+        // a `<dt>` for its `<dd>`, and the page renders it as the only
+        // visible line while the block is collapsed. Rendered as a
+        // paragraph, it became indistinguishable from the answer it
+        // announces, and a large page's OUTLINE carried none of its
+        // sections — on `pages/go_pkg`, 25 examples of which not one
+        // was named.
+        //
+        // A `<summary>` that ALREADY carries a heading keeps its own:
+        // prefixing a second one would render `#### ### Question`.
+        "summary"
+            if !n
+                .descendants()
+                .any(|d| matches!(el_name(d), Some("h1" | "h2" | "h3" | "h4" | "h5" | "h6"))) =>
+        {
+            label_heading(n, out)
+        }
+        "dt" => label_heading(n, out),
+        "dd" => {
+            let t = inline_lines(n).join("\n");
+            if !t.is_empty() {
+                out.push_str(&format!("\n{t}\n"));
+            }
+        }
+        "pre" => {
+            let lang = fence_lang(n).unwrap_or_default();
+            out.push_str(&code_fence(&pre_text(n), &lang));
+        }
+        "blockquote" => {
+            let inner = children_block(n, depth);
+            out.push_str("\n\n");
+            for line in inner.trim().lines() {
+                out.push_str("> ");
+                out.push_str(line);
+                out.push('\n');
+            }
+            out.push('\n');
+        }
+        "table" => table(n, out, depth),
+        // An anchor that wraps block content (the whole card is a link,
+        // `<a><div><h3>Title</h3>…</a>`) must recurse as blocks or the
+        // nested heading is flattened into a link label and the page's
+        // section structure collapses. Inline anchors render inline.
+        "a" if has_block_descendant(n) => {
+            let buf = children_block(n, depth);
+            // Keep the card's link on its heading (matches the regex
+            // path's hoist_headings_out_of_links): a movie/product
+            // listing's whole point is the per-item URLs.
+            match attr(n, "href")
+                .map(str::trim)
+                .filter(|h| !h.is_empty() && !h.starts_with("javascript:"))
+            {
+                Some(href) => out.push_str(&linkify_first_heading(&buf, href)),
+                None => out.push_str(&buf),
+            }
+        }
+        // Inline elements appearing at block level: render inline.
+        // An UNKNOWN element is one of them — see `renders_inline_here`.
+        _ if renders_inline_here(name, n) => inline_at_block_level(n, out),
+        // Structural block containers: separate and recurse.
+        _ => {
+            out.push('\n');
+            children_into(n, out, depth);
+            out.push('\n');
         }
     }
+}
+
+/// A `<figure>` whose `<img>` carried no `alt` emits NOTHING for
+/// the picture, so its `<figcaption>` is left standing alone and
+/// reads as the section's own prose. On
+/// en.wikipedia.org/wiki/Ada_Lovelace that is how "Sonnet titled
+/// The Rainbow in Lovelace's own hand" became the preview for
+/// `## Education`. Anchor the caption with a bare `[image]` so
+/// `markdown::outline` can pass over it like any other figure.
+/// Only when the alt produced no marker of its own — measured on
+/// five real pages, that is 6 and 7 anchors on two Wikipedia
+/// articles and ZERO on britannica, MDN and bbc.com, whose 27
+/// alt-less images carry no caption at all. The caption text is
+/// left verbatim: wrapping it instead is what a nested link in
+/// the caption breaks.
+fn figure(n: NodeRef<Node>, out: &mut String, depth: usize) {
+    let inner = children_block(n, depth);
+    let inner = inner.trim();
+    if inner.is_empty() {
+        return;
+    }
+    out.push_str("\n\n");
+    // …and only if the figure really carries a MEDIA,
+    // named for what it is.
+    // `<figure>` is the container of content DETACHED from
+    // the flow of the text, not of an illustration: HTML
+    // puts a list, a quote, a table, a listing in it.
+    // MEASURED 2026-09-10 on the 39 pages: `rust_book`
+    // carries five that are Rust code blocks and
+    // `yahoofin` one that is a list of analyst
+    // recommendations — six `[image]` claiming an
+    // illustration the page does not have. The Guardian's
+    // four figures all carry an `<img>` or an `<svg>` and
+    // keep theirs.
+    if !inner.contains("[image:") {
+        if let Some(mark) = figure_marker(n) {
+            out.push_str(mark);
+            out.push('\n');
+        }
+    }
+    out.push_str(inner);
+    out.push_str("\n\n");
+}
+
+fn table(n: NodeRef<Node>, out: &mut String, depth: usize) {
+    if is_a_layout_table(n) {
+        // Not a table: its cells ARE the document. Recurse as
+        // blocks, like the anchor that wraps a card.
+        //
+        // Boilerplate sorting is NOT suspended in there, and it
+        // took a measurement to see it: a cell went through
+        // `inline`, which does not consult `is_boilerplate`, so
+        // rendering it as blocks suddenly subjects it to a sort it
+        // has never seen. The suspension was written, then
+        // REMOVED — on the corpus's 10 table pages it did not
+        // change a byte, and the hand-built case
+        // (`<div class="comment">` in a cell) is already caught by
+        // the misfire guard, which falls back to the unsorted pass
+        // as soon as the sort has eaten most of the page.
+        out.push('\n');
+        children_into(n, out, depth);
+        out.push('\n');
+        return;
+    }
+    out.push_str("\n\n");
+    // **The caption says what the table IS.** `<caption>` is
+    // the only place where a page names its table, and nothing
+    // rendered it: `table_to_md` starts from the `<tr>`s, and
+    // the caption is not one. A report or documentation page
+    // thus delivered columns without a subject. It comes out
+    // above, in italics, because that is what a markdown table
+    // can carry — it has no caption of its own.
+    if let Some(cap) = table_caption(n) {
+        out.push_str(&format!("*{cap}*\n\n"));
+    }
+    out.push_str(&table_to_md(n));
+    out.push_str("\n\n");
+}
+
+fn inline_at_block_level(n: NodeRef<Node>, out: &mut String) {
+    // `inline` starts from a FRESH buffer, so the boundary an
+    // empty element puts there cannot reach what precedes.
+    // This is where `matchingdesks` was being fabricated.
+    let piece = inline(n);
+    if piece.is_empty() {
+        if holds_only_whitespace(n) {
+            push_break(out);
+        }
+        return;
+    }
+    // The SAME question as in the generic arm, and it has
+    // to be asked again here for the same reason: `inline`
+    // starts from a fresh buffer, so a boundary placed
+    // inside cannot see what precedes. Two sibling
+    // `<span>`s directly under a `<p>` go through here.
+    if welds_a_token(out, &piece) && prev_sibling_is_an_element(n) {
+        out.push(' ');
+    }
+    out.push_str(&piece);
 }
 
 /// The items of a list — **and real markup puts them elsewhere than in direct

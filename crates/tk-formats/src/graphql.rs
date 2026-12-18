@@ -178,6 +178,278 @@ fn parse_name(line: &str, kw: &str) -> Option<String> {
     }
 }
 
+/// Leading identifier of `rest` (`Foo` of `Foo = A | B`).
+fn leading_ident(rest: &str) -> String {
+    rest.chars()
+        .take_while(|c| c.is_alphanumeric() || *c == '_')
+        .collect()
+}
+
+/// Which root-level field bucket (if any) the scanner is in.
+enum Bucket {
+    Query,
+    Mutation,
+    Subscription,
+}
+
+/// Line-by-line scan state of an SDL document.
+#[derive(Default)]
+struct SdlParse {
+    types: Vec<String>,
+    interfaces: Vec<String>,
+    enums: Vec<String>,
+    unions: Vec<String>,
+    scalars: Vec<String>,
+    inputs: Vec<String>,
+    directives: Vec<String>,
+    query_fields: Vec<String>,
+    mutation_fields: Vec<String>,
+    subscription_fields: Vec<String>,
+    // Brace-depth tracker + which root-level field bucket (if any) we're in.
+    depth: i32,
+    collector: Option<Bucket>,
+    field_buf: String,
+    // Every line this scanner does not claim is DESTROYED, and nothing
+    // said so. The rebuild is a name list: the fields of every ordinary type,
+    // and any top-level line that is not a declaration, simply vanish. The
+    // router's own fuzzer plants a needle line and demands it either survive
+    // or be disclosed; SDL failed that on five seeds out of four hundred, and
+    // a 244-byte schema came back as 67 bytes of counts with no mention of
+    // what was gone. Same class as the empty-render rule below.
+    dropped: usize,
+}
+
+impl SdlParse {
+    fn feed(&mut self, raw_line: &str) {
+        // Strip `#` line comments.
+        let line_no_comment = match raw_line.find('#') {
+            Some(idx) => &raw_line[..idx],
+            None => raw_line,
+        };
+        let line = line_no_comment.trim();
+        if line.is_empty() {
+            return;
+        }
+        // Braces alone carry no content, so they are not a loss.
+        let punctuation_only = line.chars().all(|c| c == '{' || c == '}');
+
+        let opens = line.matches('{').count() as i32;
+        let closes = line.matches('}').count() as i32;
+
+        if self.depth == 0 {
+            self.top_level(line, punctuation_only);
+        } else if self.depth >= 1 && self.collector.is_some() && !line.starts_with('}') {
+            self.root_field_line(line);
+        } else if !punctuation_only {
+            // Inside an ordinary type's braces: its fields are the content,
+            // and the rebuild keeps only the type's NAME.
+            self.dropped += 1;
+        }
+
+        self.depth += opens - closes;
+        if self.depth < 0 {
+            self.depth = 0;
+        }
+        if self.depth == 0 {
+            self.collector = None;
+            self.field_buf.clear();
+        }
+    }
+
+    /// Look for top-level declarations.
+    fn top_level(&mut self, line: &str, punctuation_only: bool) {
+        if let Some(name) = parse_name(line, "type") {
+            match name.as_str() {
+                "Query" => self.collector = Some(Bucket::Query),
+                "Mutation" => self.collector = Some(Bucket::Mutation),
+                "Subscription" => self.collector = Some(Bucket::Subscription),
+                _ => self.types.push(name),
+            }
+            return;
+        }
+        if let Some((list, name)) = self.named_declaration(line) {
+            list.push(name);
+            return;
+        }
+        if let Some(rest) = ["scalar ", "union ", "directive @"]
+            .iter()
+            .find_map(|p| line.strip_prefix(p).map(|r| (*p, r)))
+        {
+            let (prefix, rest) = rest;
+            let name = leading_ident(rest);
+            if !name.is_empty() {
+                match prefix {
+                    "scalar " => self.scalars.push(name),
+                    "union " => self.unions.push(name),
+                    _ => self.directives.push(name),
+                }
+            }
+            return;
+        }
+        if line.starts_with("extend type Query") {
+            self.collector = Some(Bucket::Query);
+        } else if line.starts_with("extend type Mutation") {
+            self.collector = Some(Bucket::Mutation);
+        } else if line.starts_with("extend type Subscription") {
+            self.collector = Some(Bucket::Subscription);
+        } else if !punctuation_only {
+            self.dropped += 1;
+        }
+    }
+
+    /// `interface` / `enum` / `input` declaration: the list it goes to and its name.
+    fn named_declaration(&mut self, line: &str) -> Option<(&mut Vec<String>, String)> {
+        if let Some(name) = parse_name(line, "interface") {
+            return Some((&mut self.interfaces, name));
+        }
+        if let Some(name) = parse_name(line, "enum") {
+            return Some((&mut self.enums, name));
+        }
+        parse_name(line, "input").map(|name| (&mut self.inputs, name))
+    }
+
+    /// Inside Query/Mutation/Subscription — accumulate field signature.
+    fn root_field_line(&mut self, line: &str) {
+        if !self.field_buf.is_empty() {
+            self.field_buf.push(' ');
+        }
+        // Strip trailing `{` if a directive arg block opens here (rare).
+        let cleaned_chunk = line.trim_end_matches('{').trim();
+        self.field_buf.push_str(cleaned_chunk);
+
+        // Field is complete when parens balance and we've seen a return-type colon.
+        let open_p = self.field_buf.matches('(').count();
+        let close_p = self.field_buf.matches(')').count();
+        let has_return = self.field_buf.contains(':');
+        if open_p == close_p && has_return {
+            let sig = collapse_ws(&self.field_buf);
+            if !sig.is_empty() {
+                match self.collector.as_ref().unwrap() {
+                    Bucket::Query => self.query_fields.push(sig),
+                    Bucket::Mutation => self.mutation_fields.push(sig),
+                    Bucket::Subscription => self.subscription_fields.push(sig),
+                }
+            }
+            self.field_buf.clear();
+        }
+    }
+
+    fn render(&self) -> String {
+        let mut out = String::with_capacity(2048);
+        let mut summary_parts: Vec<String> = Vec::new();
+        for (n, label) in [
+            (self.types.len(), "types"),
+            (self.interfaces.len(), "interfaces"),
+            (self.enums.len(), "enums"),
+            (self.unions.len(), "unions"),
+            (self.scalars.len(), "scalars"),
+            (self.inputs.len(), "inputs"),
+            (self.directives.len(), "directives"),
+            (self.query_fields.len(), "queries"),
+            (self.mutation_fields.len(), "mutations"),
+            (self.subscription_fields.len(), "subscriptions"),
+        ] {
+            if n > 0 {
+                summary_parts.push(format!("{n} {label}"));
+            }
+        }
+        if !summary_parts.is_empty() {
+            out.push_str(&summary_parts.join(", "));
+            out.push('\n');
+        }
+
+        render_names(&mut out, "types", &self.types);
+        render_names(&mut out, "interfaces", &self.interfaces);
+        render_names(&mut out, "enums", &self.enums);
+        render_names(&mut out, "unions", &self.unions);
+        render_names(&mut out, "scalars", &self.scalars);
+        render_names(&mut out, "inputs", &self.inputs);
+        render_names(&mut out, "directives", &self.directives);
+
+        render_fields(&mut out, "queries", &self.query_fields);
+        render_fields(&mut out, "mutations", &self.mutation_fields);
+        render_fields(&mut out, "subscriptions", &self.subscription_fields);
+
+        // The empty-render lesson, applied: a disclosure is an ADDITION and never the answer.
+        // Posted unconditionally it would make `out` never empty, and the empty
+        // render is exactly what tells the caller upstream that SDL claimed a
+        // document it could not read — the floor that returns the input verbatim.
+        if self.dropped > 0 && !out.is_empty() {
+            let _ = writeln!(out, "\n… {} other line(s) elided …", self.dropped);
+        }
+
+        out.trim_end().to_string()
+    }
+}
+
+fn render_names(out: &mut String, label: &str, items: &[String]) {
+    if items.is_empty() {
+        return;
+    }
+    let n = items.len();
+    let _ = write!(out, "\n{label} ({n}): ");
+    if n <= NAMES_CAP {
+        out.push_str(&items.join(", "));
+        out.push('\n');
+        return;
+    }
+    // Past the cap, every name stays — a type past the 200th was simply
+    // gone — but a generated family (`CreateIssuePayload`, `…Edge`) says
+    // its suffix once: `*Payload (120): CreateIssue, …`.
+    let mut by_suffix: Vec<(&str, Vec<&str>)> = Vec::new();
+    for name in items {
+        let suffix = camel_tail(name);
+        match by_suffix.iter_mut().find(|(s, _)| *s == suffix) {
+            Some((_, v)) => v.push(name),
+            None => by_suffix.push((suffix, vec![name])),
+        }
+    }
+    let mut plain: Vec<&str> = Vec::new();
+    let mut families = String::new();
+    for (suffix, names) in &by_suffix {
+        if names.len() >= SUFFIX_FAMILY_MIN && !suffix.is_empty() {
+            let stems: Vec<&str> = names.iter().map(|n| &n[..n.len() - suffix.len()]).collect();
+            let _ = writeln!(
+                families,
+                "  *{suffix} ({}): {}",
+                names.len(),
+                stems.join(", ")
+            );
+        } else {
+            plain.extend(names);
+        }
+    }
+    out.push_str(&plain.join(", "));
+    out.push('\n');
+    out.push_str(&families);
+}
+
+fn render_fields(out: &mut String, label: &str, items: &[String]) {
+    if items.is_empty() {
+        return;
+    }
+    let _ = write!(out, "\n{} ({}):\n", label, items.len());
+    for f in items.iter().take(FIELDS_CAP) {
+        out.push_str("  ");
+        out.push_str(f);
+        out.push('\n');
+    }
+    // Past the cap the SIGNATURES go, not the operations: a 400-mutation
+    // schema lost its last 100 mutations unnamed.
+    if items.len() > FIELDS_CAP {
+        let rest: Vec<&str> = items[FIELDS_CAP..]
+            .iter()
+            .map(|f| f.split(['(', ':']).next().unwrap_or(f).trim())
+            .collect();
+        let _ = writeln!(
+            out,
+            "  … {} more, names only: {}",
+            rest.len(),
+            rest.join(", ")
+        );
+    }
+}
+
 pub fn compact(text: &str) -> String {
     if !detect(text) {
         return text.to_string();
@@ -186,250 +458,11 @@ pub fn compact(text: &str) -> String {
     // Pre-clean: remove docstrings so they don't confuse the line scanner.
     let cleaned = strip_docstrings(text);
 
-    let mut types: Vec<String> = Vec::new();
-    let mut interfaces: Vec<String> = Vec::new();
-    let mut enums: Vec<String> = Vec::new();
-    let mut unions: Vec<String> = Vec::new();
-    let mut scalars: Vec<String> = Vec::new();
-    let mut inputs: Vec<String> = Vec::new();
-    let mut directives: Vec<String> = Vec::new();
-    let mut query_fields: Vec<String> = Vec::new();
-    let mut mutation_fields: Vec<String> = Vec::new();
-    let mut subscription_fields: Vec<String> = Vec::new();
-
-    // Brace-depth tracker + which root-level field bucket (if any) we're in.
-    enum Bucket {
-        Query,
-        Mutation,
-        Subscription,
-    }
-    let mut depth: i32 = 0;
-    let mut collector: Option<Bucket> = None;
-    let mut field_buf = String::new();
-    // Every line this scanner does not claim is DESTROYED, and nothing
-    // said so. The rebuild is a name list: the fields of every ordinary type,
-    // and any top-level line that is not a declaration, simply vanish. The
-    // router's own fuzzer plants a needle line and demands it either survive
-    // or be disclosed; SDL failed that on five seeds out of four hundred, and
-    // a 244-byte schema came back as 67 bytes of counts with no mention of
-    // what was gone. Same class as the empty-render rule below.
-    let mut dropped = 0usize;
-
+    let mut parse = SdlParse::default();
     for raw_line in cleaned.lines() {
-        // Strip `#` line comments.
-        let line_no_comment = match raw_line.find('#') {
-            Some(idx) => &raw_line[..idx],
-            None => raw_line,
-        };
-        let line = line_no_comment.trim();
-        if line.is_empty() {
-            continue;
-        }
-        // Braces alone carry no content, so they are not a loss.
-        let punctuation_only = line.chars().all(|c| c == '{' || c == '}');
-
-        let opens = line.matches('{').count() as i32;
-        let closes = line.matches('}').count() as i32;
-
-        if depth == 0 {
-            // Look for top-level declarations.
-            if let Some(name) = parse_name(line, "type") {
-                match name.as_str() {
-                    "Query" => collector = Some(Bucket::Query),
-                    "Mutation" => collector = Some(Bucket::Mutation),
-                    "Subscription" => collector = Some(Bucket::Subscription),
-                    _ => types.push(name),
-                }
-            } else if let Some(name) = parse_name(line, "interface") {
-                interfaces.push(name);
-            } else if let Some(name) = parse_name(line, "enum") {
-                enums.push(name);
-            } else if let Some(name) = parse_name(line, "input") {
-                inputs.push(name);
-            } else if let Some(rest) = line.strip_prefix("scalar ") {
-                let name: String = rest
-                    .chars()
-                    .take_while(|c| c.is_alphanumeric() || *c == '_')
-                    .collect();
-                if !name.is_empty() {
-                    scalars.push(name);
-                }
-            } else if let Some(rest) = line.strip_prefix("union ") {
-                let name: String = rest
-                    .chars()
-                    .take_while(|c| c.is_alphanumeric() || *c == '_')
-                    .collect();
-                if !name.is_empty() {
-                    unions.push(name);
-                }
-            } else if let Some(rest) = line.strip_prefix("directive @") {
-                let name: String = rest
-                    .chars()
-                    .take_while(|c| c.is_alphanumeric() || *c == '_')
-                    .collect();
-                if !name.is_empty() {
-                    directives.push(name);
-                }
-            } else if line.starts_with("extend type Query") {
-                collector = Some(Bucket::Query);
-            } else if line.starts_with("extend type Mutation") {
-                collector = Some(Bucket::Mutation);
-            } else if line.starts_with("extend type Subscription") {
-                collector = Some(Bucket::Subscription);
-            } else if !punctuation_only {
-                dropped += 1;
-            }
-        } else if depth >= 1 && collector.is_some() && !line.starts_with('}') {
-            // Inside Query/Mutation/Subscription — accumulate field signature.
-            if !field_buf.is_empty() {
-                field_buf.push(' ');
-            }
-            // Strip trailing `{` if a directive arg block opens here (rare).
-            let cleaned_chunk = line.trim_end_matches('{').trim();
-            field_buf.push_str(cleaned_chunk);
-
-            // Field is complete when parens balance and we've seen a return-type colon.
-            let open_p = field_buf.matches('(').count();
-            let close_p = field_buf.matches(')').count();
-            let has_return = field_buf.contains(':');
-            if open_p == close_p && has_return {
-                let sig = collapse_ws(&field_buf);
-                if !sig.is_empty() {
-                    match collector.as_ref().unwrap() {
-                        Bucket::Query => query_fields.push(sig),
-                        Bucket::Mutation => mutation_fields.push(sig),
-                        Bucket::Subscription => subscription_fields.push(sig),
-                    }
-                }
-                field_buf.clear();
-            }
-        } else if !punctuation_only {
-            // Inside an ordinary type's braces: its fields are the content,
-            // and the rebuild keeps only the type's NAME.
-            dropped += 1;
-        }
-
-        depth += opens - closes;
-        if depth < 0 {
-            depth = 0;
-        }
-        if depth == 0 {
-            collector = None;
-            field_buf.clear();
-        }
+        parse.feed(raw_line);
     }
-
-    // ---- Render ----
-    let mut out = String::with_capacity(2048);
-    let mut summary_parts: Vec<String> = Vec::new();
-    for (n, label) in [
-        (types.len(), "types"),
-        (interfaces.len(), "interfaces"),
-        (enums.len(), "enums"),
-        (unions.len(), "unions"),
-        (scalars.len(), "scalars"),
-        (inputs.len(), "inputs"),
-        (directives.len(), "directives"),
-        (query_fields.len(), "queries"),
-        (mutation_fields.len(), "mutations"),
-        (subscription_fields.len(), "subscriptions"),
-    ] {
-        if n > 0 {
-            summary_parts.push(format!("{n} {label}"));
-        }
-    }
-    if !summary_parts.is_empty() {
-        out.push_str(&summary_parts.join(", "));
-        out.push('\n');
-    }
-
-    let names = |out: &mut String, label: &str, items: &[String]| {
-        if items.is_empty() {
-            return;
-        }
-        let n = items.len();
-        let _ = write!(out, "\n{label} ({n}): ");
-        if n <= NAMES_CAP {
-            out.push_str(&items.join(", "));
-            out.push('\n');
-            return;
-        }
-        // Past the cap, every name stays — a type past the 200th was simply
-        // gone — but a generated family (`CreateIssuePayload`, `…Edge`) says
-        // its suffix once: `*Payload (120): CreateIssue, …`.
-        let mut by_suffix: Vec<(&str, Vec<&str>)> = Vec::new();
-        for name in items {
-            let suffix = camel_tail(name);
-            match by_suffix.iter_mut().find(|(s, _)| *s == suffix) {
-                Some((_, v)) => v.push(name),
-                None => by_suffix.push((suffix, vec![name])),
-            }
-        }
-        let mut plain: Vec<&str> = Vec::new();
-        let mut families = String::new();
-        for (suffix, names) in &by_suffix {
-            if names.len() >= SUFFIX_FAMILY_MIN && !suffix.is_empty() {
-                let stems: Vec<&str> = names.iter().map(|n| &n[..n.len() - suffix.len()]).collect();
-                let _ = writeln!(
-                    families,
-                    "  *{suffix} ({}): {}",
-                    names.len(),
-                    stems.join(", ")
-                );
-            } else {
-                plain.extend(names);
-            }
-        }
-        out.push_str(&plain.join(", "));
-        out.push('\n');
-        out.push_str(&families);
-    };
-    names(&mut out, "types", &types);
-    names(&mut out, "interfaces", &interfaces);
-    names(&mut out, "enums", &enums);
-    names(&mut out, "unions", &unions);
-    names(&mut out, "scalars", &scalars);
-    names(&mut out, "inputs", &inputs);
-    names(&mut out, "directives", &directives);
-
-    let fields = |out: &mut String, label: &str, items: &[String]| {
-        if items.is_empty() {
-            return;
-        }
-        let _ = write!(out, "\n{} ({}):\n", label, items.len());
-        for f in items.iter().take(FIELDS_CAP) {
-            out.push_str("  ");
-            out.push_str(f);
-            out.push('\n');
-        }
-        // Past the cap the SIGNATURES go, not the operations: a 400-mutation
-        // schema lost its last 100 mutations unnamed.
-        if items.len() > FIELDS_CAP {
-            let rest: Vec<&str> = items[FIELDS_CAP..]
-                .iter()
-                .map(|f| f.split(['(', ':']).next().unwrap_or(f).trim())
-                .collect();
-            let _ = writeln!(
-                out,
-                "  … {} more, names only: {}",
-                rest.len(),
-                rest.join(", ")
-            );
-        }
-    };
-    fields(&mut out, "queries", &query_fields);
-    fields(&mut out, "mutations", &mutation_fields);
-    fields(&mut out, "subscriptions", &subscription_fields);
-
-    // The empty-render lesson, applied: a disclosure is an ADDITION and never the answer.
-    // Posted unconditionally it would make `out` never empty, and the empty
-    // render is exactly what tells the caller upstream that SDL claimed a
-    // document it could not read — the floor that returns the input verbatim.
-    if dropped > 0 && !out.is_empty() {
-        let _ = writeln!(out, "\n… {dropped} other line(s) elided …");
-    }
-
-    out.trim_end().to_string()
+    parse.render()
 }
 
 fn collapse_ws(s: &str) -> String {

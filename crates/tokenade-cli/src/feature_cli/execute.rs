@@ -119,32 +119,7 @@ pub(crate) fn cmd_execute(rest: &[String]) -> i32 {
         return 0;
     }
     if rest.iter().any(|a| a == "--list") {
-        let langs = sandbox::available_langs();
-        // #648 — `--list --json` for CI / install scripts that want
-        // to detect what's available without parsing the human text.
-        if rest.iter().any(|a| a == "--json") {
-            let arr: Vec<serde_json::Value> = langs
-                .iter()
-                .map(|l| serde_json::json!({"name": l.name, "binary": l.binary}))
-                .collect();
-            let payload = serde_json::json!({
-                "version": env!("CARGO_PKG_VERSION"),
-                "available": arr,
-                "count": langs.len(),
-            });
-            println!("{}", serde_json::to_string_pretty(&payload).unwrap());
-            return 0;
-        }
-        if langs.is_empty() {
-            println!("No supported interpreters found on PATH.");
-            println!("Install one of: {}", sandbox::known_lang_names());
-            return 0;
-        }
-        println!("Available interpreters:");
-        for l in langs {
-            println!("  {:<8} (binary: {})", l.name, l.binary);
-        }
-        return 0;
+        return print_lang_list(rest);
     }
 
     // Silent-accept sweep (#812 follow-up): cmd_execute had the same
@@ -153,24 +128,8 @@ pub(crate) fn cmd_execute(rest: &[String]) -> i32 {
     // (typo for `--no-compact`) and ran with compaction ON when the
     // user intended OFF. Reject unknown flags up front, after the
     // --help / --list early-exits so those still print their help.
-    {
-        let mut i = 0;
-        while i < rest.len() {
-            let a = &rest[i];
-            if a.starts_with("--") || (a.starts_with('-') && a.len() > 1 && a != "-") {
-                if EXEC_VALUE_FLAGS.contains(&a.as_str()) {
-                    i += 2;
-                    continue;
-                }
-                if !EXEC_BOOL_FLAGS.contains(&a.as_str()) {
-                    eprintln!(
-                        "tokenade execute: unknown flag '{a}'. Try `tokenade execute --help`."
-                    );
-                    return 2;
-                }
-            }
-            i += 1;
-        }
+    if let Err(rc) = reject_unknown_flags(rest) {
+        return rc;
     }
 
     let lang_name = match get_flag(rest, "--lang") {
@@ -230,65 +189,11 @@ pub(crate) fn cmd_execute(rest: &[String]) -> i32 {
         return 2;
     }
 
-    let mut opts = sandbox::ExecOptions::default();
-    // #642 — surface invalid integers instead of silently falling back
-    // to the default (same class as #636 hooks-tail). User typing
-    // `--timeout abc` or `--cap 5MB` (forgot `--cap` wants bytes only)
-    // used to get the default with no signal their value was dropped.
     let explicit_timeout = get_flag(rest, "--timeout").is_some();
-    if let Some(raw) = get_flag(rest, "--timeout") {
-        match raw.parse::<u64>() {
-            Ok(t) => opts.timeout = std::time::Duration::from_secs(t.min(600)),
-            Err(_) => {
-                eprintln!(
-                    "tokenade execute: --timeout '{raw}' is not a non-negative integer (seconds, max 600)."
-                );
-                return 2;
-            }
-        }
-    }
-    if let Some(raw) = get_flag(rest, "--cap") {
-        match raw.parse::<usize>() {
-            // Hard upper bound: 16 MiB. Anything larger and the agent should
-            // be using a different tool (write to file, then `tokenade read
-            // <file>`).
-            Ok(c) => opts.stdout_cap = c.min(16 * 1024 * 1024),
-            Err(_) => {
-                eprintln!(
-                    "tokenade execute: --cap '{raw}' is not a non-negative integer (bytes, max 16777216 = 16 MiB)."
-                );
-                return 2;
-            }
-        }
-    }
-    if let Some(cwd) = get_flag(rest, "--cwd") {
-        let p = PathBuf::from(cwd);
-        if let Err(e) = sandbox::check_cwd(&p) {
-            eprintln!("tokenade execute: {e}");
-            return 2;
-        }
-        opts.cwd = Some(p);
-    }
-    // OS sandbox: `--sandbox` (or env TOKENADE_EXEC_SANDBOX=1) runs the
-    // interpreter under bubblewrap (read-only FS, writable /tmp only). Meant
-    // for untrusted sub-agent code — the trusted orchestrator omits it.
-    // `--sandbox-net` (or TOKENADE_EXEC_SANDBOX_NET=1) keeps network up.
-    if rest.iter().any(|a| a == "--sandbox")
-        || std::env::var("TOKENADE_EXEC_SANDBOX").ok().as_deref() == Some("1")
-    {
-        opts.sandbox = true;
-    }
-    if rest.iter().any(|a| a == "--sandbox-net")
-        || std::env::var("TOKENADE_EXEC_SANDBOX_NET").ok().as_deref() == Some("1")
-    {
-        opts.sandbox_net = true;
-    }
-    if rest.iter().any(|a| a == "--no-compact") {
-        opts.compact_output = false;
-    }
-    if rest.iter().any(|a| a == "--no-redact") {
-        opts.redact_output = false;
-    }
+    let opts = match parse_exec_options(rest) {
+        Ok(o) => o,
+        Err(rc) => return rc,
+    };
 
     match sandbox::execute_named(lang_name, &script, &opts) {
         Ok(r) => {
@@ -422,6 +327,118 @@ pub(crate) fn cmd_execute(rest: &[String]) -> i32 {
             127
         }
     }
+}
+
+/// `--list` (and `--list --json`): the interpreters found on PATH.
+fn print_lang_list(rest: &[String]) -> i32 {
+    let langs = sandbox::available_langs();
+    // #648 — `--list --json` for CI / install scripts that want
+    // to detect what's available without parsing the human text.
+    if rest.iter().any(|a| a == "--json") {
+        let arr: Vec<serde_json::Value> = langs
+            .iter()
+            .map(|l| serde_json::json!({"name": l.name, "binary": l.binary}))
+            .collect();
+        let payload = serde_json::json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "available": arr,
+            "count": langs.len(),
+        });
+        println!("{}", serde_json::to_string_pretty(&payload).unwrap());
+        return 0;
+    }
+    if langs.is_empty() {
+        println!("No supported interpreters found on PATH.");
+        println!("Install one of: {}", sandbox::known_lang_names());
+        return 0;
+    }
+    println!("Available interpreters:");
+    for l in langs {
+        println!("  {:<8} (binary: {})", l.name, l.binary);
+    }
+    0
+}
+
+fn reject_unknown_flags(rest: &[String]) -> Result<(), i32> {
+    let mut i = 0;
+    while i < rest.len() {
+        let a = &rest[i];
+        if a.starts_with("--") || (a.starts_with('-') && a.len() > 1 && a != "-") {
+            if EXEC_VALUE_FLAGS.contains(&a.as_str()) {
+                i += 2;
+                continue;
+            }
+            if !EXEC_BOOL_FLAGS.contains(&a.as_str()) {
+                eprintln!("tokenade execute: unknown flag '{a}'. Try `tokenade execute --help`.");
+                return Err(2);
+            }
+        }
+        i += 1;
+    }
+    Ok(())
+}
+
+/// The numeric, path and boolean flags that shape one run.
+fn parse_exec_options(rest: &[String]) -> Result<sandbox::ExecOptions, i32> {
+    let mut opts = sandbox::ExecOptions::default();
+    // #642 — surface invalid integers instead of silently falling back
+    // to the default (same class as #636 hooks-tail). User typing
+    // `--timeout abc` or `--cap 5MB` (forgot `--cap` wants bytes only)
+    // used to get the default with no signal their value was dropped.
+    if let Some(raw) = get_flag(rest, "--timeout") {
+        match raw.parse::<u64>() {
+            Ok(t) => opts.timeout = std::time::Duration::from_secs(t.min(600)),
+            Err(_) => {
+                eprintln!(
+                    "tokenade execute: --timeout '{raw}' is not a non-negative integer (seconds, max 600)."
+                );
+                return Err(2);
+            }
+        }
+    }
+    if let Some(raw) = get_flag(rest, "--cap") {
+        match raw.parse::<usize>() {
+            // Hard upper bound: 16 MiB. Anything larger and the agent should
+            // be using a different tool (write to file, then `tokenade read
+            // <file>`).
+            Ok(c) => opts.stdout_cap = c.min(16 * 1024 * 1024),
+            Err(_) => {
+                eprintln!(
+                    "tokenade execute: --cap '{raw}' is not a non-negative integer (bytes, max 16777216 = 16 MiB)."
+                );
+                return Err(2);
+            }
+        }
+    }
+    if let Some(cwd) = get_flag(rest, "--cwd") {
+        let p = PathBuf::from(cwd);
+        if let Err(e) = sandbox::check_cwd(&p) {
+            eprintln!("tokenade execute: {e}");
+            return Err(2);
+        }
+        opts.cwd = Some(p);
+    }
+    // OS sandbox: `--sandbox` (or env TOKENADE_EXEC_SANDBOX=1) runs the
+    // interpreter under bubblewrap (read-only FS, writable /tmp only). Meant
+    // for untrusted sub-agent code — the trusted orchestrator omits it.
+    // `--sandbox-net` (or TOKENADE_EXEC_SANDBOX_NET=1) keeps network up.
+    if rest.iter().any(|a| a == "--sandbox")
+        || std::env::var("TOKENADE_EXEC_SANDBOX").ok().as_deref() == Some("1")
+    {
+        opts.sandbox = true;
+    }
+    if rest.iter().any(|a| a == "--sandbox-net")
+        || std::env::var("TOKENADE_EXEC_SANDBOX_NET").ok().as_deref() == Some("1")
+    {
+        opts.sandbox_net = true;
+    }
+    if rest.iter().any(|a| a == "--no-compact") {
+        opts.compact_output = false;
+    }
+    if rest.iter().any(|a| a == "--no-redact") {
+        opts.redact_output = false;
+    }
+    Ok(opts)
 }
 
 /// What the agent is told when the interpreter refused the script over a

@@ -156,136 +156,182 @@ fn strip_iso_timestamp(line: &str) -> &str {
     }
 }
 
-pub fn compact(text: &str) -> String {
-    if !detect(text) {
-        return text.to_string();
-    }
-
-    let mut groups: Vec<(String, usize)> = Vec::new();
-    let mut errors: Vec<String> = Vec::new();
-    let mut warnings: Vec<String> = Vec::new();
-    let mut notices: Vec<String> = Vec::new();
-    let mut commands_traced: Vec<String> = Vec::new();
-    let mut conclusion: Option<String> = None;
+/// Line-by-line parse state of a GitHub Actions log.
+#[derive(Default)]
+struct GhaParse {
+    groups: Vec<(String, usize)>,
+    errors: Vec<String>,
+    warnings: Vec<String>,
+    notices: Vec<String>,
+    commands_traced: Vec<String>,
+    conclusion: Option<String>,
     // Total counts include items beyond the per-bucket cap; the *vec* lengths
     // are the displayed counts. The header reports totals so the user can see
     // how much was elided.
-    let mut total_groups = 0usize;
-    let mut total_errors = 0usize;
-    let mut total_warnings = 0usize;
-    let mut total_notices = 0usize;
-    for raw in text.lines() {
+    total_groups: usize,
+    total_errors: usize,
+    total_warnings: usize,
+    total_notices: usize,
+}
+
+impl GhaParse {
+    fn feed(&mut self, raw: &str) {
         let no_ts = strip_iso_timestamp(raw);
         let no_ansi = strip_ansi(no_ts);
         let line = no_ansi.trim_end();
         let trimmed = line.trim_start();
-
-        // Group transitions — `##[group]` and `::group::` are both valid.
-        if let Some(name) = trimmed.strip_prefix("##[group]") {
-            total_groups += 1;
-            groups.push((name.to_string(), 0));
-            continue;
-        }
-        if let Some(name) = trimmed.strip_prefix("::group::") {
-            total_groups += 1;
-            groups.push((name.to_string(), 0));
-            continue;
-        }
-        if trimmed.starts_with("##[endgroup]") || trimmed.starts_with("::endgroup::") {
-            continue;
-        }
-
-        // Errors.
-        if let Some(rest) = trimmed.strip_prefix("##[error]") {
-            total_errors += 1;
-            if let Some(g) = groups.last_mut() {
-                g.1 += 1;
-            }
-            if errors.len() < ERRORS_CAP {
-                errors.push(rest.to_string());
-            }
-            // Some `##[error]Process completed with exit code N` lines are
-            // also the conclusion marker.
-            if rest.starts_with("Process completed with exit code") {
-                conclusion = Some(rest.to_string());
-            }
-            continue;
-        }
-        if trimmed.starts_with("::error") {
-            total_errors += 1;
-            if let Some(g) = groups.last_mut() {
-                g.1 += 1;
-            }
-            if errors.len() < ERRORS_CAP {
-                errors.push(trimmed.to_string());
-            }
-            continue;
-        }
-
-        // Warnings.
-        if let Some(rest) = trimmed.strip_prefix("##[warning]") {
-            total_warnings += 1;
-            if warnings.len() < WARNINGS_CAP {
-                warnings.push(rest.to_string());
-            }
-            continue;
-        }
-        if trimmed.starts_with("::warning") {
-            total_warnings += 1;
-            if warnings.len() < WARNINGS_CAP {
-                warnings.push(trimmed.to_string());
-            }
-            continue;
-        }
-
-        // Notices.
-        if trimmed.starts_with("::notice") {
-            total_notices += 1;
-            if notices.len() < NOTICES_CAP {
-                notices.push(trimmed.to_string());
-            }
-            continue;
-        }
-
-        // `##[command]` is the shell command being executed by an action.
-        // Keep them — they're often diagnostic.
-        if let Some(rest) = trimmed.strip_prefix("##[command]") {
-            if commands_traced.len() < 50 {
-                commands_traced.push(rest.to_string());
-            }
-            continue;
-        }
-
-        // `##[section]Starting:` / `##[section]Finishing:` mark job stage
-        // transitions. Not in groups but useful — fold into commands list.
-        if let Some(rest) = trimmed.strip_prefix("##[section]") {
-            if commands_traced.len() < 50 {
-                commands_traced.push(format!("[section] {rest}"));
-            }
-            continue;
-        }
-
+        let _ = self.group_line(trimmed)
+            || self.error_line(trimmed)
+            || self.warning_or_notice_line(trimmed)
+            || self.command_line(trimmed);
         // `##[debug]` is for workflow authors' debugging; drop.
     }
 
-    // ---- Render ----
-    let mut out = String::with_capacity(2048);
-    let _ = writeln!(
-        out,
-        "{total_groups} groups, {total_errors} error(s), {total_warnings} warning(s), {total_notices} notice(s)"
-    );
-    if let Some(c) = &conclusion {
-        let _ = writeln!(out, "conclusion: {c}");
+    /// Group transitions — `##[group]` and `::group::` are both valid.
+    fn group_line(&mut self, trimmed: &str) -> bool {
+        if let Some(name) = trimmed
+            .strip_prefix("##[group]")
+            .or_else(|| trimmed.strip_prefix("::group::"))
+        {
+            self.total_groups += 1;
+            self.groups.push((name.to_string(), 0));
+            return true;
+        }
+        trimmed.starts_with("##[endgroup]") || trimmed.starts_with("::endgroup::")
     }
 
-    if !groups.is_empty() {
+    fn push_error(&mut self, kept: &str) {
+        self.total_errors += 1;
+        if let Some(g) = self.groups.last_mut() {
+            g.1 += 1;
+        }
+        if self.errors.len() < ERRORS_CAP {
+            self.errors.push(kept.to_string());
+        }
+    }
+
+    fn error_line(&mut self, trimmed: &str) -> bool {
+        if let Some(rest) = trimmed.strip_prefix("##[error]") {
+            self.push_error(rest);
+            // Some `##[error]Process completed with exit code N` lines are
+            // also the conclusion marker.
+            if rest.starts_with("Process completed with exit code") {
+                self.conclusion = Some(rest.to_string());
+            }
+            return true;
+        }
+        if trimmed.starts_with("::error") {
+            self.push_error(trimmed);
+            return true;
+        }
+        false
+    }
+
+    fn warning_or_notice_line(&mut self, trimmed: &str) -> bool {
+        // Warnings.
+        let warning = trimmed
+            .strip_prefix("##[warning]")
+            .or_else(|| trimmed.starts_with("::warning").then_some(trimmed));
+        if let Some(kept) = warning {
+            self.total_warnings += 1;
+            if self.warnings.len() < WARNINGS_CAP {
+                self.warnings.push(kept.to_string());
+            }
+            return true;
+        }
+        // Notices.
+        if trimmed.starts_with("::notice") {
+            self.total_notices += 1;
+            if self.notices.len() < NOTICES_CAP {
+                self.notices.push(trimmed.to_string());
+            }
+            return true;
+        }
+        false
+    }
+
+    fn command_line(&mut self, trimmed: &str) -> bool {
+        // `##[command]` is the shell command being executed by an action.
+        // Keep them — they're often diagnostic.
+        // `##[section]Starting:` / `##[section]Finishing:` mark job stage
+        // transitions. Not in groups but useful — fold into commands list.
+        let traced = if let Some(rest) = trimmed.strip_prefix("##[command]") {
+            rest.to_string()
+        } else if let Some(rest) = trimmed.strip_prefix("##[section]") {
+            format!("[section] {rest}")
+        } else {
+            return false;
+        };
+        if self.commands_traced.len() < 50 {
+            self.commands_traced.push(traced);
+        }
+        true
+    }
+
+    fn render(&self) -> String {
+        let mut out = String::with_capacity(2048);
+        let _ = writeln!(
+            out,
+            "{} groups, {} error(s), {} warning(s), {} notice(s)",
+            self.total_groups, self.total_errors, self.total_warnings, self.total_notices
+        );
+        if let Some(c) = &self.conclusion {
+            let _ = writeln!(out, "conclusion: {c}");
+        }
+
+        self.render_groups(&mut out);
+
+        if !self.commands_traced.is_empty() {
+            let _ = write!(
+                out,
+                "\ncommands & sections ({}):\n",
+                self.commands_traced.len()
+            );
+            for c in &self.commands_traced {
+                out.push_str("  ");
+                out.push_str(c);
+                out.push('\n');
+            }
+        }
+
+        crate::archetypes::capped_section(
+            &mut out,
+            "errors",
+            &self.errors,
+            self.total_errors,
+            "error(s)",
+        );
+
+        crate::archetypes::capped_section(
+            &mut out,
+            "warnings",
+            &self.warnings,
+            self.total_warnings,
+            "warning(s)",
+        );
+
+        crate::archetypes::capped_section(
+            &mut out,
+            "notices",
+            &self.notices,
+            self.total_notices,
+            "notice(s)",
+        );
+
+        out.trim_end().to_string()
+    }
+
+    fn render_groups(&self, out: &mut String) {
+        if self.groups.is_empty() {
+            return;
+        }
         out.push_str("\ngroups:\n");
         // A group's output FOLLOWS its `endgroup`, so an error belongs to the
         // last group opened. That group is the step that failed: it is named
         // with its count, and the cap applies to the clean groups only — the
         // failing step past the 200th was elided with the rest.
         let mut clean_shown = 0usize;
-        for (g, errs) in &groups {
+        for (g, errs) in &self.groups {
             if *errs > 0 {
                 let _ = writeln!(out, "  {g}  ✗ {errs} error(s)");
             } else if clean_shown < GROUPS_CAP {
@@ -293,34 +339,27 @@ pub fn compact(text: &str) -> String {
                 let _ = writeln!(out, "  {g}");
             }
         }
-        let shown = clean_shown + groups.iter().filter(|(_, e)| *e > 0).count();
-        if total_groups > shown {
-            let _ = writeln!(out, "  … {} more group(s) elided", total_groups - shown);
+        let shown = clean_shown + self.groups.iter().filter(|(_, e)| *e > 0).count();
+        if self.total_groups > shown {
+            let _ = writeln!(
+                out,
+                "  … {} more group(s) elided",
+                self.total_groups - shown
+            );
         }
     }
+}
 
-    if !commands_traced.is_empty() {
-        let _ = write!(out, "\ncommands & sections ({}):\n", commands_traced.len());
-        for c in &commands_traced {
-            out.push_str("  ");
-            out.push_str(c);
-            out.push('\n');
-        }
+pub fn compact(text: &str) -> String {
+    if !detect(text) {
+        return text.to_string();
     }
 
-    crate::archetypes::capped_section(&mut out, "errors", &errors, total_errors, "error(s)");
-
-    crate::archetypes::capped_section(
-        &mut out,
-        "warnings",
-        &warnings,
-        total_warnings,
-        "warning(s)",
-    );
-
-    crate::archetypes::capped_section(&mut out, "notices", &notices, total_notices, "notice(s)");
-
-    out.trim_end().to_string()
+    let mut parse = GhaParse::default();
+    for raw in text.lines() {
+        parse.feed(raw);
+    }
+    parse.render()
 }
 
 pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {

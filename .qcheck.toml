@@ -21,3 +21,10 @@ disable = ["short-comments", "no-history-comments", "no-workaround-comments"]
 # Les tests du dépôt, comme la CI les lance (.github/workflows/ci.yml) : nextest, un processus par test.
 [exec.test]
 rust = { command = "cargo nextest run --workspace --locked --profile ci {tests}; s=$?; cp target/nextest/ci/junit.xml {junit}; exit $s", runner = "nextest" }
+
+# Plafonds relevés par une entrée datée (lus ici, pas dans le fichier des faux positifs).
+[[ceiling]]
+key = "params:crates/tokenade-bench/src/bin/value_ranking/exclusions.rs:not_a_target"
+value = 11
+reason = "code de mesure du banc value_ranking, non livré : les onze paramètres sont les champs d'une ligne déjà lus par l'appelant, passés aux cinq règles d'exclusion"
+created = 2026-12-18

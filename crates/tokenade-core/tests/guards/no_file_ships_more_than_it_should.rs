@@ -73,14 +73,13 @@ const OVERSIZED: &[(&str, usize)] = &[
     ("tokenade-cli/src/llm_proxy/wire.rs", 811),
     // Declared at the 1.2.0 ship, without splitting on the eve of a release:
     // gain accounting (exact replay, sub-agents, proxy) grew `record.rs` and
-    // `scan.rs`; routing gained Dart and worktrunk; `detectors.rs` and
-    // `auto_cmd.rs` crossed 800 in small touches. To be split first in the
-    // next cycle.
+    // `scan.rs`; routing gained Dart and worktrunk; `detectors.rs` crossed 800 in small
+    // touches. To be split first in the next cycle. (`auto_cmd.rs`, declared
+    // here too, was split into `compactors/auto_cmd/` on 2026-12-18.)
     ("tokenade-core/src/gain/record.rs", 812),
     ("tokenade-core/src/gain/scan.rs", 841),
     ("tokenade-core/src/filter/dispatch.rs", 829),
     ("tokenade-core/src/auto/detectors.rs", 823),
-    ("tokenade-cli/src/compactors/auto_cmd.rs", 814),
     // The supervisor gained a service name PER PORT (one agent = one proxy =
     // one unit), its migration and the census of all units. The subject
     // stays one: "how this operating system starts the proxy".

@@ -251,6 +251,147 @@ fn parse_header(line: &str) -> Option<(String, Option<String>)> {
     }
 }
 
+/// The indented systemd keys kept, in the order they are rendered.
+///
+/// `Status:` is what the service itself says it is doing (`sd_notify STATUS=`):
+/// `"Waiting for database…"` is the answer to a unit stuck activating.
+const UNIT_KEYS: [&str; 10] = [
+    "Loaded",
+    "Active",
+    "Main PID",
+    "Status",
+    "Tasks",
+    "Memory",
+    "CPU",
+    "Process",
+    "TriggeredBy",
+    "Docs",
+];
+const PROCESS_KEY: usize = 7;
+
+/// Line-by-line parse state of a `systemctl status <unit>` output.
+#[derive(Default)]
+struct UnitStatus {
+    name: Option<String>,
+    description: Option<String>,
+    keys: [Option<String>; UNIT_KEYS.len()],
+    journal_tail: Vec<String>,
+    errors: Vec<String>,
+    total_journal_lines: usize,
+}
+
+impl UnitStatus {
+    fn feed(&mut self, raw: &str) {
+        let line = raw.trim_end();
+        if line.is_empty() {
+            return;
+        }
+
+        // Service-header line (must be at line start, may have leading bullet).
+        if self.name.is_none() {
+            if let Some((svc, desc)) = parse_header(line) {
+                self.name = Some(svc);
+                self.description = desc;
+                return;
+            }
+        }
+
+        // Indented systemd keys.
+        let t = line.trim_start();
+        if self.unit_key(t) {
+            return;
+        }
+
+        // CGroup section header + tree branches — drop wholesale. Tree
+        // characters: ├ └ │ ─.
+        if t.starts_with("CGroup: ") || t.starts_with("├─") || t.starts_with("└─") {
+            return;
+        }
+
+        // Journal tail lines.
+        if is_journal_line(line) {
+            self.total_journal_lines += 1;
+            if is_error_or_warn_journal(line) && self.errors.len() < ERROR_TAIL_CAP {
+                self.errors.push(line.to_string());
+            }
+            self.journal_tail.push(line.to_string());
+        }
+        // All other lines (descriptive prose between sections, ConditionPath
+        // notices, etc.) intentionally dropped.
+    }
+
+    /// One of [`UNIT_KEYS`] as `Key: value`; `false` when `t` is none of them.
+    fn unit_key(&mut self, t: &str) -> bool {
+        let found = UNIT_KEYS.iter().enumerate().find_map(|(i, k)| {
+            t.strip_prefix(k)
+                .and_then(|r| r.strip_prefix(": "))
+                .map(|v| (i, v))
+        });
+        let Some((i, v)) = found else {
+            return false;
+        };
+        // Per-Type=oneshot service status; keep just the first occurrence.
+        if i != PROCESS_KEY || self.keys[i].is_none() {
+            self.keys[i] = Some(v.to_string());
+        }
+        true
+    }
+
+    fn render(mut self) -> String {
+        // Keep only the last N journal lines for the tail sample.
+        if self.journal_tail.len() > JOURNAL_TAIL_CAP {
+            let drop_count = self.journal_tail.len() - JOURNAL_TAIL_CAP;
+            self.journal_tail.drain(0..drop_count);
+        }
+
+        let mut out = String::with_capacity(2048);
+        if let Some(n) = &self.name {
+            out.push(' ');
+            out.push_str(n);
+        }
+        if let Some(d) = &self.description {
+            out.push_str(" — ");
+            out.push_str(d);
+        }
+        out.push('\n');
+
+        for (k, v) in UNIT_KEYS.iter().zip(&self.keys) {
+            if let Some(v) = v {
+                let _ = writeln!(out, "{k}: {v}");
+            }
+        }
+
+        if !self.errors.is_empty() {
+            let _ = write!(
+                out,
+                "\nerrors/warnings in journal ({} shown):\n",
+                self.errors.len()
+            );
+            for e in &self.errors {
+                out.push_str("  ");
+                out.push_str(e);
+                out.push('\n');
+            }
+        }
+
+        if !self.journal_tail.is_empty() {
+            let _ = write!(
+                out,
+                "\njournal tail ({} of {} total lines):\n",
+                self.journal_tail.len(),
+                self.total_journal_lines
+            );
+            for l in &self.journal_tail {
+                out.push_str("  ");
+                out.push_str(l);
+                out.push('\n');
+            }
+        }
+
+        out.trim_end().to_string()
+    }
+}
+
 pub fn compact(text: &str) -> String {
     if let Some(out) = compact_manager_status(text) {
         return out;
@@ -259,181 +400,11 @@ pub fn compact(text: &str) -> String {
         return text.to_string();
     }
 
-    let mut name: Option<String> = None;
-    let mut description: Option<String> = None;
-    let mut loaded: Option<String> = None;
-    let mut active: Option<String> = None;
-    let mut main_pid: Option<String> = None;
-    let mut status: Option<String> = None;
-    let mut tasks: Option<String> = None;
-    let mut memory: Option<String> = None;
-    let mut cpu: Option<String> = None;
-    let mut process: Option<String> = None;
-    let mut triggers: Option<String> = None;
-    let mut docs: Option<String> = None;
-
-    let mut journal_tail: Vec<String> = Vec::new();
-    let mut errors: Vec<String> = Vec::new();
-    let mut total_journal_lines = 0usize;
-
+    let mut unit = UnitStatus::default();
     for raw in text.lines() {
-        let line = raw.trim_end();
-        if line.is_empty() {
-            continue;
-        }
-
-        // Service-header line (must be at line start, may have leading bullet).
-        if name.is_none() {
-            if let Some((svc, desc)) = parse_header(line) {
-                name = Some(svc);
-                description = desc;
-                continue;
-            }
-        }
-
-        // Indented systemd keys.
-        let t = line.trim_start();
-        if let Some(v) = t.strip_prefix("Loaded: ") {
-            loaded = Some(v.to_string());
-            continue;
-        }
-        if let Some(v) = t.strip_prefix("Active: ") {
-            active = Some(v.to_string());
-            continue;
-        }
-        if let Some(v) = t.strip_prefix("Main PID: ") {
-            main_pid = Some(v.to_string());
-            continue;
-        }
-        // What the service itself says it is doing (`sd_notify STATUS=`):
-        // `"Waiting for database…"` is the answer to a unit stuck activating.
-        if let Some(v) = t.strip_prefix("Status: ") {
-            status = Some(v.to_string());
-            continue;
-        }
-        if let Some(v) = t.strip_prefix("Tasks: ") {
-            tasks = Some(v.to_string());
-            continue;
-        }
-        if let Some(v) = t.strip_prefix("Memory: ") {
-            memory = Some(v.to_string());
-            continue;
-        }
-        if let Some(v) = t.strip_prefix("CPU: ") {
-            cpu = Some(v.to_string());
-            continue;
-        }
-        if let Some(v) = t.strip_prefix("Process: ") {
-            // Per-Type=oneshot service status; keep just the first occurrence.
-            if process.is_none() {
-                process = Some(v.to_string());
-            }
-            continue;
-        }
-        if let Some(v) = t.strip_prefix("TriggeredBy: ") {
-            triggers = Some(v.to_string());
-            continue;
-        }
-        if let Some(v) = t.strip_prefix("Docs: ") {
-            docs = Some(v.to_string());
-            continue;
-        }
-
-        // CGroup section header + tree branches — drop wholesale. Tree
-        // characters: ├ └ │ ─.
-        if t.starts_with("CGroup: ") || t.starts_with("├─") || t.starts_with("└─") {
-            continue;
-        }
-
-        // Journal tail lines.
-        if is_journal_line(line) {
-            total_journal_lines += 1;
-            if is_error_or_warn_journal(line) && errors.len() < ERROR_TAIL_CAP {
-                errors.push(line.to_string());
-            }
-            journal_tail.push(line.to_string());
-        }
-        // All other lines (descriptive prose between sections, ConditionPath
-        // notices, etc.) intentionally dropped.
+        unit.feed(raw);
     }
-
-    // Keep only the last N journal lines for the tail sample.
-    if journal_tail.len() > JOURNAL_TAIL_CAP {
-        let drop_count = journal_tail.len() - JOURNAL_TAIL_CAP;
-        journal_tail.drain(0..drop_count);
-    }
-
-    // ---- Render ----
-    let mut out = String::with_capacity(2048);
-    if let Some(n) = &name {
-        out.push(' ');
-        out.push_str(n);
-    }
-    if let Some(d) = &description {
-        out.push_str(" — ");
-        out.push_str(d);
-    }
-    out.push('\n');
-
-    if let Some(l) = &loaded {
-        let _ = writeln!(out, "Loaded: {l}");
-    }
-    if let Some(a) = &active {
-        let _ = writeln!(out, "Active: {a}");
-    }
-    if let Some(p) = &main_pid {
-        let _ = writeln!(out, "Main PID: {p}");
-    }
-    if let Some(s) = &status {
-        let _ = writeln!(out, "Status: {s}");
-    }
-    if let Some(t) = &tasks {
-        let _ = writeln!(out, "Tasks: {t}");
-    }
-    if let Some(m) = &memory {
-        let _ = writeln!(out, "Memory: {m}");
-    }
-    if let Some(c) = &cpu {
-        let _ = writeln!(out, "CPU: {c}");
-    }
-    if let Some(p) = &process {
-        let _ = writeln!(out, "Process: {p}");
-    }
-    if let Some(t) = &triggers {
-        let _ = writeln!(out, "TriggeredBy: {t}");
-    }
-    if let Some(d) = &docs {
-        let _ = writeln!(out, "Docs: {d}");
-    }
-
-    if !errors.is_empty() {
-        let _ = write!(
-            out,
-            "\nerrors/warnings in journal ({} shown):\n",
-            errors.len()
-        );
-        for e in &errors {
-            out.push_str("  ");
-            out.push_str(e);
-            out.push('\n');
-        }
-    }
-
-    if !journal_tail.is_empty() {
-        let _ = write!(
-            out,
-            "\njournal tail ({} of {} total lines):\n",
-            journal_tail.len(),
-            total_journal_lines
-        );
-        for l in &journal_tail {
-            out.push_str("  ");
-            out.push_str(l);
-            out.push('\n');
-        }
-    }
-
-    out.trim_end().to_string()
+    unit.render()
 }
 
 pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
@@ -673,5 +644,32 @@ mod tests {
         assert!(out.contains("500 total lines"));
         assert!(out.contains("5 shown")); // 5 ERROR lines kept verbatim
         assert!(sav.percent() > 85.0, "got {sav:?}");
+    }
+}
+
+#[cfg(test)]
+mod unit_key_tests {
+    use super::*;
+
+    #[test]
+    fn keys_render_in_order_and_process_keeps_its_first() {
+        let s = "● app.service - App\n     Loaded: loaded (/etc/systemd/system/app.service; enabled)\n     Active: active (running) since Mon 2024-01-15 10:00:00 UTC; 1h ago\nTriggeredBy: ● app.socket\n       Docs: man:app(8)\n    Process: 100 ExecStartPre=/bin/first (code=exited, status=0/SUCCESS)\n    Process: 101 ExecStartPre=/bin/second (code=exited, status=0/SUCCESS)\n   Main PID: 102 (app)\n     Status: \"Waiting for database\"\n      Tasks: 3 (limit: 100)\n     Memory: 10.0M\n        CPU: 1s\n     CGroup: /system.slice/app.service\n             └─102 /usr/bin/app\n";
+        let out = compact(s);
+        assert!(out.contains("/bin/first"), "{out}");
+        assert!(!out.contains("/bin/second"), "{out}");
+        let order = [
+            "Loaded:",
+            "Active:",
+            "Main PID:",
+            "Status:",
+            "Tasks:",
+            "Memory:",
+            "CPU:",
+            "Process:",
+            "TriggeredBy:",
+            "Docs:",
+        ];
+        let at: Vec<usize> = order.iter().map(|k| out.find(k).expect(k)).collect();
+        assert!(at.windows(2).all(|w| w[0] < w[1]), "{out}");
     }
 }

@@ -69,25 +69,20 @@ function harvestWindow(win, baselineKeys) {
   return out;
 }
 
-function walk(node, out, seen, depth, path) {
-  if (depth > MAX_DEPTH) { if (PATHS) DEPTH_CUT++; return; }
-  if (node == null) return;
+// Shared prologue of `walk` and `flightWalk`: false means "stop here" (too
+// deep, or nothing to visit); under __TRACE__ it also keeps the depth counters.
+function enterDepth(node, depth) {
+  if (depth > MAX_DEPTH) { if (PATHS) DEPTH_CUT++; return false; }
+  if (node == null) return false;
   if (PATHS && depth > DEPTH_MAX) DEPTH_MAX = depth;
+  return true;
+}
+
+function walk(node, out, seen, depth, path) {
+  if (!enterDepth(node, depth)) return;
   var t = typeof node;
 
-  if (t === 'string') {
-    var s = node;
-    // a JSON blob hiding in a string: descend rather than emit
-    var trimmed = s.replace(/^\s+|\s+$/g, '');
-    if (trimmed.length > 2 && (trimmed.charAt(0) === '{' || trimmed.charAt(0) === '[')) {
-      var parsed = null;
-      try { parsed = JSON.parse(trimmed); } catch (e) { parsed = null; }
-      if (parsed !== null && typeof parsed === 'object') { walk(parsed, out, seen, depth + 1, sub(path, '<json>')); return; }
-    }
-    s = decodeEntities(s);
-    if (isProse(s)) emit(out, s, path);
-    return;
-  }
+  if (t === 'string') { walkString(node, out, seen, depth, path); return; }
 
   if (t !== 'object') return;
 
@@ -111,16 +106,7 @@ function walk(node, out, seen, depth, path) {
   }
 
   // rich-text paragraph shape: {spans:[{text}]} (Quora, Notion-likes)
-  if (Object.prototype.toString.call(node.spans) === '[object Array]') {
-    var line = '';
-    for (var j = 0; j < node.spans.length; j++) {
-      var sp = node.spans[j];
-      if (sp && typeof sp.text === 'string') line += sp.text;
-    }
-    line = decodeEntities(line);
-    if (line.replace(/\s/g, '')) emit(out, line, sub(path, 'spans'));
-    return;
-  }
+  if (Object.prototype.toString.call(node.spans) === '[object Array]') { emitSpans(node.spans, out, path); return; }
 
   var ks;
   try { ks = Object.keys(node); } catch (e) { return; }
@@ -131,6 +117,28 @@ function walk(node, out, seen, depth, path) {
     try { vv = node[kk]; } catch (e) { continue; }
     walk(vv, out, seen, depth + 1, sub(path, kk));
   }
+}
+
+function walkString(s, out, seen, depth, path) {
+  // a JSON blob hiding in a string: descend rather than emit
+  var trimmed = s.replace(/^\s+|\s+$/g, '');
+  if (trimmed.length > 2 && (trimmed.charAt(0) === '{' || trimmed.charAt(0) === '[')) {
+    var parsed = null;
+    try { parsed = JSON.parse(trimmed); } catch (e) { parsed = null; }
+    if (parsed !== null && typeof parsed === 'object') { walk(parsed, out, seen, depth + 1, sub(path, '<json>')); return; }
+  }
+  s = decodeEntities(s);
+  if (isProse(s)) emit(out, s, path);
+}
+
+function emitSpans(spans, out, path) {
+  var line = '';
+  for (var j = 0; j < spans.length; j++) {
+    var sp = spans[j];
+    if (sp && typeof sp.text === 'string') line += sp.text;
+  }
+  line = decodeEntities(line);
+  if (line.replace(/\s/g, '')) emit(out, line, sub(path, 'spans'));
 }
 
 // Keys whose values are never prose but are often huge — skipping them is
@@ -172,25 +180,35 @@ function decodeNextFlight(next_f, out) {
     var to = s + 1 < marks.length ? marks[s + 1][1] : joined.length;
     var body = joined.slice(from, to).replace(/\s+$/, '');
     if (!body) continue;
-
-    if (body.charAt(0) === 'T') {
-      var comma = body.indexOf(',');
-      if (comma > 0 && /^[0-9a-f]+$/.test(body.slice(1, comma))) {
-        byId[id] = { text: body.slice(comma + 1) };
-        order.push(id);
-        continue;
-      }
-    }
-    var c0 = body.charAt(0);
-    if (c0 !== '[' && c0 !== '{' && c0 !== '"') continue;
-    try {
-      byId[id] = { json: JSON.parse(body) };
-      order.push(id);
-    } catch (err) { /* partial/streamed chunk */ }
+    var parsedChunk = parseFlightChunk(body);
+    if (parsedChunk === undefined) continue;
+    byId[id] = parsedChunk;
+    order.push(id);
   }
 
-  // Pass 2 — walk every chunk, resolving `$L<id>` / `$<id>` against the index.
-  // `resolving` breaks the reference cycles the format allows.
+  emitFlightChunks(byId, order, out);
+}
+
+// One flight chunk body → `{text}` for a `T<hexlen>,` TEXT payload, `{json}`
+// for a JSON value, `undefined` for anything else.
+function parseFlightChunk(body) {
+  if (body.charAt(0) === 'T') {
+    var comma = body.indexOf(',');
+    if (comma > 0 && /^[0-9a-f]+$/.test(body.slice(1, comma))) {
+      return { text: body.slice(comma + 1) };
+    }
+  }
+  var c0 = body.charAt(0);
+  if (c0 !== '[' && c0 !== '{' && c0 !== '"') return undefined;
+  try {
+    return { json: JSON.parse(body) };
+  } catch (err) { /* partial/streamed chunk */ }
+  return undefined;
+}
+
+// Pass 2 — walk every chunk, resolving `$L<id>` / `$<id>` against the index.
+// `resolving` breaks the reference cycles the format allows.
+function emitFlightChunks(byId, order, out) {
   var resolving = {};
   var emitted = {};
   for (var o = 0; o < order.length; o++) {
@@ -219,29 +237,9 @@ function flightDeref(s, byId, resolving) {
 }
 
 function flightWalk(node, out, depth, byId, resolving, path) {
-  if (depth > MAX_DEPTH) { if (PATHS) DEPTH_CUT++; return; }
-  if (node == null) return;
-  if (PATHS && depth > DEPTH_MAX) DEPTH_MAX = depth;
+  if (!enterDepth(node, depth)) return;
 
-  if (typeof node === 'string') {
-    if (node.charAt(0) === '$') {
-      var entry = flightDeref(node, byId, resolving);
-      if (!entry) return;
-      var id = node.charAt(1) === 'L' ? node.slice(2) : node.slice(1);
-      resolving[id] = 1;
-      if (entry.text !== undefined) {
-        var refText = decodeEntities(entry.text);
-        if (isProse(refText)) emit(out, refText, sub(path, '$' + id));
-      } else {
-        flightWalk(entry.json, out, depth + 1, byId, resolving, sub(path, '$' + id));
-      }
-      resolving[id] = 0;
-      return;
-    }
-    var plain = decodeEntities(node);
-    if (isProse(plain)) emit(out, plain, path);
-    return;
-  }
+  if (typeof node === 'string') { flightString(node, out, depth, byId, resolving, path); return; }
   if (typeof node !== 'object') return;
 
   if (Object.prototype.toString.call(node) === '[object Array]') {
@@ -250,9 +248,7 @@ function flightWalk(node, out, depth, byId, resolving, path) {
       var props = node[3];
       if (props && typeof props === 'object') {
         flightWalk(props.children, out, depth + 1, byId, resolving, sub(path, node[1]));
-        if (typeof props.title === 'string') flightWalk(props.title, out, depth + 1, byId, resolving, sub(path, 'title'));
-        if (typeof props.alt === 'string') flightWalk(props.alt, out, depth + 1, byId, resolving, sub(path, 'alt'));
-        if (typeof props.value === 'string') flightWalk(props.value, out, depth + 1, byId, resolving, sub(path, 'value'));
+        flightWalkAttrs(props, out, depth, byId, resolving, path);
       }
       return;
     }
@@ -270,6 +266,32 @@ function flightWalk(node, out, depth, byId, resolving, path) {
     if (bundle && (v === null || typeof v !== 'object')) continue;
     flightWalk(v, out, depth + 1, byId, resolving, sub(path, ks[q]));
   }
+}
+
+function flightString(node, out, depth, byId, resolving, path) {
+  if (node.charAt(0) === '$') {
+    var entry = flightDeref(node, byId, resolving);
+    if (!entry) return;
+    var id = node.charAt(1) === 'L' ? node.slice(2) : node.slice(1);
+    resolving[id] = 1;
+    if (entry.text !== undefined) {
+      var refText = decodeEntities(entry.text);
+      if (isProse(refText)) emit(out, refText, sub(path, '$' + id));
+    } else {
+      flightWalk(entry.json, out, depth + 1, byId, resolving, sub(path, '$' + id));
+    }
+    resolving[id] = 0;
+    return;
+  }
+  var plain = decodeEntities(node);
+  if (isProse(plain)) emit(out, plain, path);
+}
+
+// The string attributes of an element's props that carry readable text.
+function flightWalkAttrs(props, out, depth, byId, resolving, path) {
+  if (typeof props.title === 'string') flightWalk(props.title, out, depth + 1, byId, resolving, sub(path, 'title'));
+  if (typeof props.alt === 'string') flightWalk(props.alt, out, depth + 1, byId, resolving, sub(path, 'alt'));
+  if (typeof props.value === 'string') flightWalk(props.value, out, depth + 1, byId, resolving, sub(path, 'value'));
 }
 
 // A UI/i18n bundle is a wide collection of SHORT strings with no record
@@ -412,37 +434,8 @@ function isProse(s) {
   // base64 and minified data do not — youtube inlines 47 KB of
   // `flag_name=true&other_flag=1.0&…` that is otherwise letter-rich enough to
   // pass every other check here. Meaningless for spaceless scripts.
-  if (!spaceless) {
-    var spaces = 0;
-    for (var si = 0; si < s.length; si++) if (s.charCodeAt(si) === 32) spaces++;
-    if (spaces * 25 < s.length) return false;
-  }
-  // css function soup and date/number format patterns
-  if (/^\s*(invert|sepia|saturate|hue-rotate|brightness|contrast|rgba?|hsla?|blur|drop-shadow)\s*\(/.test(s)) return false;
-  if (/(%\)\s*){2,}/.test(s)) return false;
-  if (/^[MDYHhmsAaZz\s,:\[\]()GMTPST.\-\/]+$/.test(s)) return false;
-  // Runtime error templates. Every bundle carries DOMException/TypeError
-  // message strings, and they are perfectly sentence-shaped, so nothing else
-  // here catches them — vk.com opened with "Failed to execute 'send' on
-  // 'WebSocket'" before its actual wall posts.
-  if (/^(Uncaught |Unhandled )?(Type|Range|Reference|Syntax|Eval|URI|DOM)Error\b/.test(s)) return false;
-  if (/Failed to (execute|construct|set|read|fetch)\s+'/.test(s)) return false;
-  if (/Cannot (read|assign to|set|delete) .{0,40}propert(y|ies)/.test(s)) return false;
-  if (/\bis not a (function|constructor|valid|object)\b/.test(s)) return false;
-  if (/\b(is not defined|of undefined|of null)\b/.test(s)) return false;
-  // GraphQL operation documents. Apps ship the query text itself in the
-  // payload, and on producthunt two of them were 91 % of everything the reader
-  // produced. They arrive as flight TEXT chunks — the same container article
-  // bodies use — so there is no container to classify here and the container
-  // rule genuinely cannot help. Matching the SYNTAX is safe in a way that
-  // matching "junk-shaped text" never was: `fragment X on Y {` and
-  // `query Name{` are formal grammar, not a guess about tone or length.
-  if (/\bfragment\s+\w+\s+on\s+\w+\s*\{/.test(s)) return false;
-  if (/^\s*(query|mutation|subscription)\s+\w*\s*[({]/.test(s)) return false;
-  // i18n format templates ("%s · Get Started", "Welcome {0}") are strings the
-  // page never shows as-is — nuxt.com yields hundreds of them.
-  if (/(^|[\s·])%[sdf@]([\s·]|$)/.test(s)) return false;
-  if (/\{\d+\}|\{\{\s*\w+\s*\}\}/.test(s)) return false;
+  if (!spaceless && tooFewSpaces(s)) return false;
+  if (isTemplateOrRuntimeJunk(s)) return false;
   // CJK is dense: 25 characters of Chinese is a long sentence, not a fragment.
   if (s.length < (spaceless ? 8 : 25) || s.length > 100000) return false;
   if (!spaceless && s.indexOf(' ') < 0) return false;
@@ -462,6 +455,44 @@ function isProse(s) {
   if (spaceless) return letters >= 8;
   var words = s.replace(/^\s+|\s+$/g, '').split(/\s+/).length;
   return words >= 4;
+}
+
+function tooFewSpaces(s) {
+  var spaces = 0;
+  for (var si = 0; si < s.length; si++) if (s.charCodeAt(si) === 32) spaces++;
+  return spaces * 25 < s.length;
+}
+
+// Strings a page carries but never shows as text: css function soup, format
+// patterns, runtime error templates, GraphQL documents, i18n templates.
+function isTemplateOrRuntimeJunk(s) {
+  // css function soup and date/number format patterns
+  if (/^\s*(invert|sepia|saturate|hue-rotate|brightness|contrast|rgba?|hsla?|blur|drop-shadow)\s*\(/.test(s)) return true;
+  if (/(%\)\s*){2,}/.test(s)) return true;
+  if (/^[MDYHhmsAaZz\s,:\[\]()GMTPST.\-\/]+$/.test(s)) return true;
+  // Runtime error templates. Every bundle carries DOMException/TypeError
+  // message strings, and they are perfectly sentence-shaped, so nothing else
+  // here catches them — vk.com opened with "Failed to execute 'send' on
+  // 'WebSocket'" before its actual wall posts.
+  if (/^(Uncaught |Unhandled )?(Type|Range|Reference|Syntax|Eval|URI|DOM)Error\b/.test(s)) return true;
+  if (/Failed to (execute|construct|set|read|fetch)\s+'/.test(s)) return true;
+  if (/Cannot (read|assign to|set|delete) .{0,40}propert(y|ies)/.test(s)) return true;
+  if (/\bis not a (function|constructor|valid|object)\b/.test(s)) return true;
+  if (/\b(is not defined|of undefined|of null)\b/.test(s)) return true;
+  // GraphQL operation documents. Apps ship the query text itself in the
+  // payload, and on producthunt two of them were 91 % of everything the reader
+  // produced. They arrive as flight TEXT chunks — the same container article
+  // bodies use — so there is no container to classify here and the container
+  // rule genuinely cannot help. Matching the SYNTAX is safe in a way that
+  // matching "junk-shaped text" never was: `fragment X on Y {` and
+  // `query Name{` are formal grammar, not a guess about tone or length.
+  if (/\bfragment\s+\w+\s+on\s+\w+\s*\{/.test(s)) return true;
+  if (/^\s*(query|mutation|subscription)\s+\w*\s*[({]/.test(s)) return true;
+  // i18n format templates ("%s · Get Started", "Welcome {0}") are strings the
+  // page never shows as-is — nuxt.com yields hundreds of them.
+  if (/(^|[\s·])%[sdf@]([\s·]|$)/.test(s)) return true;
+  if (/\{\d+\}|\{\{\s*\w+\s*\}\}/.test(s)) return true;
+  return false;
 }
 
 // Rolling-hash window index behind the containment test. ANCHOR is 8 because

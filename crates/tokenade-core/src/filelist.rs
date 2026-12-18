@@ -25,7 +25,6 @@
 //!   * `tree` output — contains tree-drawing characters (`├──`, `└──`, `│  `)
 //!   * `ls -laR` output — contains `total N` lines + permission strings
 
-use std::collections::BTreeMap;
 use std::fmt::Write;
 
 pub const TOP_DIRS_CAP: usize = 50;
@@ -49,11 +48,12 @@ pub const MIN_BYTES_TO_FOLD: usize = 4_096;
 pub const MIN_FILES_TO_FOLD: usize = 60;
 
 mod detect;
+mod rollup;
 pub use detect::detect;
 pub(crate) use detect::is_windows_path;
 #[cfg(test)]
 use detect::{carries_a_version, looks_like_dependency_tree};
-use detect::{detect_shape, listing_line_is_path, Shape};
+use detect::{detect_shape, Shape};
 
 /// Strip the leading `./` or `/` so we always group on the same top-level
 /// names regardless of which form `find` produced.
@@ -420,145 +420,12 @@ fn compact_paths(text: &str) -> String {
     // returned untouched — the directory/extension rollup destroys
     // the actual paths, and for short outputs the paths are more
     // useful than the summary.
-    if text.len() < MIN_BYTES_TO_FOLD {
-        let mut quick_count = 0usize;
-        for raw in text.lines() {
-            let t = raw.trim();
-            if t.is_empty() {
-                continue;
-            }
-            let counts_as_file = match shape {
-                Shape::Find => listing_line_is_path(t),
-                Shape::Tree => t.contains("── "),
-                Shape::LsLaR => t.starts_with("-rw") || t.starts_with("-r-"),
-            };
-            if counts_as_file {
-                quick_count += 1;
-                if quick_count >= MIN_FILES_TO_FOLD {
-                    break;
-                }
-            }
-        }
-        if quick_count < MIN_FILES_TO_FOLD {
-            return text.trim_end().to_string();
-        }
+    if text.len() < MIN_BYTES_TO_FOLD && rollup::too_few_files(text, shape) {
+        return text.trim_end().to_string();
     }
 
-    let mut by_dir: BTreeMap<String, usize> = BTreeMap::new();
-    let mut by_dir_ext: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
-    let mut by_ext: BTreeMap<String, usize> = BTreeMap::new();
-    let mut total_files = 0usize;
-    let mut unmatched: Vec<String> = Vec::new();
-    // Collected first, grouped second. The grouping key is the first path
-    // segment BELOW the root every entry shares, and that root is not known
-    // until the last line is read.
-    let mut paths: Vec<&str> = Vec::new();
-    // The paths as WRITTEN, for the rendering that lists them: `normalise_path`
-    // strips the leading `/`, fine for counting, wrong for shipping.
-    let mut written: Vec<&str> = Vec::new();
-    // `normalise_path` drops the leading `/`, so the shared root would be
-    // rendered as a relative path it is not. Remembered here, restored in
-    // the header only.
-    let mut rooted_at_slash = false;
+    let listing = rollup::Listing::parse(text, shape);
 
-    for raw in text.lines() {
-        let line = raw.trim_end();
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-
-        let path: Option<&str> = match shape {
-            Shape::Find => {
-                if listing_line_is_path(trimmed) {
-                    rooted_at_slash |= trimmed.starts_with('/');
-                    written.push(trimmed);
-                    Some(normalise_path(trimmed))
-                } else {
-                    // `find: '…': Permission denied` and other non-path
-                    // lines — keep them instead of silently dropping.
-                    unmatched.push(line.to_string());
-                    None
-                }
-            }
-            Shape::Tree => {
-                // Tree lines have a leading prefix of `│ `, `├── `, `└── `.
-                // The file/dir name comes after the last `── `.
-                if let Some((_, name)) = trimmed.rsplit_once("── ") {
-                    // Ignore directories (commonly end with `/` in tree -F mode,
-                    // or no extension at all). To be safe, count everything as
-                    // a file when it has an extension; otherwise skip.
-                    let n = name.trim_end_matches('/');
-                    if !n.is_empty() && n.contains('.') {
-                        Some(n)
-                    } else {
-                        None
-                    }
-                } else {
-                    // No tree prefix at all → not tree output (a mixed doc);
-                    // structure-only lines (bare dir names, `N directories`)
-                    // are tree noise. Keep the foreign lines.
-                    if !trimmed.contains("── ")
-                        && !trimmed.starts_with('│')
-                        && !trimmed.ends_with(" directories")
-                        && !trimmed.ends_with(" files")
-                        && trimmed.split_whitespace().count() > 1
-                    {
-                        unmatched.push(line.to_string());
-                    }
-                    None
-                }
-            }
-            Shape::LsLaR => {
-                // ls -laR lines: `-rw-r--r-- 1 user user 123 Jan 15 10:00 name`.
-                // Parse by splitting whitespace; basename is the LAST field.
-                // Skip directory-header lines (`./foo:`) and `total N` lines.
-                if trimmed.starts_with('-')
-                    && (trimmed.starts_with("-rw") || trimmed.starts_with("-r-"))
-                {
-                    trimmed.split_whitespace().last()
-                } else {
-                    let is_ls_noise = trimmed.ends_with(':')
-                        || trimmed.starts_with("total ")
-                        || trimmed.starts_with('d')
-                        || trimmed.starts_with('l')
-                        || trimmed.is_empty();
-                    if !is_ls_noise {
-                        unmatched.push(line.to_string());
-                    }
-                    None
-                }
-            }
-        };
-
-        let Some(path) = path else {
-            continue;
-        };
-        if path.is_empty() {
-            continue;
-        }
-
-        paths.push(path);
-    }
-
-    // The shared root, and why grouping without it says nothing.
-    //
-    // `split_top_and_ext` keys on the FIRST segment. For `find .` that is
-    // real (`crates`, `docs`, `tests`). For `find /abs/path` — the form this
-    // repo's own instructions ask for — it is the first segment of an
-    // absolute path, so every entry lands in one group called `home` and the
-    // breakdown reports "1 top-level directory" for a listing spanning 88 of
-    // them. Measured on a real 400-path listing: 88 directories, one group.
-    //
-    // UNCAPPED, and that was measured rather than assumed. Capping at
-    // `segments - 1` of the shortest entry looks right — a set of files does
-    // not share a directory through its filenames — but `find /one/deep`
-    // lists its own root as the first line, and that line then drags the
-    // whole grouping one level shallower: `src` and `docs` collapse back
-    // into a single group `deep`. The cases the cap was written for cost
-    // nothing without it: a path consumed entirely leaves no segment below
-    // the root, which `split_top_and_ext_below` already renders `(root)` —
-    // exactly what the capped form produced for them.
     // **A list that fits ships, grouped — not as a census.**
     // `grep -rIli statistiques ~/projects | head -50` (sub-agent transcript,
     // 2026-09-29): fifty paths, 6 KB, rendered "50 file(s) across 2
@@ -573,10 +440,10 @@ fn compact_paths(text: &str) -> String {
     // whole listing to the census: the lines that are not paths follow the
     // listing, verbatim, and the pair is held to the same threshold.
     if matches!(shape, Shape::Find) {
-        if let Some(mut listed) = listed_whole(&written) {
-            if !unmatched.is_empty() {
+        if let Some(mut listed) = listed_whole(&listing.written) {
+            if !listing.unmatched.is_empty() {
                 listed.push_str("\n\n");
-                listed.push_str(&unmatched.join("\n"));
+                listed.push_str(&listing.unmatched.join("\n"));
             }
             if tk_base::delivery::fits(&listed) {
                 return listed;
@@ -584,111 +451,11 @@ fn compact_paths(text: &str) -> String {
         }
     }
 
-    let skip = common_path_segments(&paths);
-    let shared_root = if skip == 0 {
-        String::new()
-    } else {
-        paths[0].split('/').take(skip).collect::<Vec<_>>().join("/")
-    };
-
-    for path in &paths {
-        total_files += 1;
-        let (top, ext) = split_top_and_ext_below(path, skip);
-        *by_dir.entry(top.clone()).or_insert(0) += 1;
-        if let Some(e) = ext {
-            *by_ext.entry(e.clone()).or_insert(0) += 1;
-            *by_dir_ext.entry(top).or_default().entry(e).or_insert(0) += 1;
-        }
-    }
-
-    // ---- Render ----
-    let mut out = String::with_capacity(2048);
-    let shape_label = match shape {
-        Shape::Find => "find",
-        Shape::Tree => "tree",
-        Shape::LsLaR => "ls -laR",
-    };
-    let n_dirs = by_dir.len();
-
-    if total_files == 0 {
-        // Nothing parsed as a file entry — `out` is still EMPTY here, and
-        // returning it replaced the ENTIRE input with an empty string (a
-        // tree of bare directories, or a doc the loose detector grabbed).
-        // No compaction is possible: hand back the original.
-        return text.to_string();
-    }
-
-    // Top summary — restored after the L122 banner-strip pass.
-    let _ = writeln!(
-        out,
-        "{shape_label}, {total_files} file(s) across {n_dirs} director{} \
-         — a rollup: no individual path is listed below. Narrow the command \
-         (a subdirectory, or a `-name` or glob filter) to see them.",
-        if n_dirs == 1 { "y" } else { "ies" }
-    );
-    // On its OWN line, never inside the sentence. The redaction pass runs
-    // after this function and scrubs a path under `$HOME` to nothing, which
-    // mid-sentence reads as `400 file(s) under  across 3 directories`.
-    if !shared_root.is_empty() {
-        let _ = writeln!(
-            out,
-            "shared root: {}{shared_root}/",
-            if rooted_at_slash { "/" } else { "" }
-        );
-    }
-
-    // Per top-level directory breakdown, sorted by file count desc.
-    let mut dirs_sorted: Vec<_> = by_dir.iter().collect();
-    dirs_sorted.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
-
-    out.push_str("\nbreakdown by directory:\n");
-    for (dir, count) in dirs_sorted.iter().take(TOP_DIRS_CAP) {
-        // Per-dir extension top-5.
-        let ext_summary = match by_dir_ext.get(*dir) {
-            Some(exts) => {
-                let mut v: Vec<_> = exts.iter().collect();
-                if v.is_empty() {
-                    String::new()
-                } else {
-                    v.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
-                    let top5: Vec<_> = v.iter().take(5).map(|(e, c)| format!("{e}: {c}")).collect();
-                    format!("  ({})", top5.join(", "))
-                }
-            }
-            None => String::new(),
-        };
-        let _ = writeln!(out, "  {:<32} {} file(s){}", dir, count, ext_summary);
-    }
-    if dirs_sorted.len() > TOP_DIRS_CAP {
-        let _ = writeln!(
-            out,
-            "  … {} more directories elided",
-            dirs_sorted.len() - TOP_DIRS_CAP
-        );
-    }
-
-    // Global extension breakdown.
-    let mut ext_sorted: Vec<_> = by_ext.iter().collect();
-    ext_sorted.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
-
-    let _ = write!(out, "\nby extension ({} distinct):\n", ext_sorted.len());
-    for (ext, count) in ext_sorted.iter().take(EXTENSIONS_CAP) {
-        let pct = (**count as f64 * 100.0) / (total_files as f64);
-        let _ = writeln!(out, "  {ext:<10} {count:>6}  ({pct:>5.1}%)");
-    }
-    if ext_sorted.len() > EXTENSIONS_CAP {
-        let _ = writeln!(
-            out,
-            "  … {} more extension(s) elided",
-            ext_sorted.len() - EXTENSIONS_CAP
-        );
-    }
-
-    if !unmatched.is_empty() {
-        out.push('\n');
-        out.push_str(&crate::auto::compact_remainder(&unmatched.join("\n")));
-    }
-    out.trim_end().to_string()
+    // Nothing parsed as a file entry: returning the empty rollup replaced
+    // the ENTIRE input with an empty string (a tree of bare directories, or
+    // a doc the loose detector grabbed). No compaction is possible: hand
+    // back the original.
+    rollup::census(shape, &listing).unwrap_or_else(|| text.to_string())
 }
 
 /// Every path, the common prefix said once and each directory once — when

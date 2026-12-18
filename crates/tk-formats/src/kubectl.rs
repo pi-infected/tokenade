@@ -117,25 +117,51 @@ struct EventRow {
 /// Split from `compact`, which held a 183-line parser and a 114-line renderer in
 /// one body — two jobs, and only the second one decides what the agent sees.
 fn parse_described(text: &str) -> (Vec<Container>, Vec<(String, String)>, Vec<EventRow>) {
-    #[derive(PartialEq, Eq)]
-    enum Section {
-        None,
-        Containers,
-        Conditions,
-        Events,
-        Skip,
-    }
-    let mut section = Section::None;
-    let mut containers: Vec<Container> = Vec::new();
-    let mut current: Option<Container> = None;
-    let mut in_state_block = false;
-    let mut in_last_state_block = false;
-    let mut conditions: Vec<(String, String)> = Vec::new();
-    let mut conditions_header_seen = false;
-    let mut events: Vec<EventRow> = Vec::new();
-    let mut events_header_seen = false;
-
+    let mut parse = DescribeParse::default();
     for line in text.lines() {
+        parse.feed(line);
+    }
+    parse.flush_container();
+    (parse.containers, parse.conditions, parse.events)
+}
+
+#[derive(PartialEq, Eq, Default)]
+enum Section {
+    #[default]
+    None,
+    Containers,
+    Conditions,
+    Events,
+    Skip,
+}
+
+/// Line-by-line parse state of a `kubectl describe` body.
+#[derive(Default)]
+struct DescribeParse {
+    section: Section,
+    containers: Vec<Container>,
+    current: Option<Container>,
+    in_state_block: bool,
+    in_last_state_block: bool,
+    conditions: Vec<(String, String)>,
+    conditions_header_seen: bool,
+    events: Vec<EventRow>,
+    events_header_seen: bool,
+}
+
+impl DescribeParse {
+    fn flush_container(&mut self) {
+        if let Some(c) = self.current.take() {
+            self.containers.push(c);
+        }
+    }
+
+    fn set_blocks(&mut self, state: bool, last_state: bool) {
+        self.in_state_block = state;
+        self.in_last_state_block = last_state;
+    }
+
+    fn feed(&mut self, line: &str) {
         let line_no_cr = line.trim_end_matches('\r');
 
         // A top-level new section header is any line that starts at column 0
@@ -144,163 +170,174 @@ fn parse_described(text: &str) -> (Vec<Container>, Vec<(String, String)>, Vec<Ev
         let is_top_level = !line_no_cr.is_empty() && !line_no_cr.starts_with(' ');
 
         if is_top_level {
-            // Flush in-progress container.
-            if let Some(c) = current.take() {
-                containers.push(c);
-            }
-            in_state_block = false;
-            in_last_state_block = false;
-
-            // Detect section change.
-            section = if line_no_cr.starts_with("Containers:") {
-                Section::Containers
-            } else if line_no_cr.starts_with("Conditions:") {
-                conditions_header_seen = false;
-                Section::Conditions
-            } else if line_no_cr.starts_with("Events:") {
-                events_header_seen = false;
-                Section::Events
-            } else if line_no_cr.starts_with("Annotations:")
-                || line_no_cr.starts_with("Tolerations:")
-                || line_no_cr.starts_with("Volumes:")
-                || line_no_cr.starts_with("Mounts:")
-            {
-                Section::Skip
-            } else {
-                Section::None
-            };
-            continue;
+            self.top_level(line_no_cr);
+            return;
         }
 
-        match section {
-            Section::Containers => {
-                // Container-name line: exactly 2-space indent + name + ':' at end.
-                // Properties: 4-space+ indent.
-                if line_no_cr.starts_with("  ") && !line_no_cr.starts_with("   ") {
-                    let t = line_no_cr.trim();
-                    if let Some(name) = t.strip_suffix(':') {
-                        // Save previous container.
-                        if let Some(c) = current.take() {
-                            containers.push(c);
-                        }
-                        current = Some(Container {
-                            name: name.to_string(),
-                            ..Container::default()
-                        });
-                        in_state_block = false;
-                        in_last_state_block = false;
-                        continue;
-                    }
-                }
-                let Some(c) = current.as_mut() else {
-                    continue;
-                };
-                let t = line_no_cr.trim_start();
-                if let Some(v) = t.strip_prefix("Image:") {
-                    c.image = v.trim().to_string();
-                    in_state_block = false;
-                    in_last_state_block = false;
-                } else if let Some(v) = t.strip_prefix("State:") {
-                    c.state = v.trim().to_string();
-                    in_state_block = true;
-                    in_last_state_block = false;
-                } else if let Some(v) = t.strip_prefix("Last State:") {
-                    c.last_state = Some(v.trim().to_string());
-                    in_state_block = false;
-                    in_last_state_block = true;
-                } else if let Some(v) = t.strip_prefix("Ready:") {
-                    c.ready = v.trim().to_string();
-                    in_state_block = false;
-                    in_last_state_block = false;
-                } else if let Some(v) = t.strip_prefix("Restart Count:") {
-                    c.restart_count = v.trim().to_string();
-                    in_state_block = false;
-                    in_last_state_block = false;
-                } else if in_state_block || in_last_state_block {
-                    if let Some(v) = t.strip_prefix("Reason:") {
-                        if in_state_block && c.state_reason.is_none() {
-                            c.state_reason = Some(v.trim().to_string());
-                        } else if in_last_state_block && c.last_state_reason.is_none() {
-                            c.last_state_reason = Some(v.trim().to_string());
-                        }
-                    } else if let Some(v) = t.strip_prefix("Exit Code:") {
-                        if in_state_block && c.state_exit_code.is_none() {
-                            c.state_exit_code = Some(v.trim().to_string());
-                        } else if in_last_state_block && c.last_state_exit_code.is_none() {
-                            c.last_state_exit_code = Some(v.trim().to_string());
-                        }
-                    }
-                }
-            }
-            Section::Conditions => {
-                let t = line_no_cr.trim();
-                if t.is_empty() {
-                    continue;
-                }
-                if t.starts_with("Type") && t.contains("Status") {
-                    conditions_header_seen = true;
-                    continue;
-                }
-                if !conditions_header_seen {
-                    continue;
-                }
-                // Each row: `Type    Status` with multi-space gap.
-                let parts: Vec<&str> = t.split_whitespace().collect();
-                if parts.len() >= 2 {
-                    conditions.push((parts[0].to_string(), parts[1].to_string()));
-                }
-            }
-            Section::Events => {
-                let t = line_no_cr.trim();
-                if t.is_empty() {
-                    continue;
-                }
-                if t.starts_with("Type") && t.contains("Reason") {
-                    events_header_seen = true;
-                    continue;
-                }
-                if t.starts_with("----") {
-                    continue;
-                }
-                if !events_header_seen {
-                    continue;
-                }
-                // Split on double-space to respect the table's variable widths.
-                let parts: Vec<&str> = t
-                    .split("  ")
-                    .map(|s| s.trim())
-                    .filter(|s| !s.is_empty())
-                    .collect();
-                if parts.len() < 4 {
-                    continue;
-                }
-                // parts: [type, reason, age, from, message...]
-                let kind = parts[0].to_string();
-                let reason = parts[1].to_string();
-                let age = parts[2].to_string();
-                let from = parts[3].to_string();
-                let message = if parts.len() > 4 {
-                    parts[4..].join(" ")
-                } else {
-                    String::new()
-                };
-                events.push(EventRow {
-                    kind,
-                    reason,
-                    age,
-                    from,
-                    message,
-                });
-            }
+        match self.section {
+            Section::Containers => self.container_line(line_no_cr),
+            Section::Conditions => self.condition_line(line_no_cr),
+            Section::Events => self.event_line(line_no_cr),
             _ => {}
         }
     }
-    if let Some(c) = current.take() {
-        containers.push(c);
+
+    fn top_level(&mut self, line_no_cr: &str) {
+        // Flush in-progress container.
+        self.flush_container();
+        self.set_blocks(false, false);
+
+        // Detect section change.
+        self.section = if line_no_cr.starts_with("Containers:") {
+            Section::Containers
+        } else if line_no_cr.starts_with("Conditions:") {
+            self.conditions_header_seen = false;
+            Section::Conditions
+        } else if line_no_cr.starts_with("Events:") {
+            self.events_header_seen = false;
+            Section::Events
+        } else if line_no_cr.starts_with("Annotations:")
+            || line_no_cr.starts_with("Tolerations:")
+            || line_no_cr.starts_with("Volumes:")
+            || line_no_cr.starts_with("Mounts:")
+        {
+            Section::Skip
+        } else {
+            Section::None
+        };
     }
 
-    // ---- Render ----
-    (containers, conditions, events)
+    fn container_line(&mut self, line_no_cr: &str) {
+        // Container-name line: exactly 2-space indent + name + ':' at end.
+        // Properties: 4-space+ indent.
+        if line_no_cr.starts_with("  ") && !line_no_cr.starts_with("   ") {
+            let t = line_no_cr.trim();
+            if let Some(name) = t.strip_suffix(':') {
+                // Save previous container.
+                self.flush_container();
+                self.current = Some(Container {
+                    name: name.to_string(),
+                    ..Container::default()
+                });
+                self.set_blocks(false, false);
+                return;
+            }
+        }
+        if self.current.is_none() {
+            return;
+        }
+        let t = line_no_cr.trim_start();
+        if !self.container_property(t) && (self.in_state_block || self.in_last_state_block) {
+            self.state_detail(t);
+        }
+    }
+
+    /// A container's own property line; `false` when `t` is not one.
+    fn container_property(&mut self, t: &str) -> bool {
+        let Some(c) = self.current.as_mut() else {
+            return false;
+        };
+        let blocks = if let Some(v) = t.strip_prefix("Image:") {
+            c.image = v.trim().to_string();
+            (false, false)
+        } else if let Some(v) = t.strip_prefix("State:") {
+            c.state = v.trim().to_string();
+            (true, false)
+        } else if let Some(v) = t.strip_prefix("Last State:") {
+            c.last_state = Some(v.trim().to_string());
+            (false, true)
+        } else if let Some(v) = t.strip_prefix("Ready:") {
+            c.ready = v.trim().to_string();
+            (false, false)
+        } else if let Some(v) = t.strip_prefix("Restart Count:") {
+            c.restart_count = v.trim().to_string();
+            (false, false)
+        } else {
+            return false;
+        };
+        self.set_blocks(blocks.0, blocks.1);
+        true
+    }
+
+    /// `Reason:` / `Exit Code:` under a `State:` or `Last State:` block.
+    fn state_detail(&mut self, t: &str) {
+        let (in_state, in_last) = (self.in_state_block, self.in_last_state_block);
+        let Some(c) = self.current.as_mut() else {
+            return;
+        };
+        let (current_slot, last_slot, v) = if let Some(v) = t.strip_prefix("Reason:") {
+            (&mut c.state_reason, &mut c.last_state_reason, v)
+        } else if let Some(v) = t.strip_prefix("Exit Code:") {
+            (&mut c.state_exit_code, &mut c.last_state_exit_code, v)
+        } else {
+            return;
+        };
+        if in_state && current_slot.is_none() {
+            *current_slot = Some(v.trim().to_string());
+        } else if in_last && last_slot.is_none() {
+            *last_slot = Some(v.trim().to_string());
+        }
+    }
+
+    fn condition_line(&mut self, line_no_cr: &str) {
+        let t = line_no_cr.trim();
+        if t.is_empty() {
+            return;
+        }
+        if t.starts_with("Type") && t.contains("Status") {
+            self.conditions_header_seen = true;
+            return;
+        }
+        if !self.conditions_header_seen {
+            return;
+        }
+        // Each row: `Type    Status` with multi-space gap.
+        let parts: Vec<&str> = t.split_whitespace().collect();
+        if parts.len() >= 2 {
+            self.conditions
+                .push((parts[0].to_string(), parts[1].to_string()));
+        }
+    }
+
+    fn event_line(&mut self, line_no_cr: &str) {
+        let t = line_no_cr.trim();
+        if t.is_empty() {
+            return;
+        }
+        if t.starts_with("Type") && t.contains("Reason") {
+            self.events_header_seen = true;
+            return;
+        }
+        if t.starts_with("----") || !self.events_header_seen {
+            return;
+        }
+        // Split on double-space to respect the table's variable widths.
+        let parts: Vec<&str> = t
+            .split("  ")
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .collect();
+        if parts.len() < 4 {
+            return;
+        }
+        // parts: [type, reason, age, from, message...]
+        let kind = parts[0].to_string();
+        let reason = parts[1].to_string();
+        let age = parts[2].to_string();
+        let from = parts[3].to_string();
+        let message = if parts.len() > 4 {
+            parts[4..].join(" ")
+        } else {
+            String::new()
+        };
+        self.events.push(EventRow {
+            kind,
+            reason,
+            age,
+            from,
+            message,
+        });
+    }
 }
 
 /// Render the collected pieces as the compact summary.

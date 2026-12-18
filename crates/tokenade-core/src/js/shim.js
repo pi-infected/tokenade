@@ -526,22 +526,27 @@ function makeShim(cfg) {
   // QuickJS has no URL/URLSearchParams (Node does, which is why this only
   // surfaced once the probe ran on the real engine). Minimal but honest:
   // enough for the `new URL(x, base)` and `?a=b` parsing pages actually do.
+  function decodeQueryPart(x) {
+    try { return decodeURIComponent(x.replace(/\+/g, ' ')); } catch (e) { return x; /* keep raw */ }
+  }
+  function parseQueryPairs(init) {
+    var pairs = [];
+    var q = init.charAt(0) === '?' ? init.slice(1) : init;
+    if (!q) return pairs;
+    var parts = q.split('&');
+    for (var i = 0; i < parts.length; i++) {
+      if (!parts[i]) continue;
+      var eq = parts[i].indexOf('=');
+      var k = eq < 0 ? parts[i] : parts[i].slice(0, eq);
+      var v = eq < 0 ? '' : parts[i].slice(eq + 1);
+      pairs.push([decodeQueryPart(k), decodeQueryPart(v)]);
+    }
+    return pairs;
+  }
   function URLSearchParamsCtor(init) {
     var pairs = [];
     if (typeof init === 'string') {
-      var q = init.charAt(0) === '?' ? init.slice(1) : init;
-      if (q) {
-        var parts = q.split('&');
-        for (var i = 0; i < parts.length; i++) {
-          if (!parts[i]) continue;
-          var eq = parts[i].indexOf('=');
-          var k = eq < 0 ? parts[i] : parts[i].slice(0, eq);
-          var v = eq < 0 ? '' : parts[i].slice(eq + 1);
-          try { k = decodeURIComponent(k.replace(/\+/g, ' ')); } catch (e) { /* keep raw */ }
-          try { v = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (e) { /* keep raw */ }
-          pairs.push([k, v]);
-        }
-      }
+      pairs = parseQueryPairs(init);
     } else if (init && typeof init === 'object') {
       for (var kk in init) pairs.push([kk, String(init[kk])]);
     }

@@ -16,7 +16,18 @@ use super::*;
 /// removed; empty = nothing found.
 pub(crate) fn uninstall_agent_integrations(home: &Path, dry_run: bool) -> Vec<String> {
     let mut out = Vec::new();
+    strip_json_hook_entries(home, dry_run, &mut out);
+    revoke_codex_trust(home, dry_run, &mut out);
+    delete_plugin_files(home, dry_run, &mut out);
+    remove_openclaw_plugin(home, dry_run, &mut out);
+    remove_aider_startup(home, dry_run, &mut out);
+    remove_hermes_plugin(home, dry_run, &mut out);
 
+    out
+}
+
+/// JSON hook configs.
+fn strip_json_hook_entries(home: &Path, dry_run: bool, out: &mut Vec<String>) {
     // --- JSON hook configs: drop any entry whose serialized form mentions
     // tokenade. Covers all four shapes (cursor preToolUse groups, codex/grok
     // lifecycle `_tag` groups, gemini/qwen BeforeTool entries) in one pass —
@@ -53,7 +64,10 @@ pub(crate) fn uninstall_agent_integrations(home: &Path, dry_run: bool) -> Vec<St
             Err(e) => out.push(format!("{agent}: skipped ({e})")),
         }
     }
+}
 
+/// Codex trust state.
+fn revoke_codex_trust(home: &Path, dry_run: bool, out: &mut Vec<String>) {
     // --- Codex trust state. `ensure_trust` writes `hooks.state."<hooks.json
     // path>:<event>:i:j"` entries into `~/.codex/config.toml` so Codex loads
     // our hooks without a `/hooks` prompt. Stripping hooks.json above leaves
@@ -86,7 +100,10 @@ pub(crate) fn uninstall_agent_integrations(home: &Path, dry_run: bool) -> Vec<St
             ));
         }
     }
+}
 
+/// Plugin/extension files.
+fn delete_plugin_files(home: &Path, dry_run: bool, out: &mut Vec<String>) {
     // --- Plugin/extension FILES the installer dropped on disk.
     let files: [(&str, PathBuf); 4] = [
         (
@@ -120,7 +137,10 @@ pub(crate) fn uninstall_agent_integrations(home: &Path, dry_run: bool) -> Vec<St
             }
         }
     }
+}
 
+/// OpenClaw plugin package.
+fn remove_openclaw_plugin(home: &Path, dry_run: bool, out: &mut Vec<String>) {
     // --- OpenClaw: unregister then delete the plugin package dir.
     let openclaw_dir = home.join(".tokenade").join("openclaw-plugin");
     if openclaw_dir.is_dir() {
@@ -145,7 +165,10 @@ pub(crate) fn uninstall_agent_integrations(home: &Path, dry_run: bool) -> Vec<St
             }
         }
     }
+}
 
+/// aider startup launcher.
+fn remove_aider_startup(home: &Path, dry_run: bool, out: &mut Vec<String>) {
     // --- aider: remove the startup launcher.
     //
     // `backup_once` knows nothing of a file we CREATED: it copies the original
@@ -218,7 +241,10 @@ pub(crate) fn uninstall_agent_integrations(home: &Path, dry_run: bool) -> Vec<St
             }
         }
     }
+}
 
+/// Hermes plugin dir and its `plugins.enabled` entry.
+fn remove_hermes_plugin(home: &Path, dry_run: bool, out: &mut Vec<String>) {
     // --- Hermes: delete the plugin dir AND drop `- tokenade` from
     // `plugins.enabled` in config.yaml (Hermes errors on enabled-but-missing
     // plugins, so the yaml edit is not optional).
@@ -279,8 +305,6 @@ pub(crate) fn uninstall_agent_integrations(home: &Path, dry_run: bool) -> Vec<St
             }
         }
     }
-
-    out
 }
 
 /// Remove every element mentioning "tokenade" from every array under the
