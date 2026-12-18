@@ -4417,3 +4417,19 @@ file = "crates/tokenade-core/tests/fixtures/pages/ikea_cat.html:4"
 reason = "clé Google Maps d'IKEA (gmak) incluse dans le HTML public de leur page catégorie, servie à chaque visiteur : la fixture est une capture de cette page publique, la clé n'est ni à nous ni privée"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "94d933883c55e350"
+rule = "phone"
+file = "crates/tk-base/src/redact/core.rs:45"
+reason = "numéro fictif +1-202-555-0100, plage 555-0100 à 0199 réservée à la fiction, dans le texte d'échauffement du masqueur (à côté de warm@example.com et 192.0.2.1, eux aussi réservés à la documentation)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f28b857976b027c1"
+rule = "email"
+file = "crates/tk-formats/src/ssh_keys.rs:39"
+reason = "noms de types de clés OpenSSH (sk-ssh-ed25519@openssh.com, sk-ecdsa-sha2-nistp256@openssh.com), écrits ainsi par la norme : pas des adresses de personnes"
+by = "agent"
+date = "2026-12-18"
