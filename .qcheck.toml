@@ -22,6 +22,11 @@ disable = ["short-comments", "no-history-comments", "no-workaround-comments"]
 [exec.test]
 rust = { command = "cargo nextest run --workspace --locked --profile ci {tests}; s=$?; cp target/nextest/ci/junit.xml {junit}; exit $s", runner = "nextest" }
 
+# `qcheck strength mutate` : cargo-mutants sur les fonctions Rust touchées par le diff
+# (qcheck borne le nombre de fonctions et le temps ; réglages par défaut).
+[exec.mutate]
+rs = { tool = "cargo-mutants" }
+
 # `qcheck strength coverage` : chaque pile écrit son LCOV dans {out}. Rust : la suite nextest
 # instrumentée par cargo-llvm-cov (84,8 % des lignes au 18/12) ; npm : les tests de l'installateur.
 [exec.coverage]
