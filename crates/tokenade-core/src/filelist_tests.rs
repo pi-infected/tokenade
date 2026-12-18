@@ -915,3 +915,58 @@ mod windows_paths {
         }
     }
 }
+
+#[cfg(test)]
+mod rollup_foreign_lines {
+    use super::*;
+    use super::detect::Shape;
+
+    /// A prose line inside a tree is kept; the tree's own structure lines
+    /// (`N directories`) are not.
+    #[test]
+    fn a_tree_keeps_its_foreign_lines_and_drops_its_own_structure() {
+        let l = rollup::Listing::parse(
+            "├── a.rs\n└── b.md\nsome foreign prose line\n3 directories, 2 files\n",
+            Shape::Tree,
+        );
+        assert_eq!(l.paths, vec!["a.rs", "b.md"]);
+        assert_eq!(l.unmatched, vec!["some foreign prose line"]);
+    }
+
+    /// `ls -laR` headers, totals, directory and symlink rows are noise; an
+    /// `ls:` error and any other foreign line are kept.
+    #[test]
+    fn an_ls_listing_keeps_its_errors_and_drops_its_noise() {
+        let l = rollup::Listing::parse(
+            "./src:\ntotal 8\ndrwxr-xr-x 2 u u 4096 Jan 1 10:00 sub\nlrwxrwxrwx 1 u u 4 Jan 1 10:00 ln -> a.rs\n-rw-r--r-- 1 u u 1 Jan 1 10:00 a.rs\nls: cannot open directory './secret': Permission denied\ncrw-rw---- 1 root tty 4, 0 Jan 1 10:00 tty0\n",
+            Shape::LsLaR,
+        );
+        assert_eq!(l.paths, vec!["a.rs"]);
+        assert_eq!(
+            l.unmatched,
+            vec![
+                "ls: cannot open directory './secret': Permission denied",
+                "crw-rw---- 1 root tty 4, 0 Jan 1 10:00 tty0"
+            ]
+        );
+    }
+
+    /// No line parsed as a file: there is no census to render.
+    #[test]
+    fn a_listing_without_files_has_no_census() {
+        let l = rollup::Listing::parse("only_a_dir\nanother_dir\n", Shape::Tree);
+        assert!(rollup::census(Shape::Tree, &l).is_none());
+    }
+
+    /// Past the cap, the extension breakdown says how many it left out.
+    #[test]
+    fn extensions_past_the_cap_are_counted_not_listed() {
+        let text: String = (0..EXTENSIONS_CAP + 7)
+            .map(|i| format!("./src/f{i}.e{i}\n"))
+            .collect();
+        let l = rollup::Listing::parse(&text, Shape::Find);
+        let out = rollup::census(Shape::Find, &l).expect("files parsed");
+        assert!(out.contains("… 7 more extension(s) elided"), "{out}");
+        assert!(out.contains(&format!("({} distinct)", EXTENSIONS_CAP + 7)), "{out}");
+    }
+}

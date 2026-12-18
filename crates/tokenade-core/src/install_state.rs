@@ -142,4 +142,22 @@ mod tests {
         assert!(hooks_check_due(&home, 3600));
         let _ = std::fs::remove_dir_all(&home);
     }
+
+    /// `--only` resolves the installer's deprecated aliases: `windsurf` and
+    /// `devin` name Devin Desktop, `t3-code` wires Claude Code too; any other
+    /// value names exactly one agent, and no value covers them all.
+    #[test]
+    fn only_resolves_its_aliases_as_the_installer_does() {
+        use crate::detect::Agent;
+        for alias in ["windsurf", "devin"] {
+            assert!(only_covers(Some(alias), Agent::DevinDesktop), "{alias}");
+            assert!(!only_covers(Some(alias), Agent::ClaudeCode), "{alias}");
+        }
+        assert!(only_covers(Some("t3-code"), Agent::ClaudeCode));
+        assert!(only_covers(Some("t3-code"), Agent::T3Code));
+        assert!(!only_covers(Some("t3-code"), Agent::Codex));
+        assert!(only_covers(Some(Agent::Codex.as_str()), Agent::Codex));
+        assert!(!only_covers(Some(Agent::Codex.as_str()), Agent::Cursor));
+        assert!(only_covers(None, Agent::Cursor));
+    }
 }

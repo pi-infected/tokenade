@@ -1100,4 +1100,29 @@ mod bsd_sections {
         assert!(out.contains("chrome (×7)"), "{out}");
         assert!(out.contains("127.0.0.1:3029"), "{out}");
     }
+
+    /// Past [`LISTEN_CAP`] listening sockets, the rest are counted, not
+    /// listed.
+    #[test]
+    fn listening_sockets_past_the_cap_are_counted_not_listed() {
+        let mut s = String::from(
+            "Netid State Recv-Q Send-Q Local Address:Port Peer Address:Port Process\n",
+        );
+        for p in 0..LISTEN_CAP + 12 {
+            s.push_str(&format!(
+                "tcp LISTEN 0 128 127.0.0.1:{} 0.0.0.0:*\n",
+                20000 + p
+            ));
+        }
+        let out = summary(&s);
+        assert!(
+            out.contains("… 12 more listening entr(y/ies) elided"),
+            "{out}"
+        );
+        assert!(out.contains("127.0.0.1:20000"), "{out}");
+        assert!(
+            !out.contains(&format!("127.0.0.1:{}", 20000 + LISTEN_CAP + 5)),
+            "{out}"
+        );
+    }
 }

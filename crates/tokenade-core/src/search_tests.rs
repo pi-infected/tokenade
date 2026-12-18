@@ -806,3 +806,59 @@ mod tests {
         assert_eq!(engine_of_page(html), Some(Engine::DuckDuckGo));
     }
 }
+
+#[cfg(test)]
+mod offline_fanout_tests {
+    use super::*;
+
+    /// With no network at all (every request goes to a dead proxy), each
+    /// engine of the fan-out — Brave's challenge-solving path included — is
+    /// typed `Unreachable`, and none is benched for a day: no sibling proved
+    /// the network up, so the failure is not the engine's own.
+    #[test]
+    fn an_offline_fan_out_types_every_engine_unreachable_and_benches_none() {
+        let dir = std::env::temp_dir().join(format!(
+            "tokenade-offline-fanout-{}-{}",
+            std::process::id(),
+            now_millis()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut env = crate::platform::ScopedEnv::new();
+        env.set("TOKENADE_WEBSEARCH_STATE_DIR", &dir);
+        for k in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"] {
+            env.set(k, "http://127.0.0.1:1");
+        }
+        for k in ["https_proxy", "http_proxy", "all_proxy", "NO_PROXY", "no_proxy"] {
+            env.unset(k);
+        }
+        let batch = [Engine::Brave, Engine::Bing];
+        let mut health = Health::default();
+        for e in batch {
+            health.entry(e.name().to_string()).or_default().fails = BLACKLIST_FAILS;
+        }
+        let out = fetch_and_update("rust borrow checker", &batch, &mut health, 1_000);
+        assert!(out.used.is_empty() && out.results.is_empty());
+        assert_eq!(
+            out.refused,
+            vec![
+                (Engine::Brave.name(), Refusal::Unreachable),
+                (Engine::Bing.name(), Refusal::Unreachable)
+            ]
+        );
+        for e in batch {
+            let h = &health[e.name()];
+            assert_eq!(h.last_used, 1_000);
+            assert_eq!(h.open_until, 1_000 + cb_duration(Refusal::Unreachable), "{}", e.name());
+        }
+        drop(env);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `RateLimited` is a selection verdict, never a fetch outcome; should it
+    /// reach a breaker, it gets the mild back-off, not a wall's hour.
+    #[test]
+    fn a_rate_limit_backs_off_mildly() {
+        assert_eq!(cb_duration(Refusal::RateLimited), cb_duration(Refusal::Unreachable));
+        assert!(cb_duration(Refusal::RateLimited) < cb_duration(Refusal::Challenge));
+    }
+}

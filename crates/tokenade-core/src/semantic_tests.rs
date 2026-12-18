@@ -816,3 +816,26 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
     }
 }
+
+#[cfg(test)]
+mod add_file_tests {
+    use super::*;
+
+    /// A file whose path, symbols and comments yield no token is not a
+    /// document; a file the structural index holds no mtime for is indexed
+    /// but carries none either, so an incremental rebuild re-reads it.
+    #[test]
+    fn a_tokenless_file_is_skipped_and_a_missing_mtime_is_not_invented() {
+        let root = std::env::temp_dir().join(format!("tk-sem-addfile-{}", std::process::id()));
+        let mut idx = Index::default();
+        for f in ["a/b.c", "invoice_ledger.rs", "payment_gateway.rs"] {
+            idx.imports.insert(f.into(), Vec::new());
+        }
+        idx.mtimes.insert("payment_gateway.rs".into(), 42);
+        let sem = SemanticIndex::build_from_index(&idx, &root);
+        let files: Vec<&str> = sem.docs.iter().map(|d| d.file.as_str()).collect();
+        assert_eq!(files, vec!["invoice_ledger.rs", "payment_gateway.rs"]);
+        assert_eq!(sem.mtimes.get("payment_gateway.rs"), Some(&42));
+        assert!(!sem.mtimes.contains_key("invoice_ledger.rs"));
+    }
+}

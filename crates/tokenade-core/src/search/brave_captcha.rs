@@ -32,12 +32,21 @@ const TOKEN_TTL_SECS: u64 = 172_800;
 /// `None` only when nothing came back or a non-challenge refusal; a challenge
 /// we could NOT solve returns its page, so the caller types it `Challenge`.
 pub(super) fn fetch(url: &str) -> Option<String> {
+    fetch_with(url, &mut crate::web_fetch::serp_exchange)
+}
+
+/// One SERP-profile request: `(url, cookie, post_json)` → `(status, body)`.
+/// [`crate::web_fetch::serp_exchange`] in production.
+type Exchange<'a> = &'a mut dyn FnMut(&str, Option<&str>, Option<&str>) -> Option<(u16, String)>;
+
+/// [`fetch`] over a given transport.
+fn fetch_with(url: &str, exchange: Exchange) -> Option<String> {
     let now = crate::platform::now_unix_secs();
     let mut wallet = Wallet::load(now);
     let mut tried_mint = false;
     loop {
         let cookie = wallet.current.as_ref().map(|t| format!("{COOKIE}={t}"));
-        let (status, body) = crate::web_fetch::serp_exchange(url, cookie.as_deref(), None)?;
+        let (status, body) = exchange(url, cookie.as_deref(), None)?;
         let Some(ch) = Challenge::parse(&body) else {
             wallet.save();
             return (200..300).contains(&status).then_some(body);
@@ -47,7 +56,7 @@ pub(super) fn fetch(url: &str) -> Option<String> {
         wallet.current = wallet.spare.pop();
         if wallet.current.is_none() && !tried_mint {
             tried_mint = true;
-            if let Some(tokens) = mint(&ch, now) {
+            if let Some(tokens) = mint(&ch, now, exchange) {
                 wallet.spare = tokens;
                 wallet.minted = now;
                 wallet.current = wallet.spare.pop();
@@ -181,13 +190,12 @@ impl Challenge {
 
 /// Solve the challenge and trade it for signed tokens, returned as ready cookie
 /// values (`key_id,preimage,signature`).
-fn mint(ch: &Challenge, now: u64) -> Option<Vec<String>> {
+fn mint(ch: &Challenge, now: u64, exchange: Exchange) -> Option<Vec<String>> {
     let started = std::time::Instant::now();
     let solutions = ch.solve()?;
     let taken_time = started.elapsed().as_millis() as u64;
 
-    let (st, keys) =
-        crate::web_fetch::serp_exchange(&format!("{ORIGIN}/api/tokens/keys"), None, None)?;
+    let (st, keys) = exchange(&format!("{ORIGIN}/api/tokens/keys"), None, None)?;
     if st != 200 {
         return None;
     }
@@ -218,7 +226,7 @@ fn mint(ch: &Challenge, now: u64) -> Option<Vec<String>> {
         "blinded_messages": blinded.iter().map(BlindedToken::encode_base64).collect::<Vec<_>>(),
         "key_id": key_id,
     });
-    let (st, resp) = crate::web_fetch::serp_exchange(
+    let (st, resp) = exchange(
         &format!("{ORIGIN}/api/captcha/pow?brave=0"),
         None,
         Some(&body.to_string()),
@@ -258,3 +266,6 @@ fn mint(ch: &Challenge, now: u64) -> Option<Vec<String>> {
 pub(crate) fn utc_date(secs: u64) -> String {
     crate::platform::utc_date_from_ts(secs)
 }
+
+#[cfg(test)]
+include!("brave_captcha_tests.rs");

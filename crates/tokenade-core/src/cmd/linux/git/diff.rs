@@ -247,4 +247,19 @@ mod tests {
         let out = dispatch(&argv(&["git", "diff", "--name-only"]), "");
         assert_eq!(out, "no changes");
     }
+
+    /// A long `--stat` is cut in the middle but keeps its summary line, and
+    /// an empty one says so.
+    #[test]
+    fn stat_keeps_its_summary_line_and_names_an_empty_diff() {
+        let mut s: String = (0..200)
+            .map(|i| format!(" src/file_{i:03}.rs | {} +++--\n", i % 7 + 1))
+            .collect();
+        s.push_str(" 200 files changed, 900 insertions(+), 300 deletions(-)\n");
+        let out = dispatch(&argv(&["git", "diff", "--stat"]), &s);
+        assert!(out.lines().count() < 120, "{out}");
+        assert!(out.contains("200 files changed, 900 insertions(+), 300 deletions(-)"), "{out}");
+        assert!(out.contains("src/file_000.rs") && !out.contains("src/file_100.rs"), "{out}");
+        assert_eq!(dispatch(&argv(&["git", "diff", "--stat"]), "\n\n"), "no changes");
+    }
 }

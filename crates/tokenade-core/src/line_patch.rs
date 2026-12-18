@@ -99,4 +99,18 @@ mod tests {
         );
         let _ = std::fs::remove_file(&p);
     }
+
+    /// A patch that would change the file's length is never forced, and a
+    /// plan where nothing applies leaves the file byte-identical.
+    #[test]
+    fn a_length_changing_patch_is_refused_and_the_file_left_alone() {
+        let p =
+            std::env::temp_dir().join(format!("tokenade-line-patch-len-{}", std::process::id()));
+        std::fs::write(&p, "aaaa\nbbbb\n").unwrap();
+        let plan = [patch(0, "aaaa", "longer"), patch(5, "zzzz", "yyyy")];
+        assert_eq!(apply(&p, &plan).unwrap(), [false, false]);
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "aaaa\nbbbb\n");
+        assert_eq!(apply(&p, &[]).unwrap(), Vec::<bool>::new());
+        let _ = std::fs::remove_file(&p);
+    }
 }

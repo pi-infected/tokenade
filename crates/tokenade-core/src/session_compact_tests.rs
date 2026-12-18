@@ -297,6 +297,29 @@ mod tests {
         assert!(t < 2 * MASK_MIN_TOKENS, "only the one big block counted");
     }
 
+    /// The array form of a `tool_result` counts its `text` items only (not an
+    /// image, not a text item without text); a row whose content is not an
+    /// array, or a block whose content is neither string nor array, counts 0.
+    #[test]
+    fn foldable_tokens_reads_array_content_and_ignores_other_shapes() {
+        let arr = user_tool_result(serde_json::json!([
+            { "type": "text", "text": big_text(3_000) },
+            { "type": "image", "source": { "data": big_text(3_000) } },
+            { "type": "text" },
+        ]));
+        let one = foldable_tokens(&arr);
+        let alone = foldable_tokens(&user_tool_result(serde_json::json!(big_text(3_000))));
+        assert_eq!(one, alone, "only the text item is counted");
+        let not_array = serde_json::json!({
+            "type": "user", "tool_result": true,
+            "message": { "content": big_text(3_000) }
+        })
+        .to_string();
+        assert_eq!(foldable_tokens(&not_array), 0);
+        let odd = user_tool_result(serde_json::json!({ "blob": big_text(3_000) }));
+        assert_eq!(foldable_tokens(&odd), 0);
+    }
+
     #[test]
     fn trim_threshold_is_cache_ceiling_plus_margin_and_never_below_max_ttl() {
         // Default (no override) = 1 h ceiling + 1 h margin = 2 h, and always

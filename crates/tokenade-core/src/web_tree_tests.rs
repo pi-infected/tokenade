@@ -2188,3 +2188,34 @@ mod a_page_state_lists_its_items {
         );
     }
 }
+
+#[cfg(test)]
+mod empty_heading_and_math_fold {
+    /// A declared heading with nothing to say emits no bare `#` line — and
+    /// its (empty) subtree is not rendered a second time either.
+    #[test]
+    fn an_empty_declared_heading_writes_no_bare_marker() {
+        let md = crate::web::html_to_markdown(
+            "<html><body><main><p>Une phrase de corps assez longue pour que la page ne \
+             soit pas jugée maigre, et qui tient largement au-dessus du plancher de deux \
+             cents caractères que l'échelle d'extraction impose au premier étage.</p>\
+             <div role=\"heading\" aria-level=\"2\"><button> </button></div>\
+             <p>Suite du texte.</p></main></body></html>",
+        );
+        assert!(!md.lines().any(|l| l.trim_end() == "##"), "{md}");
+        assert!(md.contains("Suite du texte."), "{md}");
+    }
+
+    /// A formula with a TeX annotation becomes its TeX; one without stays
+    /// whole; an unclosed `<math>` ends the fold and the rest is kept as is.
+    #[test]
+    fn math_is_folded_to_its_tex_only_where_it_declares_one() {
+        let tex = "<p>a <math><semantics><mi>a</mi><annotation encoding=\"application/x-tex\">a^{2}</annotation></semantics></math> b</p>";
+        let out = crate::web_tree::fold_math_to_its_tex(tex);
+        assert!(out.contains("a^{2}") && !out.contains("<math"), "{out}");
+        let bare = "<p>x <math><mi>y</mi></math> z</p>";
+        assert_eq!(crate::web_tree::fold_math_to_its_tex(bare), bare);
+        let open = "<p>x <math><mi>y</mi> never closed</p>";
+        assert_eq!(crate::web_tree::fold_math_to_its_tex(open), open);
+    }
+}

@@ -739,7 +739,7 @@ pub fn migrate_local_index(root: &Path) -> Option<String> {
 /// 12 857 ms and indexed 1 490 files `git ls-files` does
 /// not list. `file_type()` is the entry's OWN type (lstat);
 /// `path.is_dir()` above has already followed the link.
-fn dir_to_descend(
+pub(super) fn dir_to_descend(
     entry: &fs::DirEntry,
     path: &Path,
     name: &str,

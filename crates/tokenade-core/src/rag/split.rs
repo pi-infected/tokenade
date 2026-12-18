@@ -508,3 +508,6 @@ pub(crate) fn table_header_prefix(unit: &[String]) -> Option<&[String]> {
     }
     Some(&unit[..2])
 }
+
+#[cfg(test)]
+include!("split_tests.rs");
