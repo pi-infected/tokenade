@@ -11,7 +11,7 @@
 - A web page that shows an escaped entity (`&lt;br&gt;` written as `&amp;lt;br&amp;gt;`, as in any HTML tutorial) now reads as the page shows it; it used to be decoded twice and reached the agent as `<br>`. A numeric reference to a code point that does not exist is now kept instead of silently dropped, and documents decode named entities such as `&eacute;` the same way web pages do.
 - `npm`, `pnpm`, `yarn` and `bun` output no longer leaves `8;;https://…` debris where the tool printed a clickable terminal link.
 - `tokenade healthcheck` no longer crashes when a suspicious hook command is longer than 120 bytes and the cut falls inside an accented character.
-- `tokenade install --dry-run` now says « would refresh » for every stale hook instead of claiming « ✓ refreshed » without writing anything.
+- `tokenade install --dry-run` now says « would refresh » for every stale hook, instead of claiming « ✓ refreshed » without writing anything (Claude Code, Codex, Droid, Grok, Copilot) or announcing a new install over an existing Qwen Code hook.
 - `tokenade ensure-hooks` no longer says « nothing to repair » right after rewriting the Cursor CLI status line.
 - Reading an `ls -laR` listing no longer hides its `ls: cannot open directory …` errors.
 - A Rust benchmark whose name is too long for one line (criterion then prints it alone, above its `time:` line) is no longer dropped from the summary.

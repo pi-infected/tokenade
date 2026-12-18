@@ -240,3 +240,46 @@ fn install_writes_no_codex_hooks_when_hooks_are_opted_out() {
     );
     assert!(!h.path().join(".codex").join("hooks.json").exists());
 }
+
+/// The table-driven hosts (Droid: [`HOOK_INSTALLS`]; Qwen Code:
+/// `BEFORE_TOOL_INSTALLS`) also name a stale hook as « would refresh » in a
+/// dry run, and write nothing.
+#[test]
+fn install_dry_run_names_stale_droid_and_qwen_hooks_without_writing() {
+    let h = TempHome::new("dry-run-table-hosts");
+    for dir in [".factory", ".qwen"] {
+        std::fs::create_dir_all(h.path().join(dir)).unwrap();
+    }
+    let (out, err, code) = run(&["install"], h.path());
+    assert_eq!(code, 0, "{out}\n{err}");
+    let settings = [
+        h.path().join(".factory").join("hooks.json"),
+        h.path().join(".qwen").join("settings.json"),
+    ];
+    for f in &settings {
+        make_stale(f);
+    }
+    let before: Vec<String> = settings
+        .iter()
+        .map(|f| std::fs::read_to_string(f).unwrap())
+        .collect();
+
+    let (out, err, code) = run(&["install", "--dry-run"], h.path());
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(out.contains("◐ would refresh Droid hooks"), "{out}");
+    assert!(
+        out.contains("◐ would refresh Qwen Code PreToolUse hook"),
+        "{out}"
+    );
+    assert!(!out.contains("✓ refreshed"), "{out}");
+    for (f, b) in settings.iter().zip(&before) {
+        assert_eq!(&std::fs::read_to_string(f).unwrap(), b, "{}", f.display());
+    }
+    let (out, err, code) = run(&["install"], h.path());
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(out.contains("✓ refreshed Droid hooks"), "{out}");
+    assert!(
+        out.contains("✓ refreshed Qwen Code PreToolUse hook"),
+        "{out}"
+    );
+}

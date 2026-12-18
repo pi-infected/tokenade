@@ -542,8 +542,15 @@ pub(crate) fn install_before_tool_hook(
         return HookOutcome::AlreadyPresent;
     }
 
+    // Same verdict the real write below gives: an entry already there is
+    // REFRESHED. Answering « install » made a dry run announce a new hook over
+    // a stale one that the real run then reported as « refreshed ».
     if dry_run {
-        return HookOutcome::Installed(settings_path);
+        return if existing_idx.is_some() {
+            HookOutcome::Refreshed(settings_path)
+        } else {
+            HookOutcome::Installed(settings_path)
+        };
     }
 
     if let Some(parent) = settings_path.parent() {
