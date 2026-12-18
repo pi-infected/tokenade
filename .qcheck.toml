@@ -22,6 +22,12 @@ disable = ["short-comments", "no-history-comments", "no-workaround-comments"]
 [exec.test]
 rust = { command = "cargo nextest run --workspace --locked --profile ci {tests}; s=$?; cp target/nextest/ci/junit.xml {junit}; exit $s", runner = "nextest" }
 
+# `qcheck strength coverage` : chaque pile écrit son LCOV dans {out}. Rust : la suite nextest
+# instrumentée par cargo-llvm-cov (84,8 % des lignes au 18/12) ; npm : les tests de l'installateur.
+[exec.coverage]
+rust = "cargo llvm-cov nextest --workspace --locked --profile ci --lcov --output-path {out}/rust.lcov"
+npm = "node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination={out}/npm.lcov npm/untar.test.js npm/install.test.js npm/uninstall.test.js"
+
 # Plafonds relevés par une entrée datée (lus ici, pas dans le fichier des faux positifs).
 [[ceiling]]
 key = "params:crates/tokenade-bench/src/bin/value_ranking/exclusions.rs:not_a_target"
