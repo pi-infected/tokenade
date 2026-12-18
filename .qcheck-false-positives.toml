@@ -78,7 +78,7 @@ reason = "tests, bancs et scripts de construction : un test qui attend qu'une ho
 rules = ["diff-uncovered"]
 paths = ["crates/tokenade-bench/**"]
 reason = "banc de mesure, non livré : ses binaires lancent le CLI, appellent l'API ou trient des rapports de mesure ; ils s'exercent en lançant les bancs, pas sous la suite de tests"
-expires = "2027-12-31"
+expires = 2027-12-31
 
 [[ack]]
 rules = ["clone"]
