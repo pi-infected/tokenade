@@ -28,9 +28,3 @@ rust = { command = "cargo nextest run --workspace --locked --profile ci {tests};
 rust = "cargo llvm-cov nextest --workspace --locked --profile ci --ignore-run-fail --lcov --output-path {out}/rust.lcov"
 npm = "node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination={out}/npm.lcov npm/untar.test.js npm/install.test.js npm/uninstall.test.js"
 
-# Plafonds relevés par une entrée datée (lus ici, pas dans le fichier des faux positifs).
-[[ceiling]]
-key = "params:crates/tokenade-bench/src/bin/value_ranking/exclusions.rs:not_a_target"
-value = 11
-reason = "code de mesure du banc value_ranking, non livré : les onze paramètres sont les champs d'une ligne déjà lus par l'appelant, passés aux cinq règles d'exclusion"
-created = 2026-12-18
