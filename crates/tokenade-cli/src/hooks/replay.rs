@@ -269,7 +269,7 @@ pub(crate) fn try_replay_rewrite(skey: &str, cwd: &Path, cmd: &str, exe: &str) -
     // transcript-derived ctx as `skey`), so a sibling context has a
     // different state file and can never be told "see above" falsely.
     // Counter fallback only when no transcript discriminator exists.
-    if !skey.contains('-') && super::read_pretool::sidechain_window_active(skey) {
+    if !skey.contains('-') && super::sidechain_window_active(skey) {
         return None;
     }
     let key = norm_key(cwd, cmd);

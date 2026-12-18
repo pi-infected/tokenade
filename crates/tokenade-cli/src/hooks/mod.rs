@@ -47,6 +47,7 @@ use guards::tool_input_str;
 mod antigravity_pretool;
 pub(crate) mod bash_pretool;
 mod cache_health;
+pub(crate) mod context_claims;
 mod cursor_pretool;
 mod gemini_aftertool;
 mod grep_pretool;
@@ -120,6 +121,7 @@ pub(crate) fn cmd_hookwrap_subagentstop() -> i32 {
 
 pub(crate) use antigravity_pretool::*;
 pub(crate) use bash_pretool::*;
+pub(crate) use context_claims::*;
 pub(crate) use cursor_pretool::*;
 pub(crate) use gemini_aftertool::*;
 pub(crate) use grep_pretool::*;

@@ -874,7 +874,7 @@ fn the_dedup_claim_window_and_the_compaction_gate_are_the_same_number() {
     );
 
     // 1. The gate itself still reads the shared knob.
-    let gate = std::fs::read_to_string(hooks.join("read_pretool.rs")).expect("read_pretool.rs");
+    let gate = std::fs::read_to_string(hooks.join("context_claims.rs")).expect("context_claims.rs");
     let body = gate
         .split("fn compaction_recent")
         .nth(1)

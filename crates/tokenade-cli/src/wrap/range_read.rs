@@ -97,7 +97,7 @@ pub(super) fn covered(
 ) -> Option<String> {
     let skey = skey.as_ref()?;
     let (path, start, end) = sed_range_read(shell_cmd, cwd)?;
-    if crate::hooks::read_pretool::compaction_recent(skey) {
+    if crate::hooks::compaction_recent(skey) {
         return None;
     }
     let cover = tokenade_core::dedup_ref::range_is_covered(

@@ -42,7 +42,7 @@ pub(super) fn bash_seen_marker(skey: &str, hash: &str) -> std::path::PathBuf {
 /// `tokenade wrap`) → never fold (can't prove the model still has the content).
 pub(super) fn bash_dedup_safe(skey: &Option<String>, hash: &str) -> bool {
     let Some(skey) = skey else { return false };
-    if crate::hooks::read_pretool::compaction_recent(skey) {
+    if crate::hooks::compaction_recent(skey) {
         return false;
     }
     bash_seen_marker(skey, hash).exists()
