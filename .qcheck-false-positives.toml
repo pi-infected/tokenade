@@ -3819,3 +3819,67 @@ file = "crates/tokenade-core/src/cmd/linux/ansible.rs:10"
 reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/) ; ansible et whois ne partagent que le squelette strip (détecteur + motifs de bruit propres à chaque commande), le corps commun est déjà dans archetypes::strip_noise"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "3d532ad14790123d"
+rule = "sonarjs/code-eval"
+file = "crates/tokenade-core/src/js/driver.js:133"
+reason = "exécuter les scripts inline de la page déjà téléchargée est le rôle de driver.js : il tourne dans QuickJS (js_render.rs) avec plafond de mémoire, de pile et une échéance qui l'interrompt, et shim.js ne fait que consigner les fetch / XMLHttpRequest au lieu de les émettre ; aucun accès à l'hôte"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4f1608ca6c77b2b5"
+rule = "boolean-state"
+file = "crates/tk-formats/src/kubectl.rs:140"
+reason = "état d'un analyseur ligne à ligne : ces booléens disent où en est la lecture (dans tel bloc, dans un titre…) et peuvent être vrais ensemble ou non selon l'entrée ; ce ne sont pas les états exclusifs d'une même machine"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "0311fd8f9fa538aa"
+rule = "boolean-state"
+file = "crates/tokenade-core/src/docs/fb2.rs:61"
+reason = "état d'un analyseur ligne à ligne : ces booléens disent où en est la lecture (dans tel bloc, dans un titre…) et peuvent être vrais ensemble ou non selon l'entrée ; ce ne sont pas les états exclusifs d'une même machine"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "2dc15c8ecdcae9db"
+rule = "unused_functions"
+file = "crates/tokenade-core/src/js/driver.js:94"
+reason = "appelée par readPage (driver.js), point d'entrée qu'appelle Rust via l'objet global QuickJS (js_render.rs) : l'analyse JS ne voit pas l'appelant Rust"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e7b1279ad1ec0a64"
+rule = "unused_functions"
+file = "crates/tokenade-core/src/js/driver.js:101"
+reason = "appelée par readPage (driver.js), point d'entrée qu'appelle Rust via l'objet global QuickJS (js_render.rs) : l'analyse JS ne voit pas l'appelant Rust"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "db1771f0c8ab7408"
+rule = "unused_functions"
+file = "crates/tokenade-core/src/js/driver.js:113"
+reason = "appelée par readPage (driver.js), point d'entrée qu'appelle Rust via l'objet global QuickJS (js_render.rs) : l'analyse JS ne voit pas l'appelant Rust"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ef3849a95e0c1e67"
+rule = "unused_functions"
+file = "crates/tokenade-core/src/js/driver.js:121"
+reason = "appelée par readPage (driver.js), point d'entrée qu'appelle Rust via l'objet global QuickJS (js_render.rs) : l'analyse JS ne voit pas l'appelant Rust"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "dd19f1d06fad3291"
+rule = "param-count-ceiling"
+file = "crates/tokenade-bench/src/bin/value_ranking/exclusions.rs:155"
+reason = "code de mesure du banc value_ranking, non livré : les onze paramètres sont les champs d'une ligne déjà lus par l'appelant, passés aux cinq règles d'exclusion"
+by = "agent"
+date = "2026-12-18"

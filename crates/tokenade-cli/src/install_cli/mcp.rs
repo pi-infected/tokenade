@@ -118,7 +118,7 @@ pub(super) fn install_mcp_for_targets(targets: &[detect::Agent], plan: &InstallP
     // status line to attach to, and the next `install` (or session self-heal)
     // picks it up once it does. See `install/statusline_hosts.rs` for what was
     // measured, host by host, and for the measured negatives.
-    wire_statusline_hosts(home, exe, dry_run, only);
+    print_statusline_wiring(home, exe, dry_run, only);
 
     // Factory Droid CLI hooks (~/.factory/hooks.json). Claude-Code-compatible
     // hook system (factory.ai hooks-reference); shell tool is `Execute`.
@@ -353,7 +353,8 @@ fn install_table_hooks(
     }
 }
 
-fn wire_statusline_hosts(home: Option<&Path>, exe: &str, dry_run: bool, only: Option<&str>) {
+/// Wire the status-line hosts and print one line per result.
+fn print_statusline_wiring(home: Option<&Path>, exe: &str, dry_run: bool, only: Option<&str>) {
     for line in crate::install::wire_statusline_hosts(home, exe, dry_run, only) {
         match line {
             Ok(msg) => println!(
