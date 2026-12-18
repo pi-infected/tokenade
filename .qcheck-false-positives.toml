@@ -4437,3 +4437,291 @@ file = "crates/tokenade-core/src/net_tests.rs:112"
 reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "5dbfab0c9b6da7b0"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/families.rs:81"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "46b887f828758b92"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/families.rs:133"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "db7042aadfa0c4de"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/families.rs:136"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "15f8532f72c8c05e"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/ansible.rs:10"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5fbc43b740bd2e78"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/ansible.rs:10"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "760271da9dfb82d4"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/ansible.rs:10"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "812c9257222858ae"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/ansible.rs:10"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "baa1493ac3647437"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/ansible.rs:10"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "dcabe305e4214dd1"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/ifconfig.rs:197"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5bf826f6666934b6"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/cargo/search.rs:3"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "84893036342786d6"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/cargo/search.rs:3"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "aeecb8ff7df70c1a"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/curl_dispatcher/mod.rs:22"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "011875b7811ecc79"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/find_exec.rs:2"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7ba957f5a4db290b"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/find_exec.rs:2"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8d9416ccb66bf572"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/find_exec.rs:2"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b0c449e6b81d500d"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/find_exec.rs:2"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3d779451c42a11fa"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/git/reflog.rs:1"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "dba6b31f8d44d782"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/gradle_dispatcher/mod.rs:2"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c810887c0632aea2"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/gradle_dispatcher/mod.rs:46"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a1bb3087249ac495"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/gradle_dispatcher/mod.rs:48"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "bd23b642808d8b80"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/journalctl_field.rs:4"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f176ebad627bc430"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/journalctl_output_json.rs:10"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "bf67d5223a4f659a"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/linux/ls_basic.rs:52"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6744a71cc5700247"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/macos/airport_scan.rs:11"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "d24a0b5d179e8a32"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/macos/log_tail.rs:1"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "12e8725465296c2e"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/windows/arp.rs:11"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "98e5e35dd76f1224"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/windows/auditpol.rs:11"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "fe063eafac73c852"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/windows/choco_list.rs:11"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9c734a13e09a6101"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/windows/get_eventlog.rs:2"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ece6ff9ea8e63d7a"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/windows/get_eventlog.rs:11"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "384a7c84b8eaf613"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/windows/get_service.rs:2"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ad644e542c114bf0"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/windows/get_service.rs:11"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "d933e5d2f986e195"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/windows/powershell_find_module.rs:11"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7267f3ff69dea3d7"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/windows/sysinternals_autorunsc_a.rs:2"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f90aa3c1ee272173"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/windows/sysinternals_autorunsc_a.rs:11"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "1464454de81b84ce"
+rule = "clone"
+file = "crates/tokenade-core/src/cmd/windows/winget_list.rs:11"
+reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
+by = "agent"
+date = "2026-12-18"

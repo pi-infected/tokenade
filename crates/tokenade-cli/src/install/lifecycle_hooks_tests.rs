@@ -414,8 +414,10 @@ mod matcher_coverage {
                  nothing)."
             );
         }
+        // A local (`let canonical_matcher = …`) or a `HookSpec` field.
         assert!(
-            install_src.contains(&format!("let canonical_matcher = \"{matcher}\"")),
+            install_src.contains(&format!("let canonical_matcher = \"{matcher}\""))
+                || install_src.contains(&format!("matcher: \"{matcher}\",")),
             "matcher literal `{matcher}` drifted — update BOTH the constant \
              and this test"
         );

@@ -7,6 +7,59 @@
 
 use super::*;
 
+/// One hook entry Tokenade keeps in Claude Code's settings: the event it
+/// hangs on, the tools it matches, its tag and the dispatch verb it runs.
+struct HookSpec {
+    event: &'static str,
+    matcher: &'static str,
+    tag: &'static str,
+    subcmd: &'static str,
+}
+
+/// Put `spec` in the loaded `settings` (added, kept, or healed in place — see
+/// `upsert_tokenade_hook`) and write the file through `write` unless this is a
+/// dry run. Each installer keeps only what is its own: how it opens the file,
+/// its matcher and the reason for it, and anything it does after.
+fn apply_hook_spec(
+    path: PathBuf,
+    mut settings: serde_json::Value,
+    spec: &HookSpec,
+    exe: &str,
+    debug_log_path: Option<&str>,
+    dry_run: bool,
+    write: impl FnOnce(&Path, &str) -> Result<(), String>,
+) -> HookOutcome {
+    let hooks = claude_hooks_object(&mut settings, debug_log_path);
+    let array = ensure_array_entry(hooks, spec.event);
+    let command = build_hook_command(exe, spec.subcmd, debug_log_path);
+    let up = upsert_tokenade_hook(array, spec.tag, spec.subcmd, Some(spec.matcher), &command);
+    if up == HookUpsert::Present {
+        return HookOutcome::AlreadyPresent;
+    }
+    let outcome = if up == HookUpsert::Refreshed {
+        HookOutcome::Refreshed(path.clone())
+    } else {
+        HookOutcome::Installed(path.clone())
+    };
+    if dry_run {
+        return outcome;
+    }
+    let content = serde_json::to_string_pretty(&settings).unwrap();
+    match write(&path, &content) {
+        Ok(()) => outcome,
+        Err(e) => HookOutcome::Failed(format!("write {}: {e}", path.display())),
+    }
+}
+
+/// The write every installer but the main one uses: identical bytes are a
+/// silent no-op, so re-running `tokenade install` neither churns timestamps nor
+/// re-prompts the agent's settings watcher.
+fn write_if_changed(path: &Path, content: &str) -> Result<(), String> {
+    idempotent_write(path, content)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 pub(crate) fn install_claude_code_index_hook(
     root: &Path,
     exe: &str,
@@ -15,46 +68,25 @@ pub(crate) fn install_claude_code_index_hook(
     home: Option<&Path>,
     dry_run: bool,
 ) -> HookOutcome {
-    let (path, mut settings) = match open_claude_settings(root, global, home, dry_run) {
+    let (path, settings) = match open_claude_settings(root, global, home, dry_run) {
         Ok(v) => v,
         Err(o) => return o,
     };
-    let hooks = claude_hooks_object(&mut settings, debug_log_path);
-    let post_array = ensure_array_entry(hooks, "PostToolUse");
-    // #561/#562 — content-aware idempotency (same as install_claude_code_hook).
-    let canonical_matcher = "Edit|Write|MultiEdit";
-    let canonical_command = build_hook_command(exe, "index-touch", debug_log_path);
-    let up = upsert_tokenade_hook(
-        post_array,
-        "tokenade-index",
-        "index-touch",
-        Some(canonical_matcher),
-        &canonical_command,
-    );
-    if up == HookUpsert::Present {
-        return HookOutcome::AlreadyPresent;
-    }
-    let was_refresh = up == HookUpsert::Refreshed;
-    let outcome = |p: PathBuf| {
-        if was_refresh {
-            HookOutcome::Refreshed(p)
-        } else {
-            HookOutcome::Installed(p)
-        }
-    };
-    if dry_run {
-        return outcome(path);
-    }
-    let content = serde_json::to_string_pretty(&settings).unwrap();
-    match idempotent_write(&path, &content) {
-        Ok(true) => outcome(path),
-        // Settings file already contains identical bytes — treat as
-        // "installed, no-op". Re-running `tokenade install` should be
-        // safe + silent rather than churning timestamps + re-prompting
-        // the agent's settings-watcher.
-        Ok(false) => outcome(path),
-        Err(e) => HookOutcome::Failed(format!("write {}: {e}", path.display())),
-    }
+    apply_hook_spec(
+        path,
+        settings,
+        &HookSpec {
+            event: "PostToolUse",
+            // #561/#562 — content-aware idempotency (same as install_claude_code_hook).
+            matcher: "Edit|Write|MultiEdit",
+            tag: "tokenade-index",
+            subcmd: "index-touch",
+        },
+        exe,
+        debug_log_path,
+        dry_run,
+        write_if_changed,
+    )
 }
 
 /// Install the PostToolUse `Read` hook (`hookwrap-postread`) that
@@ -105,48 +137,32 @@ pub(crate) fn install_claude_code_postread_hook(
             }
         }
     }
-    let mut settings: serde_json::Value = match super::json_util::read_json_object_or_bail(&path) {
+    let settings: serde_json::Value = match super::json_util::read_json_object_or_bail(&path) {
         Ok(v) => v,
         Err(e) => return HookOutcome::Failed(e),
     };
-    let hooks = claude_hooks_object(&mut settings, debug_log_path);
-    let post_array = ensure_array_entry(hooks, "PostToolUse");
-    // #561/#562 — content-aware idempotency (same as install_claude_code_hook).
-    // Grep joins Read: both stage a compacted view at PreToolUse that this hook
-    // delivers as additionalContext. Glob joins them for a different reason —
-    // it needs no staging, it rewrites its own result in place via
-    // `updatedToolOutput` (see `handle_glob_posttool`). Changing this string
-    // makes an existing install REFRESH itself on the next `tokenade install`,
-    // which is how the matcher migrates without a bespoke migration.
-    let canonical_matcher = "Read|Grep|Glob";
-    let canonical_command = build_hook_command(exe, "hookwrap-postread", debug_log_path);
-    let up = upsert_tokenade_hook(
-        post_array,
-        "tokenade-postread",
-        "hookwrap-postread",
-        Some(canonical_matcher),
-        &canonical_command,
-    );
-    if up == HookUpsert::Present {
-        return finish(HookOutcome::AlreadyPresent);
-    }
-    let was_refresh = up == HookUpsert::Refreshed;
-    let outcome = |p: PathBuf| {
-        if was_refresh {
-            HookOutcome::Refreshed(p)
-        } else {
-            HookOutcome::Installed(p)
-        }
-    };
-    if dry_run {
-        return outcome(path);
-    }
-    let content = serde_json::to_string_pretty(&settings).unwrap();
-    match idempotent_write(&path, &content) {
-        Ok(true) => finish(outcome(path)),
-        Ok(false) => finish(outcome(path)),
-        Err(e) => HookOutcome::Failed(format!("write {}: {e}", path.display())),
-    }
+    finish(apply_hook_spec(
+        path,
+        settings,
+        &HookSpec {
+            event: "PostToolUse",
+            // #561/#562 — content-aware idempotency (same as install_claude_code_hook).
+            // Grep joins Read: both stage a compacted view at PreToolUse that this
+            // hook delivers as additionalContext. Glob joins them for a different
+            // reason — it needs no staging, it rewrites its own result in place via
+            // `updatedToolOutput` (see `handle_glob_posttool`). Changing this string
+            // makes an existing install REFRESH itself on the next `tokenade
+            // install`, which is how the matcher migrates without a bespoke
+            // migration.
+            matcher: "Read|Grep|Glob",
+            tag: "tokenade-postread",
+            subcmd: "hookwrap-postread",
+        },
+        exe,
+        debug_log_path,
+        dry_run,
+        write_if_changed,
+    ))
 }
 
 /// #955 v2 (case 3) — install the PostToolUse `WebFetch` failure net
@@ -163,38 +179,24 @@ pub(crate) fn install_claude_code_postwebfetch_hook(
     home: Option<&Path>,
     dry_run: bool,
 ) -> HookOutcome {
-    let (path, mut settings) = match open_claude_settings(root, global, home, dry_run) {
+    let (path, settings) = match open_claude_settings(root, global, home, dry_run) {
         Ok(v) => v,
         Err(o) => return o,
     };
-    let hooks = claude_hooks_object(&mut settings, debug_log_path);
-    let post_array = ensure_array_entry(hooks, "PostToolUse");
-    let canonical_matcher = "WebFetch";
-    let canonical_command = build_hook_command(exe, "hookwrap-postwebfetch", debug_log_path);
-    let up = upsert_tokenade_hook(
-        post_array,
-        "tokenade-postwebfetch",
-        "hookwrap-postwebfetch",
-        Some(canonical_matcher),
-        &canonical_command,
-    );
-    if up == HookUpsert::Present {
-        return HookOutcome::AlreadyPresent;
-    }
-    let was_refresh = up == HookUpsert::Refreshed;
-    let outcome = if was_refresh {
-        HookOutcome::Refreshed(path.clone())
-    } else {
-        HookOutcome::Installed(path.clone())
-    };
-    if dry_run {
-        return outcome;
-    }
-    let content = serde_json::to_string_pretty(&settings).unwrap();
-    match idempotent_write(&path, &content) {
-        Ok(_) => outcome,
-        Err(e) => HookOutcome::Failed(format!("write {}: {e}", path.display())),
-    }
+    apply_hook_spec(
+        path,
+        settings,
+        &HookSpec {
+            event: "PostToolUse",
+            matcher: "WebFetch",
+            tag: "tokenade-postwebfetch",
+            subcmd: "hookwrap-postwebfetch",
+        },
+        exe,
+        debug_log_path,
+        dry_run,
+        write_if_changed,
+    )
 }
 
 /// Install a PreToolUse hook that fires BEFORE Edit/Write/MultiEdit to
@@ -209,40 +211,24 @@ pub(crate) fn install_claude_code_pre_edit_hook(
     home: Option<&Path>,
     dry_run: bool,
 ) -> HookOutcome {
-    let (path, mut settings) = match open_claude_settings(root, global, home, dry_run) {
+    let (path, settings) = match open_claude_settings(root, global, home, dry_run) {
         Ok(v) => v,
         Err(o) => return o,
     };
-    let hooks = claude_hooks_object(&mut settings, debug_log_path);
-    let pre_array = ensure_array_entry(hooks, "PreToolUse");
-    let canonical_matcher = "Edit|Write|MultiEdit";
-    let canonical_command = build_hook_command(exe, "pre-edit-snapshot", debug_log_path);
-    let up = upsert_tokenade_hook(
-        pre_array,
-        "tokenade-pre-edit",
-        "pre-edit-snapshot",
-        Some(canonical_matcher),
-        &canonical_command,
-    );
-    if up == HookUpsert::Present {
-        return HookOutcome::AlreadyPresent;
-    }
-    let was_refresh = up == HookUpsert::Refreshed;
-    let outcome = |p: PathBuf| {
-        if was_refresh {
-            HookOutcome::Refreshed(p)
-        } else {
-            HookOutcome::Installed(p)
-        }
-    };
-    if dry_run {
-        return outcome(path);
-    }
-    let content = serde_json::to_string_pretty(&settings).unwrap();
-    match idempotent_write(&path, &content) {
-        Ok(true) | Ok(false) => outcome(path),
-        Err(e) => HookOutcome::Failed(format!("write {}: {e}", path.display())),
-    }
+    apply_hook_spec(
+        path,
+        settings,
+        &HookSpec {
+            event: "PreToolUse",
+            matcher: "Edit|Write|MultiEdit",
+            tag: "tokenade-pre-edit",
+            subcmd: "pre-edit-snapshot",
+        },
+        exe,
+        debug_log_path,
+        dry_run,
+        write_if_changed,
+    )
 }
 
 pub(crate) fn install_claude_code_hook(
@@ -278,51 +264,34 @@ pub(crate) fn install_claude_code_hook(
     if !dry_run && path.exists() {
         crate::diagnostics_cli::backup_file(&path);
     }
-    let mut settings: serde_json::Value = match super::json_util::read_json_object_or_bail(&path) {
+    let settings: serde_json::Value = match super::json_util::read_json_object_or_bail(&path) {
         Ok(v) => v,
         Err(e) => return HookOutcome::Failed(e),
     };
-    let hooks = claude_hooks_object(&mut settings, debug_log_path);
-    let post_array = ensure_array_entry(hooks, "PostToolUse");
-
-    // #561/#562 — canonical entry the install path WANTS. Compare an
-    // existing `tokenade`-tagged entry against this; match → bail
-    // AlreadyPresent, drift → remove stale + push fresh + return
-    // Refreshed.
-    // Matcher is `Bash|Read`: `cmd_hookwrap` handles Bash (gain log +
-    // search-tool hint) and Read (the skeleton/auto read-hint via
-    // `handle_read_posttool`). The 2026-06 pivot narrowed this to `Bash`,
-    // which silently disabled the read-hint even though its handler stayed
-    // live — restored here. (Read also has the separate `hookwrap-postread`
-    // hook for staged-content delivery; both firing is fine — the read-hint
-    // bails when the result already carries a `§ref:` marker, so they don't
-    // double up.)
-    let canonical_matcher = "Bash|Read";
-    let canonical_command = build_hook_command(exe, "hookwrap", debug_log_path);
-    let up = upsert_tokenade_hook(
-        post_array,
-        "tokenade",
-        "hookwrap",
-        Some(canonical_matcher),
-        &canonical_command,
-    );
-    if up == HookUpsert::Present {
-        return HookOutcome::AlreadyPresent;
-    }
-    let was_refresh = up == HookUpsert::Refreshed;
-
-    let outcome = |p: PathBuf| {
-        if was_refresh {
-            HookOutcome::Refreshed(p)
-        } else {
-            HookOutcome::Installed(p)
-        }
-    };
-    if dry_run {
-        return outcome(path);
-    }
-    if let Err(e) = write_json_atomic(&path, &serde_json::to_string_pretty(&settings).unwrap()) {
-        return HookOutcome::Failed(format!("write {}: {e}", path.display()));
-    }
-    outcome(path)
+    apply_hook_spec(
+        path,
+        settings,
+        &HookSpec {
+            event: "PostToolUse",
+            // #561/#562 — the canonical entry the install path WANTS: an
+            // existing `tokenade`-tagged entry that matches stays
+            // (AlreadyPresent), one that drifted is replaced (Refreshed).
+            // Matcher is `Bash|Read`: `cmd_hookwrap` handles Bash (gain log +
+            // search-tool hint) and Read (the skeleton/auto read-hint via
+            // `handle_read_posttool`). The 2026-06 pivot narrowed this to
+            // `Bash`, which silently disabled the read-hint even though its
+            // handler stayed live — restored here. (Read also has the separate
+            // `hookwrap-postread` hook for staged-content delivery; both firing
+            // is fine — the read-hint bails when the result already carries a
+            // `§ref:` marker, so they don't double up.)
+            matcher: "Bash|Read",
+            tag: "tokenade",
+            subcmd: "hookwrap",
+        },
+        exe,
+        debug_log_path,
+        dry_run,
+        // The main hook writes atomically, after the backup taken above.
+        |p, c| write_json_atomic(p, c).map_err(|e| e.to_string()),
+    )
 }
