@@ -210,6 +210,14 @@ fn e2e_env<'a>(cmd: &'a mut Command, home: &Path) -> &'a mut Command {
         // `gain::record_inner`). e2e asserts the SHIPPED behaviour, so it opts
         // back in — otherwise every ledger-shape test reads an absent file.
         .env("TOKENADE_FORCE_GAIN", "1")
+        // No spawn may reach the release endpoint. CI exports this variable
+        // for the whole job, a developer's shell usually does not, and the
+        // install output differs with it (the "turn it off with" hint is not
+        // printed to someone who already turned updates off). Inherited, the
+        // two auto-update tests passed here and failed in CI (2026-12-18).
+        // Pinned, both run the same thing; a test about the unset case hands
+        // back "0" through `run_with_env`.
+        .env("TOKENADE_NO_AUTO_UPDATE", "1")
 }
 
 /// Byte-exact twin of `run`. Every other runner here decodes with
@@ -748,7 +756,13 @@ fn an_install_without_a_terminal_asks_nothing_and_says_how_to_turn_updates_off()
     let h = TempHome::new("auto-update-unattended");
     // An agent on the machine, or install stops before its last step.
     std::fs::create_dir_all(h.path().join(".claude")).unwrap();
-    let (out, err, code) = run(&["install"], h.path());
+    // Updates left on, as on a user's machine; the endpoint points at a
+    // closed loopback port so the background check cannot reach the network.
+    let (out, err, code) = run_with_env(
+        &["install"],
+        h.path(),
+        &[("TOKENADE_NO_AUTO_UPDATE", "0"), ("TOKENADE_UPDATE_ENDPOINT", "http://127.0.0.1:9")],
+    );
     assert_eq!(code, 0, "install failed:\n{out}\n{err}");
     let all = format!("{out}\n{err}");
     assert!(

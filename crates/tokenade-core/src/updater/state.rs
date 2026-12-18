@@ -92,7 +92,7 @@ pub fn opt_out_sentinel() -> PathBuf {
     license_cache_path_dir().join("auto-update-off")
 }
 
-pub(crate) fn is_opted_out() -> bool {
+pub fn is_opted_out() -> bool {
     crate::env_compat::is_truthy_one("TOKENADE_NO_AUTO_UPDATE") || consent() == Consent::Off
 }
 

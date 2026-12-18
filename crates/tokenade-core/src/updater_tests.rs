@@ -717,7 +717,9 @@ mod the_user_decides_on_auto_update {
     // qcheck-test: family=functional item=405 covers=updater/6
     #[test]
     fn the_daily_check_installs_nothing_while_the_choice_is_off() {
-        let _h = home();
+        let mut h = home();
+        // The recorded choice alone decides here: CI exports the variable.
+        h.env().unset("TOKENADE_NO_AUTO_UPDATE");
         set_consent(Consent::Off).unwrap();
         assert!(is_opted_out(), "an off choice stops the daily check before any download");
         set_consent(Consent::On).unwrap();

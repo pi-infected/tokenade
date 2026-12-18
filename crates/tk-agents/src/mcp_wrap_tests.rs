@@ -1848,6 +1848,8 @@ mod bom_tolerance {
 mod toml_shapes_and_write_failures {
     use super::*;
 
+    // Its only caller is the read-only-config test, which is unix-only.
+    #[cfg(unix)]
     fn scratch_dir(label: &str) -> std::path::PathBuf {
         let d = std::env::temp_dir().join(format!(
             "tokenade-mcp-edge-{label}-{}",

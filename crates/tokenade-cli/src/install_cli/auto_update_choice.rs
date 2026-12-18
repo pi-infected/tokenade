@@ -44,7 +44,7 @@ pub(super) fn settle(flag: InstallFlag, assume_yes: bool, dry_run: bool) {
     }
     let decided_now = answer.is_some() || flag != InstallFlag::None;
     match choice {
-        Consent::Unset if std::env::var_os("TOKENADE_NO_AUTO_UPDATE").is_none() => println!(
+        Consent::Unset if !updater::is_opted_out() => println!(
             "ℹ Tokenade updates itself daily (signed releases only). Turn it off with: tokenade upgrade --off"
         ),
         Consent::On if decided_now => {
