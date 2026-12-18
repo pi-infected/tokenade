@@ -1,1 +1,131 @@
-{"release": [{"name": "Installation", "prepare": true, "cmd": ["cargo", "fetch", "--locked"]}, {"qcheck": true}, {"name": "Tests", "cmd": ["cargo", "nextest", "run", "--workspace", "--locked", "--profile", "ci"], "timeoutSeconds": 3600}, {"name": "Tests de la documentation", "cmd": ["cargo", "test", "--workspace", "--doc", "--locked"]}, {"name": "Tests npm", "cmd": ["node", "--test", "npm/untar.test.js", "npm/install.test.js", "npm/uninstall.test.js"]}]}
+{
+ "release": [
+  {
+   "name": "Installation",
+   "prepare": true,
+   "cmd": [
+    "cargo",
+    "fetch",
+    "--locked"
+   ]
+  },
+  {
+   "name": "Formatage",
+   "cmd": [
+    "cargo",
+    "fmt",
+    "--all",
+    "--",
+    "--check"
+   ]
+  },
+  {
+   "name": "Clippy Linux",
+   "cmd": [
+    "cargo",
+    "clippy",
+    "--workspace",
+    "--all-targets",
+    "--locked",
+    "--",
+    "-D",
+    "warnings"
+   ],
+   "timeoutSeconds": 1800
+  },
+  {
+   "name": "Clippy Windows",
+   "cmd": [
+    "cargo",
+    "clippy",
+    "--workspace",
+    "--all-targets",
+    "--locked",
+    "--target",
+    "x86_64-pc-windows-gnu",
+    "--",
+    "-D",
+    "warnings"
+   ],
+   "timeoutSeconds": 1800
+  },
+  {
+   "qcheck": true
+  },
+  {
+   "name": "Tests",
+   "cmd": [
+    "env",
+    "TOKENADE_NO_AUTO_UPDATE=1",
+    "cargo",
+    "nextest",
+    "run",
+    "--workspace",
+    "--locked",
+    "--profile",
+    "ci"
+   ],
+   "timeoutSeconds": 3600
+  },
+  {
+   "name": "Tests de la documentation",
+   "cmd": [
+    "env",
+    "TOKENADE_NO_AUTO_UPDATE=1",
+    "cargo",
+    "test",
+    "--workspace",
+    "--doc",
+    "--locked"
+   ]
+  },
+  {
+   "name": "Syntaxe npm",
+   "cmd": [
+    "sh",
+    "-c",
+    "node --check npm/install.js && node --check npm/untar.js && node --check npm/platform.js && node --check npm/uninstall.js && node --check npm/bin/tokenade.js"
+   ]
+  },
+  {
+   "name": "Tests npm",
+   "cmd": [
+    "node",
+    "--test",
+    "npm/untar.test.js",
+    "npm/install.test.js",
+    "npm/uninstall.test.js"
+   ]
+  },
+  {
+   "name": "Version npm",
+   "cmd": [
+    "sh",
+    "-c",
+    "node scripts/ci/release.mjs check-version --tag \"v$(node -p 'require(`./npm/package.json`).version')\""
+   ]
+  },
+  {
+   "name": "Paquet npm",
+   "cwd": "npm",
+   "cmd": [
+    "npm",
+    "pack",
+    "--dry-run"
+   ]
+  },
+  {
+   "name": "Build Windows",
+   "cmd": [
+    "cargo",
+    "build",
+    "--locked",
+    "--bin",
+    "tokenade",
+    "--target",
+    "x86_64-pc-windows-gnu"
+   ],
+   "timeoutSeconds": 1800
+  }
+ ]
+}
