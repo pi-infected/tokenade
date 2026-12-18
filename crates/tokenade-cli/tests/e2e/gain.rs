@@ -2271,7 +2271,7 @@ fn e2e_an_exact_session_never_falls_back_to_the_proxy() {
 /// The web dashboard's script, as `tokenade dashboard --html` writes it, run
 /// against a seeded ledger and driven through every view a reader can reach:
 /// four ranges, three granularities, six tabs, English and French. The
-/// harness (`tk-agents/src/webdash/dashboard_harness.js`) runs the page's own
+/// harness (`tests/e2e/dashboard_harness.js`) runs the page's own
 /// code under Node with a minimal DOM; an exception the browser would have
 /// thrown fails this test. Before it, nothing exercised the 39 functions of
 /// that script — the Rust tests only checked that the template was filled.
@@ -2315,7 +2315,7 @@ fn e2e_dashboard_page_renders_every_view() {
     assert_eq!(rc, 0, "{out}{err}");
 
     let harness = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../tk-agents/src/webdash/dashboard_harness.js");
+        .join("tests/e2e/dashboard_harness.js");
     let drive = |lang: &str| -> serde_json::Value {
         let o = std::process::Command::new("node")
             .arg(&harness)
