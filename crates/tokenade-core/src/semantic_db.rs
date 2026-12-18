@@ -265,15 +265,7 @@ pub fn purge_redactable(dry_run: bool) -> usize {
     if dry_run {
         return victims.len();
     }
-    let mut removed = 0usize;
-    for path in &victims {
-        removed += conn
-            .execute(
-                "DELETE FROM semantic_indexes WHERE project_path=?1",
-                params![path],
-            )
-            .unwrap_or(0);
-    }
+    let removed = delete_projects(&conn, &victims).unwrap_or(0);
     if removed > 0 {
         drop(conn);
         let _ = vacuum_db();
@@ -327,13 +319,22 @@ pub fn purge_rows_containing(conn: &Connection, needle: &str) -> Result<usize, r
     let victims = crate::store_scrub::victim_keys(conn, SELECT_BLOBS, |blob| {
         crate::store_scrub::contains_bytes(blob, needle)
     })?;
+    delete_projects(conn, &victims)
+}
+
+/// Delete these projects' indexes in ONE transaction: in autocommit each row
+/// would wait for its own journal sync, and a failure halfway would leave half
+/// the scrub done while reporting an error.
+fn delete_projects(conn: &Connection, paths: &[String]) -> Result<usize, rusqlite::Error> {
+    let tx = conn.unchecked_transaction()?;
     let mut removed = 0usize;
-    for path in &victims {
-        removed += conn.execute(
+    for path in paths {
+        removed += tx.execute(
             "DELETE FROM semantic_indexes WHERE project_path=?1",
             params![path],
         )?;
     }
+    tx.commit()?;
     Ok(removed)
 }
 

@@ -32,17 +32,15 @@
 import { spawn, spawnSync } from "node:child_process";
 
 const SKIP = new Set(["terminal"]);
-const MIN_CHARS = 1000;
 // A payload too small to be worth FOLDING is not too small to hold a SECRET.
-// Measured 2026-08-08 over 8 940 real tool results: 78 % sit under MIN_CHARS,
-// so that floor meant more than three quarters of everything an agent read was
-// never scanned for credentials. An `AKIA…` key is 20 characters.
+// Measured 2026-08-08 over 8 940 real tool results: 78 % sat under the old
+// 1 000-character floor, so more than three quarters of everything an agent
+// read was never scanned for credentials. An `AKIA…` key is 20 characters.
 //
-// Folding still needs MIN_CHARS — below it there is nothing to compact — so the
-// two floors are now separate concerns rather than one number doing two jobs.
-// Between the two, the binary redacts and does not fold, and the acceptance
-// test below keeps the raw text unless something was actually scrubbed: a clean
-// small payload therefore comes back byte-identical.
+// Whether a payload is worth folding is now the binary's call; this floor only
+// skips what cannot hold a secret. The acceptance test below keeps the raw text
+// unless something was actually scrubbed: a clean small payload
+// therefore comes back byte-identical.
 const REDACT_MIN_CHARS = 8;
 const MAX_CHARS = 4000000; // above this, don't load+pipe it (a 200MB result stalls the turn)
 const TIMEOUT_MS = 10000; // bounded synchronous stall per tool result
@@ -71,7 +69,7 @@ function tokenadeBin() {
 // output is often LONGER than what we sent (`API_KEY=k0` becomes
 // `API_KEY=<redacted>`), so the "strictly shorter" rule below would throw the
 // scrubbed version away and hand the model the raw key. Measured 2026-08-08:
-// three ~2 kB payloads well above MIN_CHARS each grew about a tenth once
+// three ~2 kB payloads well above 1 000 characters each grew about a tenth once
 // scrubbed, and all of them were discarded. Length answers "did it fold"; it
 // cannot answer "was a secret removed", and only tokenade knows that.
 // An injected ABSOLUTE path goes stale the moment tokenade is moved, upgraded

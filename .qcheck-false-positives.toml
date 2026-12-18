@@ -1943,3 +1943,35 @@ file = "crates/tokenade-core/src/web_impersonate.rs:90"
 reason = "passe par wreq (empreinte TLS de navigateur, feature impersonate), une autre bibliothèque HTTP que reqwest : il ne peut pas passer par reqwest_request, c'est précisément son rôle de ne pas ressembler à reqwest"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "1fb0bc90b2ddb16f"
+rule = "unused_functions"
+file = "crates/tokenade-core/src/js/driver.js:5"
+reason = "point d'entrée appelé depuis Rust : js_render.rs récupère `readPage` dans l'objet global QuickJS (g.get("readPage")) puis l'appelle ; aucun appel JS n'est attendu"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "363e4f6ef7fbd080"
+rule = "unused_functions"
+file = "crates/tokenade-core/src/js/driver.js:125"
+reason = "appelée par readPage (driver.js:6), elle-même point d'entrée appelé depuis Rust via l'objet global QuickJS : l'analyse JS ne voit pas l'appelant Rust"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9a4575276a16b476"
+rule = "binaries"
+file = "crates/tokenade-cli/assets/cline_plugin/tokenade.ts:1"
+reason = "le plugin lance le binaire `tokenade`, que `tokenade install` a posé lui-même avant d'écrire ce plugin dans le dossier de l'agent : ce n'est pas un paquet npm à déclarer, et le plugin n'a pas de package.json"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "466927243ee2bed0"
+rule = "binaries"
+file = "crates/tokenade-cli/assets/openclaw_plugin/index.js:1"
+reason = "le plugin lance le binaire `tokenade`, que `tokenade install` a posé lui-même avant d'écrire ce plugin dans le dossier de l'agent : ce n'est pas un paquet npm à déclarer, et le plugin n'a pas de package.json"
+by = "agent"
+date = "2026-12-18"

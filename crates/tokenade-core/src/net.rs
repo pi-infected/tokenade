@@ -320,22 +320,6 @@ pub fn http_post_json(
     crate::runtime::block_on(send(rb, headers))
 }
 
-/// POST raw `body` with an explicit `content_type`.
-pub fn http_post_bytes(
-    url: &str,
-    headers: &[(&str, &str)],
-    content_type: &str,
-    body: Vec<u8>,
-    timeout_secs: u64,
-) -> Option<Resp> {
-    let client = infra_client(url, Duration::from_secs(timeout_secs), headers);
-    let rb = client
-        .post(url)
-        .header(reqwest::header::CONTENT_TYPE, content_type)
-        .body(body);
-    crate::runtime::block_on(send(rb, headers))
-}
-
 async fn stream_to(
     rb: reqwest::RequestBuilder,
     headers: &[(&str, &str)],

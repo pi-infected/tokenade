@@ -726,7 +726,14 @@ print(json.dumps(res))
 #[test]
 fn the_bridge_assets_agree_on_the_constants_they_share() {
     fn num(src: &str, name: &str) -> Option<u64> {
-        let at = src.find(&format!("{name} = "))?;
+        // The whole name: `MIN_CHARS = ` also sits inside `REDACT_MIN_CHARS = `.
+        let pat = format!("{name} = ");
+        let at = src.match_indices(&pat).map(|(i, _)| i).find(|&i| {
+            !src[..i]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
+        })?;
         let rest = &src[at + name.len() + 3..];
         let digits: String = rest
             .chars()
@@ -742,13 +749,18 @@ fn the_bridge_assets_agree_on_the_constants_they_share() {
         ("cline", asset("cline_plugin/tokenade.ts")),
         ("hermes", asset("hermes_plugin/__init__.py")),
     ];
-    for (constant, py_name) in [
-        ("MIN_CHARS", "_MIN_CHARS"),
-        ("MAX_CHARS", "_MAX_CHARS"),
+    // (constant, Python spelling, must every bridge declare it?)
+    for (constant, py_name, everywhere) in [
+        // The folding floor: only the bridges that still gate a fold on size
+        // declare it (pi's whole-payload seam, openclaw, hermes). opencode and
+        // cline leave that call to the binary and no longer carry a constant
+        // they never read; where it exists, it must agree.
+        ("MIN_CHARS", "_MIN_CHARS", false),
+        ("MAX_CHARS", "_MAX_CHARS", true),
         // Split from MIN_CHARS 2026-08-10 (D2): folding needs 1000, redaction
-        // needs none. Five bridges must agree on BOTH or 78 % of tool results
-        // go unscanned on whichever one drifts.
-        ("REDACT_MIN_CHARS", "_REDACT_MIN_CHARS"),
+        // needs none. Every bridge must carry it, or 78 % of tool results go
+        // unscanned on whichever one drifts.
+        ("REDACT_MIN_CHARS", "_REDACT_MIN_CHARS", true),
     ] {
         let values: Vec<(&str, Option<u64>)> = assets
             .iter()
@@ -757,12 +769,12 @@ fn the_bridge_assets_agree_on_the_constants_they_share() {
                 (*n, num(s, name))
             })
             .collect();
-        let first = values[0].1;
-        assert!(
-            first.is_some(),
-            "{constant} not found in the opencode bridge"
-        );
+        let first = values.iter().find_map(|(_, v)| *v);
+        assert!(first.is_some(), "{constant} not found in any bridge");
         for (name, v) in &values {
+            if v.is_none() && !everywhere {
+                continue;
+            }
             assert_eq!(
                 *v, first,
                 "{name}'s {constant} is {v:?}, the others use {first:?} — five copies of one \

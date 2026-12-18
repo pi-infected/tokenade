@@ -511,3 +511,38 @@ fn with_style_line(base: &str, root: &Path) -> String {
         _ => base.to_string(),
     }
 }
+
+#[cfg(test)]
+mod wrapper_tests {
+    use super::*;
+
+    /// Rule 1 of the CDC: in a file Tokenade creates, its header
+    /// (`WRAPPER_TITLE`, `WRAPPER_INTRO`) and its block are Tokenade's; what the
+    /// user writes there afterwards is not, and stripping takes back exactly the
+    /// former.
+    // qcheck-test: family=functional covers=project_scaffold/1
+    #[test]
+    fn a_created_file_gives_back_only_what_tokenade_wrote() {
+        let root = std::env::temp_dir().join(format!(
+            "tk-scaffold-wrapper-{}-{}",
+            std::process::id(),
+            crate::platform::now_unix_millis()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        let target = root.join("AGENTS.md");
+        let block = format!("{SCAFFOLD_MARKER}\nlearn these commands\n{SCAFFOLD_END_MARKER}\n");
+        let created = fresh_rules_file(&block);
+        assert!(created.starts_with(&format!("{WRAPPER_TITLE}\n\n{WRAPPER_INTRO}\n\n")));
+
+        // Alone in the file, everything is Tokenade's: the file goes.
+        std::fs::write(&target, &created).unwrap();
+        assert_eq!(strip_project_lecture(&root, &target), Some(true));
+        assert!(!target.exists());
+
+        // With the user's own line below it, only that line remains.
+        std::fs::write(&target, format!("{created}\nMy own rule.\n")).unwrap();
+        assert_eq!(strip_project_lecture(&root, &target), Some(true));
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "My own rule.\n");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

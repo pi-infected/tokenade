@@ -56,65 +56,6 @@ pub fn fingerprint(op: &str, input: &str) -> String {
     format!("{:016x}", hash(h.as_bytes()))
 }
 
-/// How long is the output expected to stay valid? Maps to how the agent
-/// should place Anthropic-style `cache_control` breakpoints around it.
-///
-/// Inspired by the three-content-type heuristic surfaced in our analysis
-/// of `flightlesstux/prompt-caching`:
-/// system prompts, tool definitions, and large user messages each have
-/// different stability profiles. We expose the equivalent classification
-/// for STS-produced content so any caller that does its own request
-/// construction can place breakpoints correctly.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CacheClass {
-    /// Output is byte-stable for the whole session (e.g. structure map of
-    /// an unmodified repo, tool schemas). Aggressive caching pays off.
-    Stable,
-    /// Output is likely to be re-emitted within the next few turns (e.g.
-    /// the same `git status` compacted twice). Cache with a short TTL.
-    Warm,
-    /// Output is single-use or query-specific (e.g. a semantic search
-    /// result for a unique query). Caching is unlikely to amortise the
-    /// 1.25× cache-write cost.
-    Ephemeral,
-}
-
-impl CacheClass {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            CacheClass::Stable => "stable",
-            CacheClass::Warm => "warm",
-            CacheClass::Ephemeral => "ephemeral",
-        }
-    }
-}
-
-/// Classify a Tokenade operation by stability. Heuristic, not exhaustive:
-/// any unrecognised op defaults to `Warm` (cheap to cache, safe default).
-///
-/// Stable ops we know about today:
-///   - `structure_map` / `skeleton`           — change only when code changes
-///   - `filter:tool_defs` (future)            — once-per-session
-///
-/// Ephemeral ops:
-///   - `semantic_search`, `symbol_find`       — query-keyed
-///   - `exec_compact` / `exec_script`         — output depends on live state
-///
-/// Warm (everything else): per-format compactors, json/yaml/diff/etc. Often
-/// re-run on the same artifact in close succession.
-pub fn classify(op: &str) -> CacheClass {
-    if op.starts_with("structure_map") || op.starts_with("skeleton") {
-        CacheClass::Stable
-    } else if op.starts_with("semantic_search")
-        || op.starts_with("symbol_find")
-        || op.starts_with("exec")
-    {
-        CacheClass::Ephemeral
-    } else {
-        CacheClass::Warm
-    }
-}
-
 /// Wrap a compactor's output with a cache-hint marker IF the user has
 /// opted into prompt-cache amplification via `TOKENADE_CACHE_HINTS=1`. Default
 /// off so existing test fixtures and downstream parsers don't see the new

@@ -79,12 +79,6 @@ pub fn shell_command() -> (&'static str, &'static str) {
     }
 }
 
-pub fn claude_settings_has_tokenade_hooks() -> Option<bool> {
-    let path = claude_config_dir()?.join("settings.json");
-    let contents = std::fs::read_to_string(&path).ok()?;
-    Some(claude_settings_has_tokenade_hooks_in(&contents))
-}
-
 /// Create-with-`0o600` write helper for atomic-write sites
 /// across the workspace (bypass-counter, statusline cache, gain
 /// rotate, gain prune). Plain `std::fs::write` respects the process
@@ -155,8 +149,8 @@ pub fn write_atomic_600(path: &std::path::Path, contents: &[u8]) -> std::io::Res
     }
 }
 
-/// Test-only seam: same as [`claude_settings_has_tokenade_hooks`] but on a
-/// raw string so fixtures don't need a real `$HOME`.
+/// Whether a Claude Code `settings.json` (its CONTENT, so callers pick the
+/// file and fixtures need no real `$HOME`) carries tokenade's hooks.
 pub fn claude_settings_has_tokenade_hooks_in(contents: &str) -> bool {
     const VARIANTS: &[&str] = &[
         " hookwrap\"",

@@ -162,22 +162,14 @@ impl Index {
         crate::centrality::symbol_centrality(&self.calls)
     }
 
-    /// Like [`find`], but breaks ties WITHIN a match tier by call-graph
-    /// centrality (most depended-on symbol first) before the file-class /
-    /// name-length fallbacks. `centrality` is the precomputed score map from
-    /// [`centrality`](Self::centrality) — pass an empty map to get the exact
-    /// legacy ordering. Centrality is applied before `truncate`, so a central
-    /// symbol is never dropped by the limit in favour of a peripheral one.
-    pub fn find_ranked(
-        &self,
-        query: &str,
-        limit: usize,
-        centrality: &std::collections::HashMap<String, f64>,
-    ) -> Vec<&Symbol> {
-        self.find_ranked_with_total(query, limit, centrality).0
-    }
-
-    /// Same ranking, but also reports how many symbols matched BEFORE the cap.
+    /// Like [`find`](Self::find), but breaks ties WITHIN a match tier by
+    /// call-graph centrality (most depended-on symbol first) before the
+    /// file-class / name-length fallbacks. `centrality` is the precomputed score
+    /// map from [`centrality`](Self::centrality) — pass an empty map to get the
+    /// exact legacy ordering. Centrality is applied before `truncate`, so a
+    /// central symbol is never dropped by the limit in favour of a peripheral one.
+    ///
+    /// Also reports how many symbols matched BEFORE the cap.
     /// The count is free — every hit is collected to rank them — and without it
     /// a caller cannot tell a complete answer from a truncated one. `query` is
     /// the command agents are told to use INSTEAD of reading files, so a list
