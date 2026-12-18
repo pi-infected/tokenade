@@ -2314,8 +2314,8 @@ fn e2e_dashboard_page_renders_every_view() {
     let (out, err, rc) = run(&["dashboard", "--html", page.to_str().unwrap()], h.path());
     assert_eq!(rc, 0, "{out}{err}");
 
-    let harness = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/e2e/dashboard_harness.js");
+    let harness =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/e2e/dashboard_harness.js");
     let drive = |lang: &str| -> serde_json::Value {
         let o = std::process::Command::new("node")
             .arg(&harness)

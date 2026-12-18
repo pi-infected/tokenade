@@ -1,5 +1,5 @@
 //! **The quality files the pass reads must parse.** A single unescaped quote in
-//! `.qcheck-false-positives.toml` made qcheck ignore the whole file (« illisible
+//! `.qcheck-false-positives.toml` made qcheck skip the whole file (« illisible
 //! … aucun faux positif appliqué ») and some 120 declared findings came back on
 //! the next pass, the reason for each still sitting in a file nobody read.
 //! Parsing them here turns that into a red test on the commit that breaks them.

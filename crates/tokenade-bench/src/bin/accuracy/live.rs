@@ -99,7 +99,7 @@ pub(crate) fn ask_llm(context: &str, question: &str) -> Option<String> {
     let out = std::process::Command::new("curl")
         .args([
             "-sS",
-            "https://api.anthropic.com/v1/messages",
+            tokenade_core::judge::ANTHROPIC_MESSAGES_URL,
             "-H",
             "content-type: application/json",
             "-H",

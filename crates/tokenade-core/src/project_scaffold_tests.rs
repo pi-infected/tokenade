@@ -2339,14 +2339,24 @@ mod tests {
             .unwrap_or_else(|p| p.into_inner());
         let prev = std::env::var("TOKENADE_NO_WEBSEARCH").ok();
         std::env::set_var("TOKENADE_NO_WEBSEARCH", "1");
-        let off = render_block(false, false, false, true);
+        let off = render_block(BlockShape {
+            hooks_read: false,
+            hooks_websearch: false,
+            subagent_note: false,
+            with_commands: true,
+        });
         match prev {
             Some(v) => std::env::set_var("TOKENADE_NO_WEBSEARCH", v),
             None => std::env::remove_var("TOKENADE_NO_WEBSEARCH"),
         }
         assert!(!off.contains("tokenade search"), "{off}");
         assert!(off.contains("tokenade web <url1>"));
-        assert!(render_block(false, false, false, true).contains("tokenade search"));
+        assert!(render_block(BlockShape {
+            hooks_read: false,
+            hooks_websearch: false,
+            subagent_note: false,
+            with_commands: true,
+        }).contains("tokenade search"));
     }
 
     // ── 2.x: only a marker proves a region is Tokenade's ──────────────────

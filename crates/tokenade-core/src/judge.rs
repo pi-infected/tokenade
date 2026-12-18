@@ -16,11 +16,14 @@
 //!     compacted-side answer is *equivalent* to the raw-side answer. This is
 //!     sigmap's groundedness check generalized to free-form answers.
 //!
-//! Every network call shells out to `curl` (no HTTP crate), and any failure
-//! (missing key, missing curl, network/parse error) degrades to `None` so the
-//! judge is never a hard dependency.
+//! Every network call goes through `crate::net`, and any failure (missing key,
+//! network or parse error) degrades to `None` so the judge is never a hard
+//! dependency.
 
 use crate::tokenizer;
+
+/// The Messages API endpoint, for every caller that talks to it directly.
+pub const ANTHROPIC_MESSAGES_URL: &str = "https://api.anthropic.com/v1/messages";
 
 /// Model used for the answer + referee calls. Defaults to Haiku (cheap; the
 /// task is extraction/equivalence, not generation). Shared with the bench so a
@@ -62,7 +65,7 @@ fn anthropic_text(prompt: &str, max_tokens: u32) -> Option<String> {
         "messages": [{ "role": "user", "content": prompt }],
     });
     let resp = crate::net::http_post_json(
-        "https://api.anthropic.com/v1/messages",
+        ANTHROPIC_MESSAGES_URL,
         &[
             ("anthropic-version", "2023-06-01"),
             ("x-api-key", key.as_str()),

@@ -70,6 +70,12 @@ reason = "banc de mesure (crate tokenade-bench, non publiée, absente de toute c
 expires = 2027-12-31
 
 [[ack]]
+rules = ["duplicate-crates"]
+paths = ["Cargo.lock"]
+reason = "46 crates en plusieurs versions, toutes transitives : la pile crypto (aes 0.8/0.9, cipher 0.4/0.5, digest 0.10/0.11), brotli 8/9, base64 en trois versions, cfb 0.15/0.17…, demandées en majeures différentes par nos dépendances directes (calamine, office_oxide, reqwest parmi elles, `cargo tree -d`). Aucune ne se résout de notre côté sans forker une dépendance ; à revoir à chaque montée de version majeure de ces dépendances"
+expires = 2027-06-30
+
+[[ack]]
 rules = ["cargo-deny:license-rejected"]
 paths = ["Cargo.lock"]
 reason = "wreq-util (GPL-3.0) n'entre que par la fonction optionnelle `impersonate` (crates/tokenade-core/Cargo.toml:36), absente du défaut (crates/tokenade-core/Cargo.toml:25) et de toute construction publiée (.github/workflows/release.yml ne passe aucun --features) : aucun binaire distribué ne la contient ; qui l'active construit un binaire sous GPL-3.0"
@@ -4032,5 +4038,93 @@ id = "71326d14d4ad185c"
 rule = "same-name-function"
 file = "crates/tokenade-core/src/web_tree.rs:451"
 reason = "deux usages distincts : graphql réduit l'espace d'une requête sur une ligne, web_tree celui d'un nœud de texte HTML ; les corps diffèrent selon le format"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3985d42f86d357c3"
+rule = "SKY-E003"
+file = "crates/tokenade-cli/assets/opencode_plugin/tokenade.ts:1"
+reason = "plugin écrit tel quel dans le dossier de l'agent par `tokenade install` (include_str! dans install_cli) et chargé par l'agent lui-même, jamais importé par un autre fichier du dépôt"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9c1bdc783b5b590f"
+rule = "duplicates"
+file = "crates/tokenade-cli/assets/cline_plugin/tokenade.ts:1"
+reason = "le plugin Cline exporte la même valeur sous `plugin` et `default` : le dépôt ne peut pas vérifier lequel des deux noms le chargeur de plugins de Cline lit, et retirer le mauvais casserait l'intégration sans qu'aucun test ici ne le voie"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c3beae6ef739dd67"
+rule = "SKY-E005"
+file = "crates/tokenade-cli/assets/cline_plugin/tokenade.ts:503"
+reason = "le plugin Cline exporte la même valeur sous `plugin` et `default` : le dépôt ne peut pas vérifier lequel des deux noms le chargeur de plugins de Cline lit, et retirer le mauvais casserait l'intégration sans qu'aucun test ici ne le voie"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "496ee854f104f8a1"
+rule = "SKY-E003"
+file = "crates/tk-agents/src/webdash/dashboard.js:1"
+reason = "chargé par Rust (include_str! dans tk-agents/src/webdash.rs) et inséré dans la page du tableau de bord, jamais importé par un autre fichier JS"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5019b91f073b112e"
+rule = "SKY-E003"
+file = "crates/tokenade-cli/assets/pi_extension/tokenade.ts:1"
+reason = "plugin écrit tel quel dans le dossier de l'agent par `tokenade install` (include_str! dans install_cli) et chargé par l'agent lui-même, jamais importé par un autre fichier du dépôt"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "26527ebfcb1578bd"
+rule = "SKY-E003"
+file = "crates/tokenade-core/src/js/driver.js:1"
+reason = "chargé par Rust (include_str!) et exécuté dans QuickJS par js_render.rs, jamais importé par un autre fichier JS"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "d860d99f9892bd1f"
+rule = "SKY-E003"
+file = "crates/tokenade-core/src/js/harvest.js:1"
+reason = "chargé par Rust (include_str!) et exécuté dans QuickJS par js_render.rs, jamais importé par un autre fichier JS"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4b80d41cb5038e7b"
+rule = "SKY-E003"
+file = "crates/tokenade-core/src/js/shim.js:1"
+reason = "chargé par Rust (include_str!) et exécuté dans QuickJS par js_render.rs, jamais importé par un autre fichier JS"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8d6587a18e752599"
+rule = "doc-marketing-claim"
+file = "crates/tokenade-core/tests/fixtures/formats/markdown_readme.md:49"
+reason = "fixture de test : un README d'exemple que le compacteur Markdown doit traiter tel quel, pas de la documentation du produit"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f545830466e56e71"
+rule = "bidi-control"
+file = "crates/tokenade-core/tests/fixtures/macos/diskutil_list.txt:4"
+reason = "sortie réelle de `diskutil list` sur macOS, qui entoure chaque nom de volume d'un isolat bidirectionnel (U+2068 … U+2069, 8 paires appariées) ; la fixture doit garder ces octets, c'est ce que le compacteur reçoit"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "93a10b5b1ff59887"
+rule = "bidi-control"
+file = "crates/tokenade-core/tests/fixtures/macos/diskutil_list_full.txt:4"
+reason = "sortie réelle de `diskutil list` sur macOS, qui entoure chaque nom de volume d'un isolat bidirectionnel (U+2068 … U+2069, 8 paires appariées) ; la fixture doit garder ces octets, c'est ce que le compacteur reçoit"
 by = "agent"
 date = "2026-12-18"

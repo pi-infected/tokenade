@@ -451,12 +451,12 @@ pub fn scaffold_block(subagent_note: bool) -> String {
 /// reader cannot" as soon as Grok wrote the global, then "extends your Read
 /// tool" at Claude's SessionStart: two contradictory versions glued together.
 pub fn scaffold_block_for(agent: crate::detect::Agent, subagent_note: bool) -> String {
-    render_block(
-        agent.hooks_read(),
-        agent.hooks_websearch(),
+    render_block(BlockShape {
+        hooks_read: agent.hooks_read(),
+        hooks_websearch: agent.hooks_websearch(),
         subagent_note,
-        true,
-    )
+        with_commands: true,
+    })
 }
 
 /// Lesson for an agent's GLOBAL file — only it reads it. An agent whose
@@ -473,20 +473,48 @@ pub fn global_block_for(agent: crate::detect::Agent, subagent_note: bool) -> Str
 /// reader has the hook that makes it useless — rendered for Claude alone, it
 /// told Grok "tokenade extends your Read tool", false for it.
 pub fn global_block_for_readers(readers: &[crate::detect::Agent], subagent_note: bool) -> String {
-    render_block(
-        readers.iter().all(|a| a.hooks_read()),
-        readers.iter().all(|a| a.hooks_websearch()),
+    render_block(BlockShape {
+        hooks_read: readers.iter().all(|a| a.hooks_read()),
+        hooks_websearch: readers.iter().all(|a| a.hooks_websearch()),
         subagent_note,
-        !readers.iter().all(|a| a.integration().shell_hook),
-    )
+        with_commands: !readers.iter().all(|a| a.integration().shell_hook),
+    })
 }
 
-fn render_block(
+/// Which lesson a reader gets: four independent facts about who reads the
+/// file, named at the call site instead of four positional booleans.
+#[derive(Clone, Copy)]
+struct BlockShape {
+    /// Every reader has tokenade's Read hook: the "your reader cannot" line goes.
     hooks_read: bool,
+    /// Every reader has the web-search hook.
     hooks_websearch: bool,
+    /// The reader has no per-subagent channel: the rules must say they apply
+    /// to subagents.
     subagent_note: bool,
+    /// Some reader has no shell hook: the command section stays.
     with_commands: bool,
-) -> String {
+}
+
+impl BlockShape {
+    /// All sixteen shapes, for the checks that must know every rendering.
+    fn all() -> impl Iterator<Item = BlockShape> {
+        (0..16u8).map(|b| BlockShape {
+            hooks_read: b & 1 != 0,
+            hooks_websearch: b & 2 != 0,
+            subagent_note: b & 4 != 0,
+            with_commands: b & 8 != 0,
+        })
+    }
+}
+
+fn render_block(shape: BlockShape) -> String {
+    let BlockShape {
+        hooks_read,
+        hooks_websearch,
+        subagent_note,
+        with_commands,
+    } = shape;
     // The brevity rules must reach subagents too. On agents where tokenade
     // CAN inject into a subagent's context (Claude Code: every subagent
     // inherits CLAUDE.md, and Explore/Plan get the rules in their pretool
@@ -597,9 +625,7 @@ quoting entirely.\n\
 /// (`TOKENADE_NO_WEBSEARCH` swaps them at render time). What
 /// `drop_echoed_lesson` checks text outside the markers against.
 pub(crate) fn lesson_lines() -> std::collections::HashSet<String> {
-    let mut parts: Vec<String> = (0..16u8)
-        .map(|b| render_block(b & 1 != 0, b & 2 != 0, b & 4 != 0, b & 8 != 0))
-        .collect();
+    let mut parts: Vec<String> = BlockShape::all().map(render_block).collect();
     for on in [true, false] {
         parts.push(read_capability_line(on));
         parts.push(search_capability_line(on));
