@@ -78,11 +78,8 @@ pub fn ecosia_extract(html: &str) -> Vec<Result> {
     let title_re = TITLE_RE
         .get_or_init(|| Regex::new(r#"data-test-id="result-title"[^>]*>(.*?)</a>"#).unwrap());
     const BLOCK: &str = "data-test-id=\"organic-result\"";
-    let starts: Vec<usize> = html.match_indices(BLOCK).map(|(i, _)| i).collect();
     let mut out = Vec::new();
-    for (n, &i) in starts.iter().enumerate() {
-        let end = starts.get(n + 1).copied().unwrap_or(html.len());
-        let block = crate::caps::truncate_at_char_boundary(&html[i..], end - i);
+    for block in result_blocks(html, BLOCK) {
         let Some(url) = link_re
             .captures(block)
             .and_then(|c| c.get(1))
@@ -238,11 +235,8 @@ pub fn marginalia_extract(html: &str) -> Vec<Result> {
         .get_or_init(|| Regex::new(r#"(?is)<div class="url"><a[^>]*href="([^"]+)""#).unwrap());
     let desc_re = DESC_RE
         .get_or_init(|| Regex::new(r#"(?is)<p[^>]*class="description"[^>]*>(.*?)</p>"#).unwrap());
-    let starts: Vec<usize> = html.match_indices(BLOCK).map(|(i, _)| i).collect();
     let mut out = Vec::new();
-    for (n, &i) in starts.iter().enumerate() {
-        let end = starts.get(n + 1).copied().unwrap_or(html.len());
-        let block = &html[i..end];
+    for block in result_blocks(html, BLOCK) {
         // The title anchor carries both the href and the label; the `url` div is
         // the fallback when a hit has no title link.
         let (url, title) = match title_re.captures(block) {
@@ -366,11 +360,8 @@ pub fn bing_extract(html: &str) -> Vec<Result> {
         Regex::new(r#"<h2[^>]*>\s*<a\b[^>]*href="([^"]+)"[^>]*>(.*?)</a>"#).unwrap()
     });
     const BLOCK: &str = "class=\"b_algo\"";
-    let starts: Vec<usize> = html.match_indices(BLOCK).map(|(i, _)| i).collect();
     let mut out = Vec::new();
-    for (n, &i) in starts.iter().enumerate() {
-        let end = starts.get(n + 1).copied().unwrap_or(html.len());
-        let block = crate::caps::truncate_at_char_boundary(&html[i..], end - i);
+    for block in result_blocks(html, BLOCK) {
         let Some(cap) = a_re.captures(block) else {
             continue;
         };
@@ -434,11 +425,8 @@ pub fn yahoo_extract(html: &str) -> Vec<Result> {
     // text so the breadcrumb never bleeds into the title.
     let h3_re = H3_RE.get_or_init(|| Regex::new(r"(?s)<h3\b[^>]*>(.*?)</h3>").unwrap());
     const BLOCK: &str = "algo-sr";
-    let starts: Vec<usize> = html.match_indices(BLOCK).map(|(i, _)| i).collect();
     let mut out = Vec::new();
-    for (n, &i) in starts.iter().enumerate() {
-        let end = starts.get(n + 1).copied().unwrap_or(html.len());
-        let block = crate::caps::truncate_at_char_boundary(&html[i..], end - i);
+    for block in result_blocks(html, BLOCK) {
         let Some(cap) = a_re.captures(block) else {
             continue;
         };
@@ -496,4 +484,15 @@ pub(crate) fn brave_block_url(block: &str) -> Option<String> {
         return Some(u);
     }
     None
+}
+
+/// Each result block of a results page: `html` from one occurrence of
+/// `marker` up to the next (or the end of the page). Replaces 4 copies of
+/// the split, one per engine parser.
+fn result_blocks<'a>(html: &'a str, marker: &str) -> impl Iterator<Item = &'a str> {
+    let starts: Vec<usize> = html.match_indices(marker).map(|(i, _)| i).collect();
+    (0..starts.len()).map(move |n| {
+        let end = starts.get(n + 1).copied().unwrap_or(html.len());
+        &html[starts[n]..end]
+    })
 }

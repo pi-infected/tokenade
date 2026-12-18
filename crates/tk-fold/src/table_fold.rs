@@ -79,25 +79,21 @@ pub fn restated_revision_note(rows: usize) -> String {
 /// Fold a docker table (header row + data rows).
 /// Returns `None` when data rows ≤ `head`.
 pub fn fold_table(text: &str, head: usize, label: &str, noun: &str) -> Option<String> {
-    // A MESSAGE that only repeats this row's own REVISION is collapsed before
-    // anything else looks at the text. Touches a CELL, never the header — the
-    // header line is a contract this module guards by name.
-    let (rewritten, restated) = fold_restated_revision(text);
-    let text: &str = &rewritten;
-    let lines: Vec<&str> = text
-        .lines()
-        .map(|l| l.trim_end())
-        .filter(|l| !l.is_empty())
-        .collect();
-    if lines.len() < 2 {
-        return None;
-    }
-    let header = lines[0];
-    let data = &lines[1..];
+    fold_rows(text, head, |header, data, restated| {
+        head_rows(header, data, restated, head, label, noun)
+    })
+}
+
+/// The body of [`fold_table`]: banner, header, the first `head` rows.
+fn head_rows(
+    header: &str,
+    data: &[&str],
+    restated: usize,
+    head: usize,
+    label: &str,
+    noun: &str,
+) -> String {
     let total = data.len();
-    if total <= head {
-        return None;
-    }
     let mut out = format!("[tokenade:{label}] {total} {noun}\n");
     if restated > 0 {
         out.push_str(&restated_revision_note(restated));
@@ -110,16 +106,19 @@ pub fn fold_table(text: &str, head: usize, label: &str, noun: &str) -> Option<St
         out.push('\n');
     }
     let _ = write!(out, "  ... (+{} more)", total - head);
-    Some(out)
+    out
 }
 
-/// Fold a status table with problem rows sorted to the top.
-///
-/// Rows containing signals like "Error", "Failed", "CrashLoopBackOff",
-/// "OOMKilled", "Evicted", "Unknown", "Pending", "BackOff", or "ImagePull"
-/// are moved before healthy rows so an agent sees failures immediately.
-/// Returns `None` when data rows ≤ `head`.
-pub fn fold_table_priority(text: &str, head: usize, label: &str, noun: &str) -> Option<String> {
+/// Split a table into header and data rows (blank lines dropped, right
+/// edges trimmed) after collapsing restated revisions, and hand them with the
+/// restated count to `render`; `None` when there is no data row or no more
+/// than `head` of them. Replaces 2 copies (`fold_table`,
+/// `fold_table_priority`).
+fn fold_rows(
+    text: &str,
+    head: usize,
+    render: impl FnOnce(&str, &[&str], usize) -> String,
+) -> Option<String> {
     // A MESSAGE that only repeats this row's own REVISION is collapsed before
     // anything else looks at the text. Touches a CELL, never the header — the
     // header line is a contract this module guards by name.
@@ -135,11 +134,35 @@ pub fn fold_table_priority(text: &str, head: usize, label: &str, noun: &str) -> 
     }
     let header = lines[0];
     let data = &lines[1..];
-    let total = data.len();
-    if total <= head {
+    if data.len() <= head {
         return None;
     }
+    Some(render(header, data, restated))
+}
 
+/// Fold a status table with problem rows sorted to the top.
+///
+/// Rows containing signals like "Error", "Failed", "CrashLoopBackOff",
+/// "OOMKilled", "Evicted", "Unknown", "Pending", "BackOff", or "ImagePull"
+/// are moved before healthy rows so an agent sees failures immediately.
+/// Returns `None` when data rows ≤ `head`.
+pub fn fold_table_priority(text: &str, head: usize, label: &str, noun: &str) -> Option<String> {
+    fold_rows(text, head, |header, data, restated| {
+        priority_rows(header, data, restated, head, label, noun)
+    })
+}
+
+/// The body of [`fold_table_priority`]: problem records first, within `head`
+/// lines.
+fn priority_rows(
+    header: &str,
+    data: &[&str],
+    restated: usize,
+    head: usize,
+    label: &str,
+    noun: &str,
+) -> String {
+    let total = data.len();
     let is_problem = |row: &str| {
         // A test that PASSED is not a problem, whatever its name says. Test
         // names are English and name what they defend, so the keyword scan
@@ -303,7 +326,7 @@ pub fn fold_table_priority(text: &str, head: usize, label: &str, noun: &str) -> 
         }
     }
     let _ = write!(out, "  ... (+{} more)", total.saturating_sub(emitted));
-    Some(out)
+    out
 }
 
 // Required by the auto-dispatch table — this is a helper, not a command.

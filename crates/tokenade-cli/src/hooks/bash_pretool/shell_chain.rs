@@ -548,12 +548,7 @@ pub(crate) fn rewrite_for_wrap(
             // same-session, no compaction since) skips re-execution
             // entirely — see hooks/replay.rs for the guard stack.
             {
-                let session = crate::hooks::session_id_of(parsed).unwrap_or("nosess");
-                let skey: String = session
-                    .chars()
-                    .filter(|c| c.is_ascii_alphanumeric())
-                    .take(40)
-                    .collect();
+                let skey = crate::hooks::session_key_of(parsed);
                 let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
                 let replay_ctx = crate::hooks::ctx_replay_key(parsed, &skey);
                 if let Some(rw) =

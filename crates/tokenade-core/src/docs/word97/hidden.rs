@@ -8,13 +8,7 @@
 
 use super::paragraphs::Piece;
 
-fn u16_at(b: &[u8], o: usize) -> Option<usize> {
-    Some(u16::from_le_bytes(b.get(o..o + 2)?.try_into().ok()?) as usize)
-}
-
-fn u32_at(b: &[u8], o: usize) -> Option<usize> {
-    Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?) as usize)
-}
+use crate::docs::{u16_at, u32_at};
 
 /// Does a run of character properties hide its text? The operand is 1 (yes),
 /// 0 (no), or 0x80/0x81 ("as the style" / "the opposite"): only the explicit

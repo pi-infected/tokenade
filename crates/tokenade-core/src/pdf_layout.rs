@@ -364,18 +364,7 @@ impl Page {
         // Widest x band crossed by no glyph.
         let mut spans: Vec<(f64, f64)> = words.iter().map(|g| (g.x, g.x_end)).collect();
         spans.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-        let mut best: Option<(f64, f64)> = None; // (gap, split_x)
-        let mut reach = spans[0].1;
-        for (start, end) in spans.iter().skip(1) {
-            if *start > reach {
-                let gap = start - reach;
-                if best.is_none_or(|(w, _)| gap > w) {
-                    best = Some((gap, reach + gap / 2.0));
-                }
-            }
-            reach = reach.max(*end);
-        }
-        let (gap, split) = best?;
+        let (gap, split) = widest_gap(&spans)?; // (gap, split_x)
         if gap < text_width * MIN_GUTTER_FRAC {
             return None;
         }
@@ -414,18 +403,7 @@ impl Page {
         let mut sizes: Vec<f64> = words.iter().map(|g| g.size).collect();
         sizes.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
         let typical = sizes[sizes.len() / 2].max(1.0);
-        let mut best: Option<(f64, f64)> = None; // (gap, split_y)
-        let mut reach = spans[0].1;
-        for (start, end) in spans.iter().skip(1) {
-            if *start > reach {
-                let gap = start - reach;
-                if best.is_none_or(|(w, _)| gap > w) {
-                    best = Some((gap, reach + gap / 2.0));
-                }
-            }
-            reach = reach.max(*end);
-        }
-        let (gap, split) = best?;
+        let (gap, split) = widest_gap(&spans)?; // (gap, split_y)
         (gap >= typical * MIN_BAND_GAP_FACTOR).then_some(split)
     }
 
@@ -562,6 +540,25 @@ pub fn page_orders(bytes: &[u8]) -> Option<Vec<PageOrder>> {
     }))
     .ok()??;
     Some(dev.into_pages().iter().map(|p| p.order()).collect())
+}
+
+/// The widest stretch no span covers, between the first span's start and
+/// the last span's end: `(width, midpoint)`, or `None` when the spans
+/// (sorted by start, at least one) leave no gap. Replaces 2 copies (the
+/// column gutter and the horizontal band split).
+fn widest_gap(spans: &[(f64, f64)]) -> Option<(f64, f64)> {
+    let mut best: Option<(f64, f64)> = None;
+    let mut reach = spans[0].1;
+    for (start, end) in spans.iter().skip(1) {
+        if *start > reach {
+            let gap = start - reach;
+            if best.is_none_or(|(w, _)| gap > w) {
+                best = Some((gap, reach + gap / 2.0));
+            }
+        }
+        reach = reach.max(*end);
+    }
+    best
 }
 
 #[cfg(test)]

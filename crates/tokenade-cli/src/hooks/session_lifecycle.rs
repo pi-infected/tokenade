@@ -56,14 +56,7 @@ pub(crate) fn cmd_hookwrap_sessionstart() -> i32 {
     };
     // Session-tag every row this hook process books (incl. the output-lean
     // and compounding ESTIMATES — the session ticker counts them too).
-    if let Some(sid) = crate::hooks::session_id_of(&parsed) {
-        let skey: String = sid
-            .chars()
-            .filter(|c| c.is_ascii_alphanumeric())
-            .take(40)
-            .collect();
-        tokenade_core::session::set_session_key_authoritative(&skey);
-    }
+    crate::hooks::tag_session_from_event(&parsed);
 
     // Every store tokenade keeps on disk had a retention policy on paper that
     // nothing invoked. The byte caps were reachable only through the manual
@@ -343,14 +336,7 @@ pub(crate) fn cmd_hookwrap_userprompt() -> i32 {
     };
     // Session-tag every row this hook process books (incl. the output-lean
     // and compounding ESTIMATES — the session ticker counts them too).
-    if let Some(sid) = crate::hooks::session_id_of(&parsed) {
-        let skey: String = sid
-            .chars()
-            .filter(|c| c.is_ascii_alphanumeric())
-            .take(40)
-            .collect();
-        tokenade_core::session::set_session_key_authoritative(&skey);
-    }
+    crate::hooks::tag_session_from_event(&parsed);
 
     let prompt = parsed.get("prompt").and_then(|p| p.as_str()).unwrap_or("");
     if prompt.is_empty() {

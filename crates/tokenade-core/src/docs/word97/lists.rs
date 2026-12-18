@@ -10,9 +10,7 @@
 use super::super::markup_marks::{NumKind, NumberStyle};
 use std::collections::HashMap;
 
-fn u16_at(b: &[u8], o: usize) -> Option<usize> {
-    Some(u16::from_le_bytes(b.get(o..o + 2)?.try_into().ok()?) as usize)
-}
+use crate::docs::u16_at;
 
 fn i32_at(b: &[u8], o: usize) -> Option<i32> {
     Some(i32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?))

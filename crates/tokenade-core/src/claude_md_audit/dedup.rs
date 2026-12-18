@@ -130,28 +130,44 @@ pub(crate) fn semantic_dedup_pass(entries: &mut [(PathBuf, String)]) -> Vec<Stri
         if remove_set.is_empty() {
             continue;
         }
-        let mut kept: Vec<&str> = Vec::new();
-        let mut removed_any = false;
-        for raw in content.lines() {
-            if remove_set.contains(raw) {
-                removed_any = true;
-            } else {
-                kept.push(raw);
-            }
-        }
-        if removed_any {
-            let new_content = if content.ends_with('\n') {
-                format!("{}\n", kept.join("\n"))
-            } else {
-                kept.join("\n")
-            };
-            if std::fs::write(&*path, &new_content).is_ok() {
-                files_modified.push(path.display().to_string());
-                *content = new_content;
-            }
+        if rewrite_keeping(path, content, |raw| !remove_set.contains(raw)) {
+            files_modified.push(path.display().to_string());
         }
     }
     files_modified
+}
+
+/// Drop the lines of `content` that `keep` rejects and, when any were
+/// dropped, write the result to `path` (trailing newline preserved) and
+/// store it back in `content`. True only when the file was rewritten.
+/// Replaces 2 copies (the exact pass and the semantic pass).
+fn rewrite_keeping(
+    path: &std::path::Path,
+    content: &mut String,
+    mut keep: impl FnMut(&str) -> bool,
+) -> bool {
+    let mut kept: Vec<&str> = Vec::new();
+    let mut removed_any = false;
+    for line in content.lines() {
+        if keep(line) {
+            kept.push(line);
+        } else {
+            removed_any = true;
+        }
+    }
+    if !removed_any {
+        return false;
+    }
+    let new_content = if content.ends_with('\n') {
+        format!("{}\n", kept.join("\n"))
+    } else {
+        kept.join("\n")
+    };
+    if std::fs::write(path, &new_content).is_err() {
+        return false;
+    }
+    *content = new_content;
+    true
 }
 
 /// Internal helper: apply dedup given explicit `(PathBuf, content)` pairs.
@@ -198,36 +214,19 @@ pub fn apply_dedup_entries_opts(
     }
     let mut files_modified = Vec::new();
     for (idx, (path, content)) in entries.iter_mut().enumerate() {
-        let mut kept: Vec<&str> = Vec::new();
-        let mut removed_any = false;
         let mut seen: HashSet<String> = HashSet::new();
-        for line in content.lines() {
-            let keep = match normalize(line) {
-                None => true,
-                Some(norm) => {
-                    if !seen.insert(norm.clone()) {
-                        true // intra-file repeat: not our concern
-                    } else {
-                        last_file_for_line.get(&norm).copied().unwrap_or(idx) == idx
-                    }
+        let keep = |line: &str| match normalize(line) {
+            None => true,
+            Some(norm) => {
+                if !seen.insert(norm.clone()) {
+                    true // intra-file repeat: not our concern
+                } else {
+                    last_file_for_line.get(&norm).copied().unwrap_or(idx) == idx
                 }
-            };
-            if keep {
-                kept.push(line);
-            } else {
-                removed_any = true;
             }
-        }
-        if removed_any {
-            let new_content = if content.ends_with('\n') {
-                format!("{}\n", kept.join("\n"))
-            } else {
-                kept.join("\n")
-            };
-            if std::fs::write(&*path, &new_content).is_ok() {
-                files_modified.push(path.display().to_string());
-                *content = new_content;
-            }
+        };
+        if rewrite_keeping(path, content, keep) {
+            files_modified.push(path.display().to_string());
         }
     }
 

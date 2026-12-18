@@ -131,16 +131,7 @@ impl Index {
         // canonical-path boost below already knew the shape of this — it
         // exists so "a single-symbol canonical beats a 30-symbol test helper
         // file" — but only for framework entry points.
-        let mut spans_by_file: BTreeMap<&str, Vec<(usize, usize)>> = BTreeMap::new();
-        for s in &self.symbols {
-            if s.kind == "module" && (s.name == "tests" || s.name == "test") && s.end_line > s.line
-            {
-                spans_by_file
-                    .entry(s.file.as_str())
-                    .or_default()
-                    .push((s.line, s.end_line));
-            }
-        }
+        let spans_by_file = self.test_module_spans_by_file();
         const NO_SPANS: &[(usize, usize)] = &[];
         // (files, code symbols, test symbols)
         let mut by_dir: BTreeMap<String, (usize, usize, usize)> = BTreeMap::new();
@@ -207,30 +198,8 @@ impl Index {
         }
         render_by_dir(&by_dir, &mut out);
 
-        // Boost framework-canonical files so they float into the top regardless
-        // of raw symbol count — entry-point files (e.g. Next `app/page.tsx`)
-        // often have few symbols but matter most to an agent. We give a
-        // *floor* (additive) plus a multiplier so even a single-symbol
-        // canonical beats a 30-symbol test helper file.
         let canon = fw.canonical_paths();
-        let mut scored: Vec<(&&str, f64)> = by_file
-            .iter()
-            .map(|(f, n)| {
-                let is_canon = canon.iter().any(|p| f.contains(p));
-                let score = if is_canon {
-                    (*n as f64) * 5.0 + 50.0
-                } else {
-                    *n as f64
-                };
-                (f, score)
-            })
-            .collect();
-        scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-        let keep = if fw == crate::framework::Framework::Unknown {
-            10
-        } else {
-            30
-        };
+        let (mut scored, keep) = rank_files_canonical_first(fw, &by_file);
         let total_files = scored.len();
         scored.truncate(keep);
         if !scored.is_empty() {

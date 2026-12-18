@@ -43,6 +43,25 @@ pub(crate) fn raw_invocation(rest: &[String]) -> (Option<String>, String) {
     (shell_line, program)
 }
 
+/// The command to run the user's line as-is: through the platform shell
+/// when it is a shell line, else `rest` as a direct argv. Replaces 2
+/// copies in this module.
+fn raw_command(shell_line: Option<&str>, rest: &[String]) -> Command {
+    match shell_line {
+        Some(line) => {
+            let (sh, flag) = tokenade_core::platform::shell_command();
+            let mut c = Command::new(sh);
+            c.arg(flag).arg(line);
+            c
+        }
+        None => {
+            let mut c = Command::new(&rest[0]);
+            c.args(&rest[1..]);
+            c
+        }
+    }
+}
+
 /// Run a command WITHOUT compaction because TOKENADE ITSELF asked for it.
 ///
 /// Reached when `tokenade wrap` finds [`INTERNAL_SUBPROCESS_ENV`] set, which
@@ -64,19 +83,7 @@ pub(crate) fn raw_invocation(rest: &[String]) -> (Option<String>, String) {
 /// [`internal_command`]: tokenade_core::process_util::internal_command
 pub(crate) fn run_uncompacted_for_tokenade(rest: &[String]) -> i32 {
     let (shell_line, program) = raw_invocation(rest);
-    let mut cmd = match &shell_line {
-        Some(line) => {
-            let (sh, flag) = tokenade_core::platform::shell_command();
-            let mut c = Command::new(sh);
-            c.arg(flag).arg(line);
-            c
-        }
-        None => {
-            let mut c = Command::new(&rest[0]);
-            c.args(&rest[1..]);
-            c
-        }
-    };
+    let mut cmd = raw_command(shell_line.as_deref(), rest);
     cmd.stdin(std::process::Stdio::inherit())
         .stdout(std::process::Stdio::inherit())
         .stderr(std::process::Stdio::inherit());
@@ -133,19 +140,7 @@ pub(crate) fn cmd_raw(rest: &[String]) -> i32 {
         eprintln!("{msg}");
         return 2;
     }
-    let mut raw_cmd = match &shell_line {
-        Some(line) => {
-            let (sh, flag) = tokenade_core::platform::shell_command();
-            let mut c = Command::new(sh);
-            c.arg(flag).arg(line);
-            c
-        }
-        None => {
-            let mut c = Command::new(&rest[0]);
-            c.args(&rest[1..]);
-            c
-        }
-    };
+    let mut raw_cmd = raw_command(shell_line.as_deref(), rest);
     raw_cmd
         .env("TOKENADE_HOOK_DISABLED", "1")
         .stdin(std::process::Stdio::inherit())

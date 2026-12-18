@@ -44,6 +44,22 @@ pub(crate) fn combined_output(stdout: &str, stderr: &str) -> String {
     format!("{stdout}{stderr}")
 }
 
+/// The `stdout` and `stderr` of a post-tool event's `tool_response`
+/// (`toolResponse` on hosts that camel-case it), empty when absent.
+/// Replaces 2 copies (bypass recording, the post-tool dispatcher).
+pub(crate) fn tool_response_streams(parsed: &serde_json::Value) -> (&str, &str) {
+    let response = parsed
+        .get("tool_response")
+        .or_else(|| parsed.get("toolResponse"));
+    let field = |k: &str| {
+        response
+            .and_then(|r| r.get(k))
+            .and_then(|s| s.as_str())
+            .unwrap_or("")
+    };
+    (field("stdout"), field("stderr"))
+}
+
 pub(crate) fn bypass_inner_argv(cmd: &str) -> Option<Vec<String>> {
     let tokens: Vec<&str> = cmd.split_whitespace().collect();
     // Skip the env-assignment prefix, noting whether it carries a
@@ -133,17 +149,7 @@ pub(crate) fn record_bypass_lost_savings(
     let Some(inner_argv) = bypass_inner_argv(cmd) else {
         return;
     };
-    let response = parsed
-        .get("tool_response")
-        .or_else(|| parsed.get("toolResponse"));
-    let stdout = response
-        .and_then(|r| r.get("stdout"))
-        .and_then(|s| s.as_str())
-        .unwrap_or("");
-    let stderr = response
-        .and_then(|r| r.get("stderr"))
-        .and_then(|s| s.as_str())
-        .unwrap_or("");
+    let (stdout, stderr) = tool_response_streams(parsed);
     let combined = combined_output(stdout, stderr);
     if combined.is_empty() {
         return;

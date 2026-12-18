@@ -123,13 +123,7 @@ pub fn write_private(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()
     #[cfg(unix)]
     {
         use std::io::Write;
-        use std::os::unix::fs::OpenOptionsExt;
-        let mut f = std::fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(path)?;
+        let mut f = super::files::open_truncate_600(path)?;
         // `mode` applies at CREATION only: an existing file keeps whatever it
         // had, so say it again for the entry a previous version wrote loose.
         {
@@ -311,17 +305,20 @@ pub(super) fn tighten_stash(stash: &std::path::Path, sentinel: &std::path::Path)
 /// 2026-08-27: `bypass_lost.jsonl`, 20 KB of command lines, at 0644 — the same
 /// rows `gain.jsonl` carries, which the hand-written list did name.
 pub fn state_text_ledgers(tdir: &std::path::Path) -> Vec<std::path::PathBuf> {
-    let mut out: Vec<std::path::PathBuf> = std::fs::read_dir(tdir)
+    files_named(tdir, |n| n.contains(".jsonl") || n.contains(".log"))
+}
+
+/// The regular files directly in `dir` whose UTF-8 name `keep` accepts,
+/// sorted. Replaces 2 copies (`state_text_ledgers`,
+/// `state_files_to_harden`).
+fn files_named(dir: &std::path::Path, keep: impl Fn(&str) -> bool) -> Vec<std::path::PathBuf> {
+    let mut out: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.is_file())
-        .filter(|p| {
-            p.file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| n.contains(".jsonl") || n.contains(".log"))
-        })
+        .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(&keep))
         .collect();
     out.sort();
     out
@@ -339,19 +336,9 @@ pub fn state_text_ledgers(tdir: &std::path::Path) -> Vec<std::path::PathBuf> {
 /// masked by the umask.
 pub fn state_files_to_harden(tdir: &std::path::Path) -> Vec<std::path::PathBuf> {
     let mut out = state_text_ledgers(tdir);
-    let mut rest: Vec<std::path::PathBuf> = std::fs::read_dir(tdir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.is_file())
-        .filter(|p| {
-            p.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
-                n.contains(".db") || n == "projects-registry.txt" || n == "last-report.zip"
-            })
-        })
-        .collect();
-    rest.sort();
+    let mut rest = files_named(tdir, |n| {
+        n.contains(".db") || n == "projects-registry.txt" || n == "last-report.zip"
+    });
     out.append(&mut rest);
     out
 }

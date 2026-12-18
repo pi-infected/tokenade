@@ -174,6 +174,31 @@ pub(crate) fn vibe_session_dirs(home: &Path) -> Vec<PathBuf> {
     out
 }
 
+/// Each Mistral Vibe session with a readable `meta.json` carrying `stats`:
+/// its meta and its token counts (one message per session). Replaces 2
+/// copies (`aggregate_since`, `model_usage_by_day`).
+fn vibe_sessions(home_dir: &Path) -> impl Iterator<Item = (serde_json::Value, Counts)> {
+    vibe_session_dirs(home_dir).into_iter().filter_map(|d| {
+        let meta = read_json(&d.join("meta.json"))?;
+        let stats = meta.get("stats")?;
+        let c = Counts {
+            input: num_any(stats, &["session_prompt_tokens"]),
+            output: num_any(stats, &["session_completion_tokens"]),
+            messages: 1,
+            ..Default::default()
+        };
+        Some((meta, c))
+    })
+}
+
+/// A Vibe session's timestamp: `end_time`, else `start_time`, else empty.
+fn vibe_session_time(meta: &serde_json::Value) -> &str {
+    meta.get("end_time")
+        .or_else(|| meta.get("start_time"))
+        .and_then(|t| t.as_str())
+        .unwrap_or("")
+}
+
 impl TranscriptParser for MistralVibeParser {
     fn agent(&self) -> Agent {
         Agent::MistralVibe
@@ -181,28 +206,11 @@ impl TranscriptParser for MistralVibeParser {
 
     fn aggregate_since(&self, home_dir: &Path, since_iso: Option<&str>) -> Vec<ProjectUsage> {
         let mut by_cwd = HashMap::new();
-        for d in vibe_session_dirs(home_dir) {
-            let Some(meta) = read_json(&d.join("meta.json")) else {
-                continue;
-            };
-            let Some(stats) = meta.get("stats") else {
-                continue;
-            };
-            let c = Counts {
-                input: num_any(stats, &["session_prompt_tokens"]),
-                output: num_any(stats, &["session_completion_tokens"]),
-                messages: 1,
-                ..Default::default()
-            };
+        for (meta, c) in vibe_sessions(home_dir) {
             if c.is_empty() {
                 continue;
             }
-            let iso = meta
-                .get("end_time")
-                .or_else(|| meta.get("start_time"))
-                .and_then(|t| t.as_str())
-                .unwrap_or("")
-                .to_string();
+            let iso = vibe_session_time(&meta).to_string();
             if !after_cutoff(&iso, since_iso) {
                 continue;
             }
@@ -217,24 +225,8 @@ impl TranscriptParser for MistralVibeParser {
 
     fn model_usage_by_day(&self, home_dir: &Path, since_iso: Option<&str>) -> ModelUsageByDay {
         let mut out = ModelUsageByDay::default();
-        for d in vibe_session_dirs(home_dir) {
-            let Some(meta) = read_json(&d.join("meta.json")) else {
-                continue;
-            };
-            let Some(stats) = meta.get("stats") else {
-                continue;
-            };
-            let c = Counts {
-                input: num_any(stats, &["session_prompt_tokens"]),
-                output: num_any(stats, &["session_completion_tokens"]),
-                messages: 1,
-                ..Default::default()
-            };
-            let iso = meta
-                .get("end_time")
-                .or_else(|| meta.get("start_time"))
-                .and_then(|t| t.as_str())
-                .unwrap_or("");
+        for (meta, c) in vibe_sessions(home_dir) {
+            let iso = vibe_session_time(&meta);
             let model = str_at(&meta, &["config", "active_model"]).unwrap_or("");
             if after_cutoff(iso, since_iso) {
                 model_day_add(&mut out, iso, model, c);

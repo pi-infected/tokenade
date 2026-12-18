@@ -8,13 +8,7 @@
 //! came out as flat lines, where the `.pptx` and the `.odp` of the same file
 //! gave bullets.
 
-fn u16_at(b: &[u8], o: usize) -> Option<usize> {
-    Some(u16::from_le_bytes(b.get(o..o + 2)?.try_into().ok()?) as usize)
-}
-
-fn u32_at(b: &[u8], o: usize) -> Option<usize> {
-    Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?) as usize)
-}
+use crate::docs::{u16_at, u32_at};
 
 /// What the style says about a paragraph: its bullet (`None`: inherited, unstated)
 /// and its level.

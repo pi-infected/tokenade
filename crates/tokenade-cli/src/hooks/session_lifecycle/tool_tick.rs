@@ -153,17 +153,27 @@ fn bridge_timeline(
         _ => return None,
     };
     let model = model.unwrap_or_default();
-    Some(
-        tokenade_core::gain::Timeline {
-            calls: stl.calls,
-            compactions: stl.compactions.iter().map(|&(t, _)| t).collect(),
-            threshold,
-            billed_per_estimated: tokenade_core::tokenizer::claude_tokens_per_estimated(&model),
-            rewrites: stl.rewrites,
-            rewrite_weight: tokenade_core::gain::rewrite_weight(&model),
-        }
-        .with_inferred_compactions(),
-    )
+    Some(timeline_for_model(stl, threshold, &model))
+}
+
+/// A session's call timeline as the gain model reads it: compaction times,
+/// the given compaction `threshold`, and the billing ratio and rewrite weight
+/// of `model`, with compactions the log missed inferred. Replaces 2 copies
+/// (the Claude Code credit path and [`bridge_timeline`]).
+pub(crate) fn timeline_for_model(
+    stl: tokenade_core::claudecode_transcript::SessionTimeline,
+    threshold: u64,
+    model: &str,
+) -> tokenade_core::gain::Timeline {
+    tokenade_core::gain::Timeline {
+        calls: stl.calls,
+        compactions: stl.compactions.iter().map(|&(t, _)| t).collect(),
+        threshold,
+        billed_per_estimated: tokenade_core::tokenizer::claude_tokens_per_estimated(model),
+        rewrites: stl.rewrites,
+        rewrite_weight: tokenade_core::gain::rewrite_weight(model),
+    }
+    .with_inferred_compactions()
 }
 
 /// API calls one tool call stands for, on both sides: the median.

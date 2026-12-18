@@ -128,39 +128,10 @@ pub(super) fn fenced_code_at<'a>(
 ///
 /// Returns `(end_index, body_line_count)` if `lines[i]` opens such a run.
 pub(super) fn indented_code_at(lines: &[&str], i: usize) -> Option<(usize, usize)> {
-    if !is_indented_code_line(lines[i]) {
-        return None;
-    }
-    if list_marker(strip_one_indent(lines[i])).is_some() {
-        return None;
-    }
-    let mut j = i;
-    let mut body = 0usize;
-    while j < lines.len() {
-        let l = lines[j];
-        if l.trim().is_empty() {
-            let continues = lines[j + 1..]
-                .iter()
-                .find(|x| !x.trim().is_empty())
-                .is_some_and(|n| {
-                    is_indented_code_line(n) && list_marker(strip_one_indent(n)).is_none()
-                });
-            if continues {
-                j += 1;
-                continue;
-            }
-            break;
-        }
-        if !is_indented_code_line(l) || list_marker(strip_one_indent(l)).is_some() {
-            break;
-        }
-        body += 1;
-        j += 1;
-    }
-    if body == 0 {
-        return None;
-    }
-    Some((j - 1, body))
+    tk_fold::fold_gate::indented_run(lines, i, |l| {
+        is_indented_code_line(l) && list_marker(strip_one_indent(l)).is_none()
+    })
+    .map(|(end, body)| (end - 1, body))
 }
 
 fn is_indented_code_line(line: &str) -> bool {

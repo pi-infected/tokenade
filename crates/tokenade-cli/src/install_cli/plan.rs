@@ -69,16 +69,7 @@ pub(crate) fn parse_install_flags(rest: &[String]) -> Result<InstallFlags, i32> 
     if let Some(p) = profile.as_deref() {
         const KNOWN_PROFILES: &[&str] = &["coding", "agents", "analysis", "benchmark"];
         if !KNOWN_PROFILES.contains(&p) {
-            let near = KNOWN_PROFILES
-                .iter()
-                .map(|k| (*k, levenshtein(p, k)))
-                .min_by_key(|(_, d)| *d)
-                .filter(|(_, d)| *d <= 3)
-                .map(|(k, _)| k);
-            let suffix = match near {
-                Some(n) => format!(" — did you mean `{n}`?"),
-                None => String::new(),
-            };
+            let suffix = did_you_mean(p, KNOWN_PROFILES.iter().copied(), levenshtein);
             eprintln!(
                 "tokenade install --profile {p}: unknown profile{suffix} \
                  (known: {})",
@@ -198,21 +189,11 @@ pub(super) fn resolve_install_targets(
             // dist 6 vs the full name but only 1 vs the `claude`
             // prefix — without the prefix window, a coincidentally
             // shorter unrelated name like `codex` wins falsely.
-            let near = found
-                .iter()
-                .map(|a| {
-                    (
-                        a.as_str(),
-                        tokenade_core::text_distance::typo_distance(want, a.as_str()),
-                    )
-                })
-                .min_by_key(|(_, d)| *d)
-                .filter(|(_, d)| *d <= 3)
-                .map(|(name, _)| name);
-            let suffix = match near {
-                Some(n) => format!(" — did you mean `{n}`?"),
-                None => String::new(),
-            };
+            let suffix = did_you_mean(
+                want,
+                found.iter().map(|a| a.as_str()),
+                tokenade_core::text_distance::typo_distance,
+            );
             eprintln!(
                 "tokenade install --only {want}: no such agent detected{suffix} (found: {})",
                 found

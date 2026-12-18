@@ -39,6 +39,31 @@ pub(crate) fn session_id_of(parsed: &serde_json::Value) -> Option<&str> {
     None
 }
 
+/// Session-tag every row this hook process books: the event's session id,
+/// reduced to at most 40 ASCII alphanumerics, becomes the authoritative
+/// session key. A no-op when the event carries no id. Replaces 3 copies
+/// (two `session_lifecycle` hooks and the pre-tool hook).
+pub(crate) fn tag_session_from_event(parsed: &serde_json::Value) {
+    if let Some(sid) = session_id_of(parsed) {
+        tokenade_core::session::set_session_key_authoritative(&session_key(sid));
+    }
+}
+
+/// A session id reduced to the key tokenade files state under: at most 40
+/// ASCII alphanumerics.
+pub(crate) fn session_key(sid: &str) -> String {
+    sid.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .take(40)
+        .collect()
+}
+
+/// [`session_key`] of the event's session id, `nosess` when it has none.
+/// Replaces 2 copies (the Bash and Cursor pre-tool replay paths).
+pub(crate) fn session_key_of(parsed: &serde_json::Value) -> String {
+    session_key(session_id_of(parsed).unwrap_or("nosess"))
+}
+
 mod guards;
 pub(crate) mod stdin;
 use guards::tool_input_str;
@@ -188,14 +213,7 @@ pub(crate) fn cmd_hookwrap_pretool() -> i32 {
         return 0;
     };
     // Session-scope every row this hook process books (statusline ticker).
-    if let Some(sid) = crate::hooks::session_id_of(&parsed) {
-        let skey: String = sid
-            .chars()
-            .filter(|c| c.is_ascii_alphanumeric())
-            .take(40)
-            .collect();
-        tokenade_core::session::set_session_key_authoritative(&skey);
-    }
+    tag_session_from_event(&parsed);
     record_tool_tick(&parsed);
 
     // Cursor speaks a different hook envelope: `hook_event_name: "preToolUse"`

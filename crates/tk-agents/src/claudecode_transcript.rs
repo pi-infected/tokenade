@@ -146,29 +146,7 @@ pub fn digest(home_dir: &Path, since_iso: Option<&str>) -> crate::agent_transcri
                 }
 
                 if dated && in_window {
-                    for u in &r.tool_uses {
-                        if !u.id.is_empty() {
-                            tool_id_to_name.insert(u.id.clone(), u.name.clone());
-                        }
-                    }
-                    for res in &r.tool_results {
-                        if res.tokens == 0 {
-                            continue;
-                        }
-                        let tool = if res.use_id.is_empty() {
-                            "unknown".to_string()
-                        } else {
-                            tool_id_to_name
-                                .get(&res.use_id)
-                                .cloned()
-                                .unwrap_or_else(|| "unknown".to_string())
-                        };
-                        *tools
-                            .entry(r.ts[..10].to_string())
-                            .or_default()
-                            .entry(tool)
-                            .or_insert(0) += res.tokens;
-                    }
+                    add_tool_result_tokens(r, &mut tool_id_to_name, &mut tools);
                 }
 
                 // `session_models` is lifetime here (the attributor asks for

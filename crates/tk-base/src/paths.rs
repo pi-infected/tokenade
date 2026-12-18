@@ -157,10 +157,7 @@ fn write_atomic_inner(path: &Path, contents: &str) -> std::io::Result<()> {
 }
 
 pub fn write_atomic_bytes(path: &Path, contents: &[u8]) -> std::io::Result<()> {
-    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let stem = path.file_name().and_then(|s| s.to_str()).unwrap_or("state");
-    let tmp = path.with_file_name(format!(".{stem}.{}.{n}.tmp", std::process::id()));
+    let tmp = crate::platform::unique_tmp_sibling(path);
     fs::write(&tmp, contents)?;
     // `rename` gives the destination the TEMPORARY file's permissions, which
     // are whatever the umask allows. Several callers rewrite files the user
@@ -169,17 +166,7 @@ pub fn write_atomic_bytes(path: &Path, contents: &[u8]) -> std::io::Result<()> {
     // something a save is allowed to do, so carry the destination's mode over
     // when it already exists. Best-effort: a metadata failure must not turn a
     // successful write into a lost one.
-
-    if let Ok(meta) = fs::metadata(path) {
-        let _ = fs::set_permissions(&tmp, meta.permissions());
-    }
-    match fs::rename(&tmp, path) {
-        Ok(()) => Ok(()),
-        Err(e) => {
-            let _ = fs::remove_file(&tmp);
-            Err(e)
-        }
-    }
+    crate::platform::commit_tmp(&tmp, path, true)
 }
 
 pub fn migrate_legacy_dir(root: &Path) -> MigrationOutcome {
@@ -283,7 +270,17 @@ fn prune_empty_containers_absent_from(
 /// itself — the only moment a "did you leave anything behind" question has an
 /// answer is when nobody else is going to write.
 pub fn forget_pristine_files(home: &Path) -> usize {
-    let mut removed = 0;
+    pristine_copies_under(home)
+        .iter()
+        .filter(|p| fs::remove_file(p).is_ok())
+        .count()
+}
+
+/// Every `*.tokenade-original` copy under `home`, found by walking the tree
+/// (skipping `node_modules`). Replaces 2 copies of the walk
+/// (`forget_pristine_files` and `restore_pristine_files`).
+fn pristine_copies_under(home: &Path) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
     let mut stack = vec![home.to_path_buf()];
     while let Some(dir) = stack.pop() {
         let Ok(rd) = fs::read_dir(&dir) else { continue };
@@ -299,13 +296,12 @@ pub fn forget_pristine_files(home: &Path) -> usize {
             if p.file_name()
                 .and_then(|n| n.to_str())
                 .is_some_and(|n| n.ends_with(PRISTINE_SUFFIX))
-                && fs::remove_file(&p).is_ok()
             {
-                removed += 1;
+                found.push(p);
             }
         }
     }
-    removed
+    found
 }
 
 /// Put back every config whose live content now MEANS what the user's did.
@@ -330,58 +326,45 @@ pub fn restore_pristine_files(home: &Path) -> usize {
         return 0;
     }
     let mut restored = 0;
-    let mut stack = vec![home.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        let Ok(rd) = fs::read_dir(&dir) else { continue };
-        for e in rd.flatten() {
-            let p = e.path();
-            if e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
-                if p.file_name().is_some_and(|n| n == "node_modules") {
-                    continue;
-                }
-                stack.push(p);
-                continue;
-            }
-            let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
-                continue;
-            };
-            let Some(stem) = name.strip_suffix(PRISTINE_SUFFIX) else {
-                continue;
-            };
-            let live = p.with_file_name(stem);
-            let (Ok(now), Ok(original)) = (fs::read_to_string(&live), fs::read_to_string(&p))
-            else {
-                continue;
-            };
-            if now == original {
-                continue;
-            }
-            let (Ok(a), Ok(b)) = (
-                serde_json::from_str::<serde_json::Value>(&now),
-                serde_json::from_str::<serde_json::Value>(&original),
-            ) else {
-                continue;
-            };
-            // Equal as JSON → the only difference was formatting, restore.
-            //
-            // Not equal → try once more with the EMPTY CONTAINERS WE CREATED
-            // pruned. An uninstall removes the entries it added and leaves the
-            // object it put them in: measured 2026-08-19 on Gemini CLI and Qwen
-            // Code, a file that arrived as `{"compat":"seed"}` came back as
-            // `{"compat":"seed","hooks":{}}`. That is not formatting, so the
-            // rule above refused it — correctly, and the fix belongs here
-            // rather than in each writer, for the reason this whole pass
-            // exists: four functions touch one file in a cycle and the only
-            // moment the question has an answer is once nobody else will write.
-            //
-            // An empty container holds no user data, and one absent from the
-            // original was ours. If the user's own `hooks` had entries, pruning
-            // ours leaves a document that no longer matches and nothing is
-            // restored — which is the correct refusal.
-            let pruned = prune_empty_containers_absent_from(&a, &b);
-            if (a == b || pruned == b) && write_atomic_inner(&live, &original).is_ok() {
-                restored += 1;
-            }
+    for p in pristine_copies_under(home) {
+        let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let Some(stem) = name.strip_suffix(PRISTINE_SUFFIX) else {
+            continue;
+        };
+        let live = p.with_file_name(stem);
+        let (Ok(now), Ok(original)) = (fs::read_to_string(&live), fs::read_to_string(&p)) else {
+            continue;
+        };
+        if now == original {
+            continue;
+        }
+        let (Ok(a), Ok(b)) = (
+            serde_json::from_str::<serde_json::Value>(&now),
+            serde_json::from_str::<serde_json::Value>(&original),
+        ) else {
+            continue;
+        };
+        // Equal as JSON → the only difference was formatting, restore.
+        //
+        // Not equal → try once more with the EMPTY CONTAINERS WE CREATED
+        // pruned. An uninstall removes the entries it added and leaves the
+        // object it put them in: measured 2026-08-19 on Gemini CLI and Qwen
+        // Code, a file that arrived as `{"compat":"seed"}` came back as
+        // `{"compat":"seed","hooks":{}}`. That is not formatting, so the
+        // rule above refused it — correctly, and the fix belongs here
+        // rather than in each writer, for the reason this whole pass
+        // exists: four functions touch one file in a cycle and the only
+        // moment the question has an answer is once nobody else will write.
+        //
+        // An empty container holds no user data, and one absent from the
+        // original was ours. If the user's own `hooks` had entries, pruning
+        // ours leaves a document that no longer matches and nothing is
+        // restored — which is the correct refusal.
+        let pruned = prune_empty_containers_absent_from(&a, &b);
+        if (a == b || pruned == b) && write_atomic_inner(&live, &original).is_ok() {
+            restored += 1;
         }
     }
     restored

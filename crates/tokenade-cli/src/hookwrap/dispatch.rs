@@ -122,17 +122,7 @@ pub(crate) fn cmd_hookwrap() -> i32 {
         .and_then(|i| i.get("command"))
         .and_then(|c| c.as_str())
         .unwrap_or("");
-    let response = parsed
-        .get("tool_response")
-        .or_else(|| parsed.get("toolResponse"));
-    let stdout = response
-        .and_then(|r| r.get("stdout"))
-        .and_then(|s| s.as_str())
-        .unwrap_or("");
-    let stderr = response
-        .and_then(|r| r.get("stderr"))
-        .and_then(|s| s.as_str())
-        .unwrap_or("");
+    let (stdout, stderr) = tool_response_streams(&parsed);
     let combined = combined_output(stdout, stderr);
 
     // SECURITY: redact-only replacement, UNCONDITIONAL — runs before (and

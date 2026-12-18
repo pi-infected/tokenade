@@ -119,16 +119,11 @@ pub(crate) fn validate_install_flags(rest: &[String]) -> Result<(), i32> {
         let mut all: Vec<&'static str> = Vec::new();
         all.extend_from_slice(INSTALL_BOOL_FLAGS);
         all.extend_from_slice(INSTALL_VALUE_FLAGS);
-        let near = all
-            .iter()
-            .map(|k| (*k, tokenade_core::text_distance::typo_distance(token, k)))
-            .min_by_key(|(_, d)| *d)
-            .filter(|(_, d)| *d <= 3)
-            .map(|(k, _)| k);
-        let suffix = match near {
-            Some(n) => format!(" — did you mean `{n}`?"),
-            None => String::new(),
-        };
+        let suffix = did_you_mean(
+            token,
+            all.iter().copied(),
+            tokenade_core::text_distance::typo_distance,
+        );
         eprintln!(
             "tokenade install: unknown flag '{token}'{suffix} \
              (try `tokenade install --help` for the full list)."
@@ -136,6 +131,24 @@ pub(crate) fn validate_install_flags(rest: &[String]) -> Result<(), i32> {
         return Err(2);
     }
     Ok(())
+}
+
+/// ` — did you mean `<nearest>`?` naming the candidate closest to `token`
+/// under `distance` when it is at most 3 edits away, else the empty string.
+/// Replaces 6 copies (install/scrub-secret/generic flag refusals here, the
+/// `--profile` and `--only` refusals in `plan`, `code_intel::args`).
+pub(crate) fn did_you_mean<'a>(
+    token: &str,
+    candidates: impl IntoIterator<Item = &'a str>,
+    distance: impl Fn(&str, &str) -> usize,
+) -> String {
+    candidates
+        .into_iter()
+        .map(|k| (k, distance(token, k)))
+        .min_by_key(|(_, d)| *d)
+        .filter(|(_, d)| *d <= 3)
+        .map(|(k, _)| format!(" — did you mean `{k}`?"))
+        .unwrap_or_default()
 }
 
 /// One flag verdict, in ONE place: accept a known flag, or refuse it by name
@@ -149,16 +162,11 @@ pub(crate) fn reject_unknown_flag(token: &str, cmd: &str, allowed: &[&str]) -> R
     if allowed.contains(&token) {
         return Ok(());
     }
-    let near = allowed
-        .iter()
-        .map(|k| (*k, tokenade_core::text_distance::typo_distance(token, k)))
-        .min_by_key(|(_, d)| *d)
-        .filter(|(_, d)| *d <= 3)
-        .map(|(k, _)| k);
-    let suffix = match near {
-        Some(n) => format!(" — did you mean `{n}`?"),
-        None => String::new(),
-    };
+    let suffix = did_you_mean(
+        token,
+        allowed.iter().copied(),
+        tokenade_core::text_distance::typo_distance,
+    );
     eprintln!(
         "tokenade {cmd}: unknown flag '{token}'{suffix} \
          (try `tokenade {cmd} --help` for the flag list)."
@@ -281,16 +289,11 @@ pub(crate) fn validate_scrub_secret_flags(rest: &[String]) -> Result<(), i32> {
             if SCRUB_SECRET_FLAGS.contains(&token) {
                 continue;
             }
-            let near = SCRUB_SECRET_FLAGS
-                .iter()
-                .map(|k| (*k, tokenade_core::text_distance::typo_distance(token, k)))
-                .min_by_key(|(_, d)| *d)
-                .filter(|(_, d)| *d <= 3)
-                .map(|(k, _)| k);
-            let suffix = match near {
-                Some(n) => format!(" — did you mean `{n}`?"),
-                None => String::new(),
-            };
+            let suffix = did_you_mean(
+                token,
+                SCRUB_SECRET_FLAGS.iter().copied(),
+                tokenade_core::text_distance::typo_distance,
+            );
             eprintln!(
                 "tokenade scrub-secret: unknown flag '{token}'{suffix} \
                  (try `tokenade scrub-secret --help` for the flag list)."

@@ -236,15 +236,7 @@ pub(super) fn scan_gain_ledger(
     //
     // A window, not a filter on version: the ledger records no version, and the
     // honest proxy for "how is it doing NOW" is "what has it done lately".
-    let mut credited: std::collections::HashSet<(u64, String, u64, u64, u64)> =
-        std::collections::HashSet::new();
-    for line in content.lines() {
-        let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
-            continue;
-        };
-        if !credited.insert(tokenade_core::gain::credit_key(&v)) {
-            continue;
-        }
+    for v in tokenade_core::gain::credited_rows(content) {
         // A row with no timestamp predates the field; under `--recent` it is
         // by definition not recent.
         let row_ts = v["ts"].as_u64().unwrap_or(0);
@@ -255,7 +247,7 @@ pub(super) fn scan_gain_ledger(
         // ledger (`gain::decode_row`): rollup cardinality, the `filter`
         // fallback for `op`, and the #544 baseline expansion for a code-intel
         // row that recorded no delta. What stays local to `gain` is what only
-        // `gain` reports: the credit-once set above, the per-source bucket,
+        // `gain` reports: the credit-once pass above, the per-source bucket,
         // and the borrowed-ratio share below.
         let row = tokenade_core::gain::decode_row(&v);
         let (b, a, is_code_intel) = (row.before, row.after, row.is_code_intel);

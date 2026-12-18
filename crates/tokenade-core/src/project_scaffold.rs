@@ -699,26 +699,11 @@ pub fn retract(root: &Path) -> Vec<String> {
         let Ok(existing) = std::fs::read_to_string(&path) else {
             continue;
         };
-        let (Some(start), Some(end_at)) = (
-            existing.find(SCAFFOLD_MARKER),
-            existing.find(SCAFFOLD_END_MARKER),
-        ) else {
+        // `None` also for merge-mangled markers (end before start) — leave
+        // alone, same guard as the write path.
+        let Some(out) = global::without_marked_block(&existing) else {
             continue;
         };
-        if end_at < start {
-            continue; // merge-mangled markers — leave alone (same guard as write path)
-        }
-        let end = end_at + SCAFFOLD_END_MARKER.len();
-        let prefix = existing[..start].trim_end();
-        let suffix = existing[end..].trim_start_matches('\n');
-        let mut out = String::with_capacity(prefix.len() + suffix.len() + 2);
-        out.push_str(prefix);
-        if !prefix.is_empty() && !suffix.is_empty() {
-            out.push_str("\n\n");
-        } else if !prefix.is_empty() {
-            out.push('\n');
-        }
-        out.push_str(suffix);
         if crate::paths::write_atomic_repo_scoped(root, &path, &out).is_ok() {
             touched.push(
                 path.strip_prefix(root)

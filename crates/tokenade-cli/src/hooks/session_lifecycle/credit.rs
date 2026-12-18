@@ -404,17 +404,7 @@ fn session_timeline(
             tokenade_core::autocompact::DEFAULT_PCT,
         ),
     };
-    Some(
-        tokenade_core::gain::Timeline {
-            calls: stl.calls,
-            compactions: stl.compactions.iter().map(|&(t, _)| t).collect(),
-            threshold,
-            billed_per_estimated: tokenade_core::tokenizer::claude_tokens_per_estimated(&model),
-            rewrites: stl.rewrites,
-            rewrite_weight: tokenade_core::gain::rewrite_weight(&model),
-        }
-        .with_inferred_compactions(),
-    )
+    Some(timeline_for_model(stl, threshold, &model))
 }
 
 /// The context size at which a session without a readable timeline is
@@ -443,19 +433,8 @@ pub(crate) fn record_compounding_estimate(parsed: &serde_json::Value) {
     };
     let dir = home.join(".tokenade").join("sessions");
     let safe = sanitize_session_id(session_id);
-    let log_path = dir.join(format!("{safe}-compactions.jsonl"));
-    // An in-flight session whose log was written under the previous spelling
-    // must not forget its recorded compactions: a forgotten reset is exactly
-    // what over-credits. Read the old name once, and keep writing the new one.
-    let log = match std::fs::read_to_string(&log_path) {
-        Ok(l) => l,
-        Err(_) => {
-            let legacy = session_state::legacy_session_id(session_id)
-                .map(|l| dir.join(format!("{l}-compactions.jsonl")))
-                .and_then(|p| std::fs::read_to_string(p).ok());
-            let Some(l) = legacy else { return };
-            l
-        }
+    let Some(log) = read_compaction_log(&dir, &safe, session_id) else {
+        return;
     };
     // Horizon threshold: the model's auto-compact point. Hook payloads
     // rarely carry a model id — the conservative 200k default applies then
@@ -480,6 +459,23 @@ pub(crate) fn record_compounding_estimate(parsed: &serde_json::Value) {
     );
 }
 
+/// This session's `<safe>-compactions.jsonl` log under `dir`, or `None` when
+/// neither it nor its legacy-named copy can be read.
+///
+/// An in-flight session whose log was written under the previous spelling
+/// must not forget its recorded compactions: a forgotten reset is exactly
+/// what over-credits. Read the old name once, and keep writing the new one.
+/// Replaces 2 copies (`record_compounding_estimate`, `compound_by_proxy`).
+fn read_compaction_log(dir: &std::path::Path, safe: &str, session_id: &str) -> Option<String> {
+    std::fs::read_to_string(dir.join(format!("{safe}-compactions.jsonl")))
+        .ok()
+        .or_else(|| {
+            session_state::legacy_session_id(session_id)
+                .map(|l| dir.join(format!("{l}-compactions.jsonl")))
+                .and_then(|p| std::fs::read_to_string(p).ok())
+        })
+}
+
 /// The proxy-priced credit for re-reads of this session's folds, one step,
 /// on its turn clock (user messages — or tool calls, see [`tool_tick`]).
 pub(crate) fn compound_by_proxy(
@@ -496,15 +492,8 @@ pub(crate) fn compound_by_proxy(
     let read_ctr = |name: &str| session_state::session_counter(&dir, session_id, name);
     let turn = read_ctr("turn");
     let log_path = dir.join(format!("{safe}-compactions.jsonl"));
-    let log = match std::fs::read_to_string(&log_path) {
-        Ok(l) => l,
-        Err(_) => {
-            let legacy = session_state::legacy_session_id(session_id)
-                .map(|l| dir.join(format!("{l}-compactions.jsonl")))
-                .and_then(|p| std::fs::read_to_string(p).ok());
-            let Some(l) = legacy else { return };
-            l
-        }
+    let Some(log) = read_compaction_log(&dir, &safe, session_id) else {
+        return;
     };
     let fold = fold_compounding_log(&log, turn, read_ctr("delivered"), threshold, proxy);
     if fold.synthetic_reset {

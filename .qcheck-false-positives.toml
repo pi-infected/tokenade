@@ -4725,3 +4725,91 @@ file = "crates/tokenade-core/src/cmd/windows/winget_list.rs:11"
 reason = "module de commande : un fichier par commande et par plateforme est imposé (build.rs génère les `pub mod` de cmd/<os>/). Ces blocs diffèrent par les chaînes propres à la commande (motif de détection, libellé de bannière, échantillon de test) ; les corps communs sont déjà dans cmd/families.rs et archetypes, et les fichiers identiques délèguent (delegates_to!)"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "9cec5f1643e911fb"
+rule = "clone"
+file = "crates/tokenade-core/src/search/rank.rs:19"
+reason = "deux formules de fusion différentes, toutes deux réserves déclarées en #[cfg(test)] : `rank_rrf` accumule Σ 1/(60+rang) dans un tuple (score, ordre, hit) alors que `rank_searxng` compte les moteurs et Σ 1/rang dans un tuple (n, score, ordre, hit) ; seul le regroupement par URL canonique se ressemble, et ces copies sont gardées exprès pour rester comparables"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f60cb7da0a0934c9"
+rule = "clone"
+file = "crates/tokenade-core/src/dns.rs:409"
+reason = "contrat de module compacteur : chaque format (dns, searchout) expose son propre `compact_with_savings` qui enveloppe SON `compact`, précédé de l'idiome de 4 lignes qui repasse les lignes non reconnues dans `auto::compact_remainder` ; les corps de `compact` sont propres à chaque format"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "249d1407ec111502"
+rule = "clone"
+file = "crates/tokenade-core/src/dns.rs:410"
+reason = "contrat de module compacteur : `compact_with_savings` de dns et de vmstat enveloppent chacun leur propre `compact`, et le bloc commun se limite à l'appel `auto::compact_remainder` sur les lignes non reconnues suivi de l'en-tête du module de tests ; la logique de compactage diffère entièrement"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "0689c937c4465821"
+rule = "clone"
+file = "crates/tokenade-core/src/dns.rs:413"
+reason = "contrat de module compacteur : dns et strace exposent chacun un `compact_with_savings` sur leur propre `compact` ; seul le passage final des lignes non reconnues (pour strace, la sortie du programme tracé) à `auto::compact_remainder` est identique"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b3040ee875d700d9"
+rule = "clone"
+file = "crates/tokenade-core/src/strace.rs:287"
+reason = "contrat de module compacteur : strace et vmstat terminent chacun par `auto::compact_remainder` sur leurs lignes non reconnues puis exposent `compact_with_savings` autour de leur propre `compact` ; le reste des deux modules (analyse des appels système vs colonnes vmstat) n'a rien en commun"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3785caf494b266c2"
+rule = "clone"
+file = "crates/tokenade-core/src/web_fetch.rs:155"
+reason = "deux clients HTTP distincts : `web_fetch` lit une `reqwest::Response`, `web_impersonate` une `wreq::Response` derrière la feature `impersonate`, sans trait commun pour `chunk()` ; la boucle de lecture plafonnée se ressemble mais les types et les sorties (ReqOutcome::Empty vs None) diffèrent"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6c9be2524c0f5164"
+rule = "clone"
+file = "crates/tk-agents/src/lib.rs:25"
+reason = "façade de crate imposée : tk-agents et tk-formats ré-exportent chacun les mêmes modules de tk-base et tk-fold pour que `crate::<module>` reste valide dans leurs fichiers ; c'est une liste de `pub use`, pas du code exécutable qu'un helper pourrait remplacer"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "2b614b1c9b5704af"
+rule = "clone"
+file = "crates/tk-formats/src/bibtex.rs:88"
+reason = "formats différents : bibtex retire les commentaires `%` et RAMÈNE l'indentation à 4 espaces, alors que `code_strip::strip_line_language` préserve l'indentation octet par octet, garde les directives (`# syntax=`) et coupe les commentaires en fin de ligne ; la doc de `strip_line_language` exclut nommément bibtex pour cette raison"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6bf2d24f186d986f"
+rule = "clone"
+file = "crates/tk-formats/src/bibtex.rs:88"
+reason = "le bloc de dockerfile.rs est `reference_compact`, un oracle de test dans `mod tests` qui garde volontairement l'ancienne boucle pour vérifier la délégation ligne à ligne ; et bibtex diffère (commentaires `%`, indentation ramenée à 4 espaces)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "185fe7feb4279e0a"
+rule = "clone"
+file = "crates/tokenade-core/src/bazel.rs:104"
+reason = "détecteurs propres à chaque format : bazel ignore les commentaires `#`, coupe le premier jeton à `(` et tient pour distinctif un nom de règle contenant `_`, alors que proto ignore `//` et `/*`, coupe à `;`, `=` ou `{` et applique sa liste de mots-clés propres à proto avec l'exception des affectations ; seule l'ossature (80 premières lignes, rejet XML/HTML) est commune"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5b0bc010fd507b02"
+rule = "clone"
+file = "crates/tokenade-core/src/bazel.rs:106"
+reason = "détecteurs propres à chaque format : hcl ne compte pas de jetons distinctifs, ignore `#` ET `//`, coupe le premier jeton à l'espace et exige que la ligne se termine sur l'accolade du bloc, alors que bazel coupe à `(` et exige un nom de règle avec `_` ; seule l'ossature de balayage est commune"
+by = "agent"
+date = "2026-12-18"

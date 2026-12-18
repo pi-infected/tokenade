@@ -209,20 +209,7 @@ pub(crate) fn stage_read_pending(
         return false;
     }
     // Opportunistic GC — the dir only ever holds in-flight entries.
-    if let Ok(entries) = std::fs::read_dir(&dir) {
-        for e in entries.flatten() {
-            let stale = e
-                .metadata()
-                .ok()
-                .and_then(|m| m.modified().ok())
-                .and_then(|t| t.elapsed().ok())
-                .map(|d| d.as_secs() > READ_PENDING_TTL_SECS)
-                .unwrap_or(false);
-            if stale {
-                let _ = std::fs::remove_file(e.path());
-            }
-        }
-    }
+    tokenade_core::platform::remove_entries_older_than(&dir, READ_PENDING_TTL_SECS);
     let ts = tokenade_core::platform::now_unix_secs();
     let record = serde_json::json!({
         "file_path": file_path,

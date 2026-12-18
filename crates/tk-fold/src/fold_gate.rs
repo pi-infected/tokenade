@@ -176,7 +176,24 @@ pub(crate) fn indented_code_run_end(
     list_run: usize,
     blank_run: usize,
 ) -> Option<usize> {
-    if list_run != 0 || blank_run == 0 || i >= lines.len() || !is_indented_code_line(lines[i]) {
+    if list_run != 0 || blank_run == 0 {
+        return None;
+    }
+    indented_run(lines, i, is_indented_code_line).map(|(end, _)| end)
+}
+
+/// Walk an indented code run opening at `lines[i]`, where `is_code` says
+/// which lines belong to it: blank lines stay in the run only when the next
+/// non-blank line is code. Returns `(exclusive_end, body_line_count)`, or
+/// `None` when `lines[i]` is not code. Callers differ only in `is_code`.
+/// Replaces 2 copies (`indented_code_run_end` here and
+/// `tk_formats::markdown::shapes::indented_code_at`).
+pub fn indented_run(
+    lines: &[&str],
+    i: usize,
+    is_code: impl Fn(&str) -> bool,
+) -> Option<(usize, usize)> {
+    if i >= lines.len() || !is_code(lines[i]) {
         return None;
     }
     let mut j = i;
@@ -187,14 +204,14 @@ pub(crate) fn indented_code_run_end(
             let continues = lines[j + 1..]
                 .iter()
                 .find(|x| !x.trim().is_empty())
-                .is_some_and(|n| is_indented_code_line(n));
+                .is_some_and(|n| is_code(n));
             if continues {
                 j += 1;
                 continue;
             }
             break;
         }
-        if !is_indented_code_line(l) {
+        if !is_code(l) {
             break;
         }
         body += 1;
@@ -203,7 +220,7 @@ pub(crate) fn indented_code_run_end(
     if body == 0 {
         None
     } else {
-        Some(j)
+        Some((j, body))
     }
 }
 

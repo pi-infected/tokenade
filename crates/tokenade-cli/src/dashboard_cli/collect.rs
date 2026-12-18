@@ -183,10 +183,7 @@ pub(super) fn collect_dashboard_data(
             // #731 — attribution is label-shaped and best-effort: the Read
             // pretool writes an absolute path rather than "Read:…", so the
             // op-prefix fallback is what carries those rows.
-            let source = v["source"].as_str().unwrap_or("");
-            let label_raw = v["label"].as_str().unwrap_or("");
-            let op_raw = v["op"].as_str().unwrap_or("");
-            if let Some(tool) = attribute_agent_tool(source, label_raw, op_raw) {
+            if let Some(tool) = attribute_agent_tool_of_row(v) {
                 *tokenade_after_by_tool.entry(tool.to_string()).or_insert(0) +=
                     v["after"].as_u64().unwrap_or(0);
             }

@@ -433,6 +433,25 @@ fn gunzip(bytes: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// The size of a POSIX tar entry from its 512-byte header (bytes 124..136).
+/// Replaces 2 copies (`read_tar_entries` here and the updater's
+/// `read_single_tar_entry`).
+///
+/// Tar's size field is 12 bytes of null/space-padded octal. Both
+/// GNU and BSD tar emit either "00000000005\0" or "  00000005  ".
+/// Strip BOTH \0 and ASCII whitespace from either end before
+/// parsing — `.trim()` alone leaves trailing nulls, and earlier
+/// trim_end_matches('\0') alone left trailing spaces.
+pub(crate) fn tar_entry_size(hdr: &[u8]) -> Result<u64, String> {
+    let size_field =
+        std::str::from_utf8(&hdr[124..124 + 12]).map_err(|_| "tar size field not utf-8")?;
+    let cleaned = size_field.trim_matches(|c: char| c == '\0' || c.is_ascii_whitespace());
+    if cleaned.is_empty() {
+        return Ok(0);
+    }
+    u64::from_str_radix(cleaned, 8).map_err(|e| format!("tar size parse: {e}"))
+}
+
 /// Minimal POSIX tar reader returning `(name, bytes)` for every regular
 /// file entry. Unlike the updater's single-entry reader, the model tarball
 /// carries three files, so we collect them all and match by name. Handles
@@ -455,14 +474,7 @@ fn read_tar_entries(raw: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
         let basename = name.rsplit('/').next().unwrap_or(&name).to_string();
 
         // Size: bytes 124..136, NUL/space-padded octal.
-        let size_field =
-            std::str::from_utf8(&hdr[124..124 + 12]).map_err(|_| "tar size field not utf-8")?;
-        let cleaned = size_field.trim_matches(|c: char| c == '\0' || c.is_ascii_whitespace());
-        let size = if cleaned.is_empty() {
-            0
-        } else {
-            u64::from_str_radix(cleaned, 8).map_err(|e| format!("tar size parse: {e}"))?
-        };
+        let size = tar_entry_size(hdr)?;
 
         let typeflag = hdr[156];
         let data_start = off + BLOCK;

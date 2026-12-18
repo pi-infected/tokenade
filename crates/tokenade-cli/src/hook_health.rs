@@ -669,30 +669,39 @@ pub(super) fn extract_debug_log_from_settings(content: &str) -> Option<String> {
     {
         return Some(p.to_string());
     }
-    for groups in v.get("hooks")?.as_object()?.values() {
-        let Some(arr) = groups.as_array() else {
+    for h in settings_hook_entries(&v) {
+        let Some(cmd) = h.get("command").and_then(|c| c.as_str()) else {
             continue;
         };
-        for g in arr {
-            let Some(hs) = g.get("hooks").and_then(|h| h.as_array()) else {
-                continue;
-            };
-            for h in hs {
-                let tagged = h
-                    .get("_tag")
-                    .and_then(|t| t.as_str())
-                    .map(|t| t.starts_with("tokenade"))
-                    .unwrap_or(false);
-                let Some(cmd) = h.get("command").and_then(|c| c.as_str()) else {
-                    continue;
-                };
-                if tagged && cmd.contains("TOKENADE_DEBUG_LOG=") {
-                    return extract_debug_log_from_hook_command(cmd);
-                }
-            }
+        if hook_is_tokenade_tagged(h) && cmd.contains("TOKENADE_DEBUG_LOG=") {
+            return extract_debug_log_from_hook_command(cmd);
         }
     }
     None
+}
+
+/// Every hook entry of a Claude-format `settings.json`
+/// (`hooks.<event>[].hooks[]`), skipping malformed levels. Replaces 2 copies
+/// of the walk (here and the `hook-integrity` health check).
+pub(crate) fn settings_hook_entries(
+    v: &serde_json::Value,
+) -> impl Iterator<Item = &serde_json::Value> {
+    v.get("hooks")
+        .and_then(|h| h.as_object())
+        .into_iter()
+        .flat_map(|hooks| hooks.values())
+        .filter_map(|groups| groups.as_array())
+        .flatten()
+        .filter_map(|g| g.get("hooks").and_then(|h| h.as_array()))
+        .flatten()
+}
+
+/// Whether a hook entry carries tokenade's `_tag`.
+pub(crate) fn hook_is_tokenade_tagged(h: &serde_json::Value) -> bool {
+    h.get("_tag")
+        .and_then(|t| t.as_str())
+        .map(|t| t.starts_with("tokenade"))
+        .unwrap_or(false)
 }
 
 /// Inverse of `build_hook_command` for the debug-log component.

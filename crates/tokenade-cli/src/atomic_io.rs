@@ -115,14 +115,5 @@ pub(crate) fn write_json_atomic(path: &std::path::Path, body: &str) -> std::io::
     // owner-only file made world-readable as a side effect of a save.
     // `paths::write_atomic` in tokenade-core already carried this rule and the
     // reasoning verbatim; this writer and `mcp_wrap::write_locked` did not.
-    if let Ok(meta) = std::fs::metadata(path) {
-        let _ = std::fs::set_permissions(&tmp, meta.permissions());
-    }
-    match std::fs::rename(&tmp, path) {
-        Ok(()) => Ok(()),
-        Err(e) => {
-            let _ = std::fs::remove_file(&tmp);
-            Err(e)
-        }
-    }
+    tokenade_core::platform::commit_tmp(&tmp, path, true)
 }

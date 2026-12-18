@@ -57,19 +57,6 @@ pub(super) fn is_env_assignment(tok: &str) -> bool {
     false
 }
 
-#[cfg(unix)]
-pub(super) fn path_is_executable(p: &std::path::Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(p)
-        .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-        .unwrap_or(false)
-}
-
-#[cfg(not(unix))]
-pub(super) fn path_is_executable(p: &std::path::Path) -> bool {
-    p.is_file()
-}
-
 /// Resolve `name` the way the shell would when it decides `command not
 /// found`: an explicit path (contains a separator) is resolvable iff the
 /// file exists and is executable; a bare name is searched on `$PATH`.
@@ -77,7 +64,7 @@ pub(super) fn path_is_executable(p: &std::path::Path) -> bool {
 /// `wrap_route` has no cross-crate coupling.
 pub(crate) fn command_on_path(name: &str) -> bool {
     if name.contains('/') || (cfg!(windows) && name.contains('\\')) {
-        return path_is_executable(std::path::Path::new(name));
+        return tokenade_core::platform::is_executable_file(std::path::Path::new(name));
     }
     let Some(path_var) = std::env::var_os("PATH") else {
         return false;
@@ -86,7 +73,7 @@ pub(crate) fn command_on_path(name: &str) -> bool {
         if dir.as_os_str().is_empty() {
             continue;
         }
-        if path_is_executable(&dir.join(name)) {
+        if tokenade_core::platform::is_executable_file(&dir.join(name)) {
             return true;
         }
         #[cfg(windows)]
@@ -106,7 +93,7 @@ pub(crate) fn command_on_path(name: &str) -> bool {
                 if ext.is_empty() {
                     continue;
                 }
-                if path_is_executable(&dir.join(format!("{name}.{ext}"))) {
+                if tokenade_core::platform::is_executable_file(&dir.join(format!("{name}.{ext}"))) {
                     return true;
                 }
             }

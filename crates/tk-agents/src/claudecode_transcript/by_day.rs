@@ -139,32 +139,45 @@ pub fn tool_tokens_by_day(
                 if !r.ts.is_char_boundary(10) {
                     continue;
                 }
-                for u in &r.tool_uses {
-                    if !u.id.is_empty() {
-                        tool_id_to_name.insert(u.id.clone(), u.name.clone());
-                    }
-                }
-                for res in &r.tool_results {
-                    if res.tokens == 0 {
-                        continue;
-                    }
-                    let tool = if res.use_id.is_empty() {
-                        "unknown".to_string()
-                    } else {
-                        tool_id_to_name
-                            .get(&res.use_id)
-                            .cloned()
-                            .unwrap_or_else(|| "unknown".to_string())
-                    };
-                    *out.entry(r.ts[..10].to_string())
-                        .or_default()
-                        .entry(tool)
-                        .or_insert(0) += res.tokens;
-                }
+                add_tool_result_tokens(r, &mut tool_id_to_name, &mut out);
             }
         }
     });
     out
+}
+
+/// Book one transcript row's `tool_result` tokens under its day (`ts[..10]`,
+/// which the caller has checked is a char boundary) and the tool that
+/// produced them, learning tool names from the row's `tool_use`s first
+/// (`unknown` when the id is missing or unseen). Replaces 2 copies
+/// (`tool_tokens_by_day` and the main transcript aggregation).
+pub(crate) fn add_tool_result_tokens(
+    r: &crate::transcript_cache::Row,
+    tool_id_to_name: &mut HashMap<String, String>,
+    out: &mut crate::agent_transcripts::ToolTokensByDay,
+) {
+    for u in &r.tool_uses {
+        if !u.id.is_empty() {
+            tool_id_to_name.insert(u.id.clone(), u.name.clone());
+        }
+    }
+    for res in &r.tool_results {
+        if res.tokens == 0 {
+            continue;
+        }
+        let tool = if res.use_id.is_empty() {
+            "unknown".to_string()
+        } else {
+            tool_id_to_name
+                .get(&res.use_id)
+                .cloned()
+                .unwrap_or_else(|| "unknown".to_string())
+        };
+        *out.entry(r.ts[..10].to_string())
+            .or_default()
+            .entry(tool)
+            .or_insert(0) += res.tokens;
+    }
 }
 
 /// Fold one session's already-extracted rows into `by_cwd`.

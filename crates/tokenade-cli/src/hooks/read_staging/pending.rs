@@ -167,13 +167,7 @@ pub(crate) fn stage_read_temp_file(
     // in-flight views the agent is about to read.
     if let Ok(entries) = std::fs::read_dir(&dir) {
         for e in entries.flatten() {
-            let stale = e
-                .metadata()
-                .ok()
-                .and_then(|m| m.modified().ok())
-                .and_then(|t| t.elapsed().ok())
-                .map(|d| d.as_secs() > READ_PENDING_TTL_SECS)
-                .unwrap_or(false);
+            let stale = tokenade_core::platform::entry_older_than(&e, READ_PENDING_TTL_SECS);
             // Counter files (write-generation, loop-guard, batch streaks)
             // are session state, not staged payloads — GC'ing them reset
             // the loop guard in any session with a >10-min think gap.
@@ -182,13 +176,7 @@ pub(crate) fn stage_read_temp_file(
             // Counters get the longer horizon rather than immunity — see
             // `COUNTER_TTL_SECS` for what immunity cost.
             let is_counter = is_counter_file(&name);
-            let very_stale = e
-                .metadata()
-                .ok()
-                .and_then(|m| m.modified().ok())
-                .and_then(|t| t.elapsed().ok())
-                .map(|d| d.as_secs() > COUNTER_TTL_SECS)
-                .unwrap_or(false);
+            let very_stale = tokenade_core::platform::entry_older_than(&e, COUNTER_TTL_SECS);
             if (stale && !is_counter) || (is_counter && very_stale) {
                 let _ = std::fs::remove_file(e.path());
             }

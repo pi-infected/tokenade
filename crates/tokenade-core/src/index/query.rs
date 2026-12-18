@@ -124,36 +124,11 @@ impl Index {
             .count()
     }
 
+    /// [`find_ranked_in`](Self::find_ranked_in) with no centrality: the
+    /// plain tier / file-class / name-length / file ordering. Replaces a
+    /// second copy of the match-and-rank body.
     pub fn find_in(&self, query: &str, limit: usize, scope: &[String]) -> (Vec<&Symbol>, usize) {
-        let q = query.to_lowercase();
-        // #3 — match on the symbol name OR its decorators/bases, so an
-        // agent can ask `tokenade query app.route` / `query Serialize`
-        // and land on every handler / every `derive(Serialize)` type
-        // without re-reading files. Name hits still outrank
-        // annotation-only hits via `match_rank`.
-        let mut hits: Vec<&Symbol> = self
-            .symbols
-            .iter()
-            .filter(|s| Self::match_rank(s, &q).is_some() && Self::in_scope(s, scope))
-            .collect();
-        // Tier first (name-exact → name-substring → annotation-only),
-        // then by file class (source outranks docs/test/generated at equal
-        // relevance — the real source rises above its tests/fixtures),
-        // then by name length (closer match), then file.
-        hits.sort_by(|a, b| {
-            let ar = Self::match_rank(a, &q).unwrap_or(u8::MAX);
-            let br = Self::match_rank(b, &q).unwrap_or(u8::MAX);
-            ar.cmp(&br)
-                .then(
-                    crate::ranking::classify_file(&a.file)
-                        .cmp(&crate::ranking::classify_file(&b.file)),
-                )
-                .then(a.name.len().cmp(&b.name.len()))
-                .then(a.file.cmp(&b.file))
-        });
-        let total = hits.len();
-        hits.truncate(limit);
-        (hits, total)
+        self.find_ranked_in(query, limit, &std::collections::HashMap::new(), scope)
     }
 
     /// PageRank centrality per symbol name over this index's call graph.
@@ -206,11 +181,21 @@ impl Index {
         scope: &[String],
     ) -> (Vec<&Symbol>, usize) {
         let q = query.to_lowercase();
+        // #3 — match on the symbol name OR its decorators/bases, so an
+        // agent can ask `tokenade query app.route` / `query Serialize`
+        // and land on every handler / every `derive(Serialize)` type
+        // without re-reading files. Name hits still outrank
+        // annotation-only hits via `match_rank`.
         let mut hits: Vec<&Symbol> = self
             .symbols
             .iter()
             .filter(|s| Self::match_rank(s, &q).is_some() && Self::in_scope(s, scope))
             .collect();
+        // Tier first (name-exact → name-substring → annotation-only),
+        // then centrality, then by file class (source outranks
+        // docs/test/generated at equal relevance — the real source rises
+        // above its tests/fixtures), then by name length (closer match),
+        // then file.
         hits.sort_by(|a, b| {
             let ar = Self::match_rank(a, &q).unwrap_or(u8::MAX);
             let br = Self::match_rank(b, &q).unwrap_or(u8::MAX);

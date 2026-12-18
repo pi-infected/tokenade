@@ -104,12 +104,7 @@ pub(crate) fn handle_cursor_pretool(
     // re-run answers from cache instead of re-executing (same 4-guard
     // stack — see hooks/replay.rs).
     let rewritten = {
-        let session = crate::hooks::session_id_of(parsed).unwrap_or("nosess");
-        let skey: String = session
-            .chars()
-            .filter(|c| c.is_ascii_alphanumeric())
-            .take(40)
-            .collect();
+        let skey = crate::hooks::session_key_of(parsed);
         let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
         let exe = std::env::current_exe()
             .ok()

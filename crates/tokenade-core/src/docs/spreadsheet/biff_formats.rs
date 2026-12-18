@@ -13,13 +13,7 @@ use super::columns::{classify_format, NumFormat};
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
 
-fn u16_at(b: &[u8], o: usize) -> Option<usize> {
-    Some(u16::from_le_bytes(b.get(o..o + 2)?.try_into().ok()?) as usize)
-}
-
-fn u32_at(b: &[u8], o: usize) -> Option<usize> {
-    Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?) as usize)
-}
+use crate::docs::{u16_at, u32_at};
 
 /// The records starting at `at`: (type, body), up to EOF (0x000A).
 fn records(stream: &[u8], mut at: usize) -> impl Iterator<Item = (usize, &[u8])> {

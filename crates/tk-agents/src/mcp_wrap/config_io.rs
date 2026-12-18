@@ -188,6 +188,15 @@ pub(super) fn split_bom(content: &str) -> (&'static str, &str) {
     }
 }
 
+/// Serialise `root` as pretty JSON and [`write_locked`] it to `path`; the
+/// error says which step failed (`serialise: …` / `write: …`). Serialising
+/// first means a failure there never touches the file. Replaces 3 copies
+/// (`purge` self-entry removal, `sweep` wrap and unwrap).
+pub(super) fn write_pretty_locked(path: &Path, root: &serde_json::Value) -> Result<(), String> {
+    let pretty = serde_json::to_string_pretty(root).map_err(|e| format!("serialise: {e}"))?;
+    write_locked(path, &pretty).map_err(|e| format!("write: {e}"))
+}
+
 /// Write `content` to `path` under an exclusive file lock. Prevents
 /// torn writes between `tokenade install` and a `tokenade-mcp`
 /// session rescanning at the same time.

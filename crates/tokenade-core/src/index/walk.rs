@@ -254,3 +254,40 @@ pub fn parent_dir(file: &str) -> &str {
         _ => ".",
     }
 }
+
+/// Files of `by_file` (file → symbol count) ranked densest first, with
+/// framework-canonical files boosted, plus how many of them to show (10 when
+/// no framework was detected, 30 otherwise).
+///
+/// Boost framework-canonical files so they float into the top regardless
+/// of raw symbol count — entry-point files (e.g. Next `app/page.tsx`)
+/// often have few symbols but matter most to an agent. We give a
+/// *floor* (additive) plus a multiplier so even a single-symbol
+/// canonical beats a 30-symbol test helper file.
+///
+/// Replaces 2 copies (the text `structure_map` and the CLI's `map --json`).
+pub fn rank_files_canonical_first<'a>(
+    fw: crate::framework::Framework,
+    by_file: &'a std::collections::BTreeMap<&'a str, usize>,
+) -> (Vec<(&'a &'a str, f64)>, usize) {
+    let canon = fw.canonical_paths();
+    let mut scored: Vec<(&&str, f64)> = by_file
+        .iter()
+        .map(|(f, n)| {
+            let is_canon = canon.iter().any(|p| f.contains(p));
+            let score = if is_canon {
+                (*n as f64) * 5.0 + 50.0
+            } else {
+                *n as f64
+            };
+            (f, score)
+        })
+        .collect();
+    scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    let keep = if fw == crate::framework::Framework::Unknown {
+        10
+    } else {
+        30
+    };
+    (scored, keep)
+}

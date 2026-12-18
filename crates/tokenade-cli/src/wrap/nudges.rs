@@ -354,20 +354,7 @@ pub(crate) fn emit_uncovered_compactor_nudge(
     let _ = std::fs::create_dir_all(&dir);
     // Opportunistic GC: drop counter/marker files past the window so the dir
     // can't grow without bound over months of varied commands.
-    if let Ok(entries) = std::fs::read_dir(&dir) {
-        for e in entries.flatten() {
-            let stale = e
-                .metadata()
-                .ok()
-                .and_then(|m| m.modified().ok())
-                .and_then(|t| t.elapsed().ok())
-                .map(|d| d.as_secs() > TTL_SECS)
-                .unwrap_or(false);
-            if stale {
-                let _ = std::fs::remove_file(e.path());
-            }
-        }
-    }
+    tokenade_core::platform::remove_entries_older_than(&dir, TTL_SECS);
     let count_path = dir.join(format!("{safe}.count"));
     let nudged_path = dir.join(format!("{safe}.nudged"));
     let fresh = |p: &std::path::Path| {

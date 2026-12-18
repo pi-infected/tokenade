@@ -64,74 +64,33 @@ pub(crate) fn uninstall_path_shim(
     home: Option<&Path>,
     dry_run: bool,
 ) -> Vec<(PathBuf, ProxyStrip)> {
-    let home = match home
+    let Some(home) = home
         .map(PathBuf::from)
         .or_else(tokenade_core::platform::home_dir)
-    {
-        Some(h) => h,
-        None => return vec![],
+    else {
+        return vec![];
     };
-    let rc_files: &[&str] = &[
-        ".profile",
-        ".bashrc",
-        ".bash_profile",
-        ".zshenv",
-        ".zshrc",
-        ".config/fish/config.fish",
-        ".config/powershell/Microsoft.PowerShell_profile.ps1",
-        "Documents/PowerShell/Microsoft.PowerShell_profile.ps1",
-        "Documents/WindowsPowerShell/Microsoft.PowerShell_profile.ps1",
-    ];
-    let mut results = Vec::new();
-    for rel in rc_files {
-        let path = home.join(rel);
-        if !path.exists() {
-            continue;
-        }
-        let original = match fs::read_to_string(&path) {
-            Ok(s) => s,
-            Err(e) => {
-                results.push((path, ProxyStrip::Failed(e.to_string())));
-                continue;
-            }
-        };
-        let mut kept: Vec<&str> = Vec::new();
-        let mut removed = 0usize;
-        for l in original.lines() {
-            if shim_path_line_is_tokenade(l) {
-                removed += 1;
-                if kept.last().is_some_and(|k| k.trim().is_empty()) {
-                    kept.pop();
+    let mut results = super::uninstall::strip_rc_files(
+        &home,
+        super::uninstall::POSIX_AND_PWSH_RC_FILES.iter(),
+        dry_run,
+        |original| {
+            let mut kept: Vec<&str> = Vec::new();
+            let mut removed = 0usize;
+            for l in original.lines() {
+                if shim_path_line_is_tokenade(l) {
                     removed += 1;
+                    if kept.last().is_some_and(|k| k.trim().is_empty()) {
+                        kept.pop();
+                        removed += 1;
+                    }
+                } else {
+                    kept.push(l);
                 }
-            } else {
-                kept.push(l);
             }
-        }
-        let mut updated = kept.join("\n");
-        if original.ends_with('\n') && !updated.is_empty() {
-            updated.push('\n');
-        }
-        // Runs BEFORE the `removed == 0` bail so an rc file already emptied by
-        // an older release (≤0.9.4) still gets repaired — it has no tokenade
-        // line left to strip, only the broken shell of a guard.
-        let (updated, orphaned) = super::uninstall::drop_emptied_guards(&updated);
-        removed += orphaned;
-        if removed == 0 {
-            continue;
-        }
-        if dry_run {
-            results.push((path, ProxyStrip::WouldStrip(removed)));
-            continue;
-        }
-        // Atomic + backup, to match the installer: an interrupted truncating
-        // write is itself a "shell no longer starts" bug.
-        crate::backup_file(&path);
-        match crate::write_text_atomic(&path, &updated) {
-            Ok(()) => results.push((path, ProxyStrip::Stripped(removed))),
-            Err(e) => results.push((path, ProxyStrip::Failed(e.to_string()))),
-        }
-    }
+            (kept.join("\n"), removed)
+        },
+    );
     let dir = shim_dir(&home);
     if dir.exists() {
         if dry_run {
@@ -232,7 +191,7 @@ pub(crate) fn resolve_outside_shim(
             continue;
         }
         let candidate = dir.join(cmd);
-        if is_executable_file(&candidate) {
+        if tokenade_core::platform::is_executable_file(&candidate) {
             return Some(candidate);
         }
         // Windows carries the extension in PATHEXT; a shim victim there is
@@ -240,27 +199,12 @@ pub(crate) fn resolve_outside_shim(
         #[cfg(windows)]
         for ext in ["exe", "cmd", "bat", "com"] {
             let candidate = dir.join(format!("{cmd}.{ext}"));
-            if is_executable_file(&candidate) {
+            if tokenade_core::platform::is_executable_file(&candidate) {
                 return Some(candidate);
             }
         }
     }
     None
-}
-
-fn is_executable_file(path: &Path) -> bool {
-    let Ok(meta) = fs::metadata(path) else {
-        return false;
-    };
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        meta.is_file() && meta.permissions().mode() & 0o111 != 0
-    }
-    #[cfg(not(unix))]
-    {
-        meta.is_file()
-    }
 }
 
 /// Run the wrapped command once, after the dismantler has been through, and

@@ -320,15 +320,7 @@ pub(crate) fn should_fire(streak: u32, pending: u32, nudge_at: u32, every: u32) 
 /// API call. Tail-reads at most 256 KB of the transcript. `None` on any
 /// miss — callers fall back to unquantified wording.
 pub(crate) fn current_context_tokens(parsed: &serde_json::Value) -> Option<u64> {
-    let path = parsed.get("transcript_path").and_then(|s| s.as_str())?;
-    let mut f = std::fs::File::open(path).ok()?;
-    use std::io::{Read as _, Seek as _};
-    let len = f.metadata().ok()?.len();
-    let start = len.saturating_sub(256 * 1024);
-    f.seek(std::io::SeekFrom::Start(start)).ok()?;
-    let mut buf = Vec::with_capacity((len - start) as usize);
-    f.read_to_end(&mut buf).ok()?;
-    let s = String::from_utf8_lossy(&buf);
+    let s = transcript_tail(parsed)?;
     for line in s.lines().rev() {
         if !line.contains("cache_read_input_tokens") {
             continue;
@@ -349,9 +341,10 @@ pub(crate) fn current_context_tokens(parsed: &serde_json::Value) -> Option<u64> 
     None
 }
 
-/// The session's model, read from the SAME transcript tail as
-/// [`current_context_tokens`] — a single file pass for both.
-pub(crate) fn current_model(parsed: &serde_json::Value) -> Option<String> {
+/// The last 256 KB of the event's `transcript_path`, lossily decoded;
+/// `None` when the path is missing or unreadable. Replaces 2 copies
+/// (`current_context_tokens`, `current_model`).
+fn transcript_tail(parsed: &serde_json::Value) -> Option<String> {
     let path = parsed.get("transcript_path").and_then(|s| s.as_str())?;
     let mut f = std::fs::File::open(path).ok()?;
     use std::io::{Read as _, Seek as _};
@@ -360,7 +353,13 @@ pub(crate) fn current_model(parsed: &serde_json::Value) -> Option<String> {
     f.seek(std::io::SeekFrom::Start(start)).ok()?;
     let mut buf = Vec::with_capacity((len - start) as usize);
     f.read_to_end(&mut buf).ok()?;
-    let s = String::from_utf8_lossy(&buf);
+    Some(String::from_utf8_lossy(&buf).into_owned())
+}
+
+/// The session's model, read from the SAME transcript tail as
+/// [`current_context_tokens`] — a single file pass for both.
+pub(crate) fn current_model(parsed: &serde_json::Value) -> Option<String> {
+    let s = transcript_tail(parsed)?;
     for line in s.lines().rev() {
         let Ok(ev) = serde_json::from_str::<serde_json::Value>(line) else {
             continue;

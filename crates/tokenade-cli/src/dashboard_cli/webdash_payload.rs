@@ -134,10 +134,7 @@ fn scan_measured(content: &str, rollup_content: &str) -> MeasuredScan {
         // so the page's "outside tokenade" section can subtract genuine
         // tokenade activity from the transcript-scraped totals.
         {
-            let source = v["source"].as_str().unwrap_or("");
-            let label_raw = v["label"].as_str().unwrap_or("");
-            let op_raw = v["op"].as_str().unwrap_or("");
-            if let Some(tool) = attribute_agent_tool(source, label_raw, op_raw) {
+            if let Some(tool) = attribute_agent_tool_of_row(&v) {
                 *tokenade_after_by_tool.entry(tool.to_string()).or_insert(0) += a;
                 *tokenade_after_by_day_by_tool
                     .entry(utc_date_from_ts(ts))
@@ -626,6 +623,17 @@ fn payload_saved_tokens(payload: &serde_json::Value) -> u64 {
             })
             .sum()
     })
+}
+
+/// [`attribute_agent_tool`] on a ledger row's `source`, `label` and `op`
+/// fields (missing ones read as empty). Replaces 2 copies (the dashboard
+/// collector and the web-dashboard payload).
+pub(crate) fn attribute_agent_tool_of_row(v: &serde_json::Value) -> Option<&'static str> {
+    attribute_agent_tool(
+        v["source"].as_str().unwrap_or(""),
+        v["label"].as_str().unwrap_or(""),
+        v["op"].as_str().unwrap_or(""),
+    )
 }
 
 /// #684/#731 — given a gain.jsonl row's `source`, `label`, and `op`,

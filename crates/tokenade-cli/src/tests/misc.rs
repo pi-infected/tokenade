@@ -734,6 +734,16 @@ fn every_spawn_either_hides_its_console_or_is_listed_as_wanting_one() {
             "configured 29 lines below, past this scanner's window",
         ),
         ("updater.rs", "args[0]", "cfg(target_os = \"macos\") only"),
+        (
+            "bypass.rs",
+            "Command::new(sh)",
+            "`wrap::bypass::raw_command` only builds it; both callers set the console right after (`configure_no_window`, conditional on no terminal for `raw`)",
+        ),
+        (
+            "bypass.rs",
+            "Command::new(&rest[0])",
+            "`wrap::bypass::raw_command` only builds it; both callers set the console right after (`configure_no_window`, conditional on no terminal for `raw`)",
+        ),
     ];
 
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))

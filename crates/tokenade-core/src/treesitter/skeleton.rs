@@ -29,21 +29,8 @@ pub fn skeleton_spans_and_test_bodies(
     let lang = (spec.language)();
     let mut parser = Parser::new();
     parser.set_language(&lang).ok()?;
-    let deadline = std::time::Instant::now()
-        + std::time::Duration::from_micros(parse_timeout_micros(source.len()));
-    let mut on_progress = |_state: &tree_sitter::ParseState| {
-        if std::time::Instant::now() > deadline {
-            ControlFlow::Break(())
-        } else {
-            ControlFlow::Continue(())
-        }
-    };
-    let options = ParseOptions::new().progress_callback(&mut on_progress);
+    let tree = parse_with_deadline(&mut parser, source)?;
     let src_bytes = source.as_bytes();
-    let mut feed = |offset: usize, _pt: tree_sitter::Point| -> &[u8] {
-        src_bytes.get(offset..).unwrap_or(&[])
-    };
-    let tree = parser.parse_with_options(&mut feed, None, Some(options))?;
     let mut spans: Vec<(usize, usize)> = Vec::new();
     collect_skeleton_spans(tree.root_node(), src_bytes, spec, &mut spans, 0);
     spans.sort_unstable();

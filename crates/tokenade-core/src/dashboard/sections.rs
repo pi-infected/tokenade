@@ -35,14 +35,27 @@ pub(super) fn render_top_compactors(
         return;
     }
     render_section_heading(s, "TOP COMPACTORS", p);
-    let max_saved = d
-        .top_compactors
+    render_saved_bars(s, p, &d.top_compactors, 8, 22);
+}
+
+/// One bar row per `(label, before, after, count)` entry, at most `limit`
+/// rows, the bar scaled to the largest saving across ALL rows and the label
+/// cut and padded to `label_w` chars, then a blank line. Replaces 2 copies
+/// (TOP COMPACTORS and BY LAYER).
+fn render_saved_bars(
+    s: &mut String,
+    p: &Pal<'_>,
+    rows: &[(String, u64, u64, u64)],
+    limit: usize,
+    label_w: usize,
+) {
+    let max_saved = rows
         .iter()
         .map(|(_, b, a, _)| b.saturating_sub(*a))
         .max()
         .unwrap_or(1)
         .max(1);
-    for (op, b, a, n) in d.top_compactors.iter().take(8) {
+    for (label, b, a, n) in rows.iter().take(limit) {
         let saved = b.saturating_sub(*a);
         let pct = if *b > 0 {
             100.0 * saved as f64 / *b as f64
@@ -61,9 +74,9 @@ pub(super) fn render_top_compactors(
         );
         let _ = writeln!(
             s,
-            "   {}{:<22}{}  {}  {}{:>7}{}  saved {}{:>7}{}  {}{:>5.1}%{}",
+            "   {}{:<label_w$}{}  {}  {}{:>7}{}  saved {}{:>7}{}  {}{:>5.1}%{}",
             p.cyan(),
-            op.chars().take(22).collect::<String>(),
+            label.chars().take(label_w).collect::<String>(),
             p.rst(),
             bar,
             p.dim(),
@@ -89,49 +102,7 @@ pub(super) fn render_by_layer(s: &mut String, d: &DashboardData, _theme: &Theme,
         return;
     }
     render_section_heading(s, "BY LAYER", p);
-    let max_saved = d
-        .by_layer
-        .iter()
-        .map(|(_, b, a, _)| b.saturating_sub(*a))
-        .max()
-        .unwrap_or(1)
-        .max(1);
-    for (layer, b, a, n) in d.by_layer.iter() {
-        let saved = b.saturating_sub(*a);
-        let pct = if *b > 0 {
-            100.0 * saved as f64 / *b as f64
-        } else {
-            0.0
-        };
-        let bar_w = ((30.0 * saved as f64) / max_saved as f64).round() as usize;
-        let bar_w = bar_w.clamp(1, 30);
-        let bar = format!(
-            "{}{}{}{}{}",
-            p.green(),
-            "█".repeat(bar_w),
-            p.fade(),
-            "░".repeat(30 - bar_w),
-            p.rst()
-        );
-        let _ = writeln!(
-            s,
-            "   {}{:<14}{}  {}  {}{:>7}{}  saved {}{:>7}{}  {}{:>5.1}%{}",
-            p.cyan(),
-            layer.chars().take(14).collect::<String>(),
-            p.rst(),
-            bar,
-            p.dim(),
-            format!("{n}×"),
-            p.rst(),
-            p.green(),
-            human_tokens(saved),
-            p.rst(),
-            p.yellow(),
-            pct,
-            p.rst()
-        );
-    }
-    let _ = writeln!(s);
+    render_saved_bars(s, p, &d.by_layer, usize::MAX, 14);
 }
 
 /// #498 — render a dedicated section for wrapped MCPs (third-party

@@ -290,20 +290,17 @@ fn extract_from_script_hosts(source: &str) -> Option<(Vec<Symbol>, Vec<String>, 
     Some((symbols, imports, calls))
 }
 
-pub fn extract_full(source: &str, ext: &str) -> Option<(Vec<Symbol>, Vec<String>, Vec<Call>)> {
-    if SCRIPT_HOSTS.contains(&ext) {
-        return extract_from_script_hosts(source);
-    }
-    let spec = lang_for_ext(ext)?;
-    let lang = (spec.language)();
-    let mut parser = Parser::new();
-    parser.set_language(&lang).ok()?;
-    // tree-sitter 0.25+ retired `set_timeout_micros`; the new
-    // cancellation API is a progress callback the runtime calls
-    // periodically. We close over a deadline and bail out when the
-    // wall clock crosses it. A `None` return from `parse_with_options`
-    // means we tripped the timeout; the caller falls back to the
-    // regex extractor (which has its own backtracking bounds).
+/// Parse `source` with a wall-clock budget sized to its length
+/// ([`parse_timeout_micros`]); `None` when the budget ran out (or the parse
+/// failed). Replaces 2 copies (`extract_full`, `skeleton`).
+///
+/// tree-sitter 0.25+ retired `set_timeout_micros`; the new
+/// cancellation API is a progress callback the runtime calls
+/// periodically. We close over a deadline and bail out when the
+/// wall clock crosses it. A `None` return from `parse_with_options`
+/// means we tripped the timeout; the caller falls back to the
+/// regex extractor (which has its own backtracking bounds).
+pub(crate) fn parse_with_deadline(parser: &mut Parser, source: &str) -> Option<tree_sitter::Tree> {
     let deadline = std::time::Instant::now()
         + std::time::Duration::from_micros(parse_timeout_micros(source.len()));
     let mut on_progress = |_state: &tree_sitter::ParseState| {
@@ -318,7 +315,19 @@ pub fn extract_full(source: &str, ext: &str) -> Option<(Vec<Symbol>, Vec<String>
     let mut feed = |offset: usize, _pt: tree_sitter::Point| -> &[u8] {
         src_bytes.get(offset..).unwrap_or(&[])
     };
-    let tree = parser.parse_with_options(&mut feed, None, Some(options))?;
+    parser.parse_with_options(&mut feed, None, Some(options))
+}
+
+pub fn extract_full(source: &str, ext: &str) -> Option<(Vec<Symbol>, Vec<String>, Vec<Call>)> {
+    if SCRIPT_HOSTS.contains(&ext) {
+        return extract_from_script_hosts(source);
+    }
+    let spec = lang_for_ext(ext)?;
+    let lang = (spec.language)();
+    let mut parser = Parser::new();
+    parser.set_language(&lang).ok()?;
+    let tree = parse_with_deadline(&mut parser, source)?;
+    let src_bytes = source.as_bytes();
     let mut symbols: Vec<Symbol> = Vec::new();
     let mut imports: Vec<String> = Vec::new();
     let mut calls: Vec<Call> = Vec::new();

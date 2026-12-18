@@ -111,15 +111,8 @@ pub(super) fn remove_self_entry_one_config_inner(path: &Path, dry_run: bool) -> 
     if !removed || dry_run {
         return report;
     }
-    let pretty = match serde_json::to_string_pretty(&root) {
-        Ok(p) => p,
-        Err(e) => {
-            report.error = Some(format!("serialise: {e}"));
-            return report;
-        }
-    };
-    if let Err(e) = write_locked(path, &pretty) {
-        report.error = Some(format!("write: {e}"));
+    if let Err(e) = write_pretty_locked(path, &root) {
+        report.error = Some(e);
     }
     report
 }

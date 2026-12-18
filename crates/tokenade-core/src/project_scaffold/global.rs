@@ -254,16 +254,7 @@ pub(crate) fn strip_old_claude_md_fence(path: &Path) -> bool {
         Some(end_at) if end_at >= start => end_at + OLD_CLAUDE_FENCE_END.len(),
         _ => start + OLD_CLAUDE_FENCE_START.len(),
     };
-    let prefix = existing[..start].trim_end();
-    let suffix = existing[end..].trim_start_matches('\n');
-    let mut out = String::with_capacity(prefix.len() + suffix.len() + 2);
-    out.push_str(prefix);
-    if !prefix.is_empty() && !suffix.is_empty() {
-        out.push_str("\n\n");
-    } else if !prefix.is_empty() {
-        out.push('\n');
-    }
-    out.push_str(suffix);
+    let out = splice_out(&existing, start, end);
     if out.trim().is_empty() {
         return remove_with_sidecar(path);
     }
@@ -484,14 +475,26 @@ fn strip_marked_block(path: &Path) -> bool {
     crate::paths::write_atomic(path, &out).is_ok()
 }
 
-/// The file without our marked block; `None` if it does not carry one.
-fn without_marked_block(existing: &str) -> Option<String> {
+/// The file without our marked block; `None` if it does not carry one (or
+/// its end marker comes before its start marker).
+pub(super) fn without_marked_block(existing: &str) -> Option<String> {
     let start = existing.find(SCAFFOLD_MARKER)?;
     let end_at = existing.find(SCAFFOLD_END_MARKER)?;
     if end_at < start {
         return None;
     }
-    let end = end_at + SCAFFOLD_END_MARKER.len();
+    Some(splice_out(
+        existing,
+        start,
+        end_at + SCAFFOLD_END_MARKER.len(),
+    ))
+}
+
+/// `existing` with `start..end` cut out, the text on either side rejoined by
+/// one blank line (or nothing, when a side is empty). Replaces 3 copies
+/// (`retract`, `global::without_marked_block`,
+/// `global::strip_old_claude_md_fence`).
+pub(super) fn splice_out(existing: &str, start: usize, end: usize) -> String {
     let prefix = existing[..start].trim_end();
     let suffix = existing[end..].trim_start_matches('\n');
     let mut out = String::with_capacity(prefix.len() + suffix.len() + 2);
@@ -502,7 +505,7 @@ fn without_marked_block(existing: &str) -> Option<String> {
         out.push('\n');
     }
     out.push_str(suffix);
-    Some(out)
+    out
 }
 
 /// What [`retract_global_rules`] would touch, without writing anything: path,

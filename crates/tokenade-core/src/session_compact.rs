@@ -697,27 +697,7 @@ pub fn scan_masked(transcript: &str) -> CompactStats {
         let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
             continue;
         };
-        let Some(content) = v.pointer("/message/content").and_then(|c| c.as_array()) else {
-            continue;
-        };
-        for block in content {
-            if block.get("type").and_then(|t| t.as_str()) != Some("tool_result") {
-                continue;
-            }
-            match block.get("content") {
-                Some(serde_json::Value::String(s)) => accum_masked(s, &mut st),
-                Some(serde_json::Value::Array(items)) => {
-                    for it in items {
-                        if it.get("type").and_then(|t| t.as_str()) == Some("text") {
-                            if let Some(s) = it.get("text").and_then(|x| x.as_str()) {
-                                accum_masked(s, &mut st);
-                            }
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
+        for_each_tool_result_text(&v, |s| accum_masked(s, &mut st));
     }
     st
 }
@@ -740,29 +720,36 @@ pub fn foldable_tokens(transcript: &str) -> usize {
         if v.get("type").and_then(|t| t.as_str()) != Some("user") {
             continue;
         }
-        let Some(content) = v.pointer("/message/content").and_then(|c| c.as_array()) else {
+        for_each_tool_result_text(&v, |s| total += foldable_of(s));
+    }
+    total
+}
+
+/// Call `f` on the text of every `tool_result` block of one transcript row:
+/// a string `content`, or each `text` item of an array `content`. Replaces 2
+/// copies (`scan_masked`, `foldable_tokens`).
+fn for_each_tool_result_text(v: &serde_json::Value, mut f: impl FnMut(&str)) {
+    let Some(content) = v.pointer("/message/content").and_then(|c| c.as_array()) else {
+        return;
+    };
+    for block in content {
+        if block.get("type").and_then(|t| t.as_str()) != Some("tool_result") {
             continue;
-        };
-        for block in content {
-            if block.get("type").and_then(|t| t.as_str()) != Some("tool_result") {
-                continue;
-            }
-            match block.get("content") {
-                Some(serde_json::Value::String(s)) => total += foldable_of(s),
-                Some(serde_json::Value::Array(items)) => {
-                    for it in items {
-                        if it.get("type").and_then(|t| t.as_str()) == Some("text") {
-                            if let Some(s) = it.get("text").and_then(|x| x.as_str()) {
-                                total += foldable_of(s);
-                            }
+        }
+        match block.get("content") {
+            Some(serde_json::Value::String(s)) => f(s),
+            Some(serde_json::Value::Array(items)) => {
+                for it in items {
+                    if it.get("type").and_then(|t| t.as_str()) == Some("text") {
+                        if let Some(s) = it.get("text").and_then(|x| x.as_str()) {
+                            f(s);
                         }
                     }
                 }
-                _ => {}
             }
+            _ => {}
         }
     }
-    total
 }
 
 /// Tokens of `s` if it's an unmasked block over threshold, else 0.

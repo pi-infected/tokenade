@@ -27,6 +27,19 @@
 //! Each entry path that doesn't exist is gracefully skipped — a malformed or
 //! foreign-layout file degrades to "no text extracted" rather than a panic.
 
+/// Little-endian `u16` at byte offset `o` of `b`, widened to `usize`;
+/// `None` past the end. The binary Office readers (Word 97, PowerPoint 97,
+/// BIFF) all index their structures this way. Replaces 6 copies.
+fn u16_at(b: &[u8], o: usize) -> Option<usize> {
+    Some(u16::from_le_bytes(b.get(o..o + 2)?.try_into().ok()?) as usize)
+}
+
+/// Little-endian `u32` at byte offset `o` of `b`, as `usize`; `None` past
+/// the end. See [`u16_at`].
+fn u32_at(b: &[u8], o: usize) -> Option<usize> {
+    Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?) as usize)
+}
+
 mod epub;
 mod fb2;
 mod fields;

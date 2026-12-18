@@ -125,24 +125,7 @@ pub(crate) fn cmd_map(rest: &[String]) -> i32 {
         // Same framework-canonical boost the text path applies so
         // CI and humans see the same "top files" ordering.
         let canon = fw.canonical_paths();
-        let mut scored: Vec<(&&str, f64)> = by_file
-            .iter()
-            .map(|(f, n)| {
-                let is_canon = canon.iter().any(|p| f.contains(p));
-                let score = if is_canon {
-                    (*n as f64) * 5.0 + 50.0
-                } else {
-                    *n as f64
-                };
-                (f, score)
-            })
-            .collect();
-        scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-        let keep = if fw == framework::Framework::Unknown {
-            10
-        } else {
-            30
-        };
+        let (mut scored, keep) = tokenade_core::index::rank_files_canonical_first(fw, &by_file);
         scored.truncate(keep);
         let top_files: Vec<serde_json::Value> = scored
             .iter()

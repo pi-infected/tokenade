@@ -98,13 +98,7 @@ pub fn write_file_600(path: &std::path::Path, contents: &[u8]) -> std::io::Resul
     #[cfg(unix)]
     {
         use std::io::Write;
-        use std::os::unix::fs::OpenOptionsExt;
-        let mut f = std::fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(path)?;
+        let mut f = open_truncate_600(path)?;
         f.write_all(contents)?;
         Ok(())
     }
@@ -112,6 +106,20 @@ pub fn write_file_600(path: &std::path::Path, contents: &[u8]) -> std::io::Resul
     {
         std::fs::write(path, contents)
     }
+}
+
+/// Open `path` for writing, truncating it, and create it at mode 0600 when
+/// it does not exist (the mode applies at creation only). Replaces 2 copies
+/// (`write_file_600` and `housekeeping::write_private`).
+#[cfg(unix)]
+pub(crate) fn open_truncate_600(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)
 }
 
 /// Atomic 0600 write: create a temp file at 0600, fill it, then rename it
@@ -131,19 +139,42 @@ pub fn write_file_600(path: &std::path::Path, contents: &[u8]) -> std::io::Resul
 /// Mode is carried over from the destination when it exists, so a file the
 /// user tightened further is not widened back to 0600 by a save.
 pub fn write_atomic_600(path: &std::path::Path, contents: &[u8]) -> std::io::Result<()> {
+    let tmp = unique_tmp_sibling(path);
+    write_file_600(&tmp, contents)?;
+    commit_tmp(&tmp, path, cfg!(unix))
+}
+
+/// A temp path next to `path` that no other process or thread will pick:
+/// `.<name>.<pid>.<seq>.tmp`. A shared fixed name (`<path>.tmp`) lets two
+/// writers fill one temp file and rename a half-written one into place.
+/// Replaces 2 copies (`write_atomic_600` and `paths::write_atomic_bytes`).
+pub fn unique_tmp_sibling(path: &std::path::Path) -> std::path::PathBuf {
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let stem = path.file_name().and_then(|s| s.to_str()).unwrap_or("state");
-    let tmp = path.with_file_name(format!(".{stem}.{}.{n}.tmp", std::process::id()));
-    write_file_600(&tmp, contents)?;
-    #[cfg(unix)]
-    if let Ok(meta) = std::fs::metadata(path) {
-        let _ = std::fs::set_permissions(&tmp, meta.permissions());
+    path.with_file_name(format!(".{stem}.{}.{n}.tmp", std::process::id()))
+}
+
+/// Rename a fully written `tmp` over `path`, removing `tmp` when the rename
+/// fails. With `keep_mode`, the destination's current permissions are first
+/// copied onto `tmp` (best-effort), because `rename` would otherwise give the
+/// destination the temp file's umask-derived mode and widen a file the user
+/// tightened. Replaces 3 copies (`write_atomic_600`,
+/// `paths::write_atomic_bytes`, the CLI's `atomic_io::write_json_atomic`).
+pub fn commit_tmp(
+    tmp: &std::path::Path,
+    path: &std::path::Path,
+    keep_mode: bool,
+) -> std::io::Result<()> {
+    if keep_mode {
+        if let Ok(meta) = std::fs::metadata(path) {
+            let _ = std::fs::set_permissions(tmp, meta.permissions());
+        }
     }
-    match std::fs::rename(&tmp, path) {
+    match std::fs::rename(tmp, path) {
         Ok(()) => Ok(()),
         Err(e) => {
-            let _ = std::fs::remove_file(&tmp);
+            let _ = std::fs::remove_file(tmp);
             Err(e)
         }
     }
@@ -207,4 +238,29 @@ pub fn global_claude_md_has_tokenade_block_in(contents: &str) -> bool {
     // Matches the fence in cli/main.rs::GLOBAL_CLAUDE_MD_FENCE_START.
     // Kept as a literal here to avoid a circular dep into the cli crate.
     contents.contains("<!-- tokenade:start -->")
+}
+
+/// Whether a directory entry was last modified more than `secs` seconds
+/// ago; false when its time cannot be read (or lies in the future).
+/// Replaces 4 copies of the metadata chain in the CLI's staging-dir GCs.
+pub fn entry_older_than(e: &std::fs::DirEntry, secs: u64) -> bool {
+    e.metadata()
+        .ok()
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.elapsed().ok())
+        .map(|d| d.as_secs() > secs)
+        .unwrap_or(false)
+}
+
+/// Opportunistic GC: remove every entry of `dir` last modified more than
+/// `secs` seconds ago (best-effort; errors ignored). Replaces 2 copies
+/// (read-pending hints, `wrap` command stats).
+pub fn remove_entries_older_than(dir: &std::path::Path, secs: u64) {
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for e in entries.flatten() {
+            if entry_older_than(&e, secs) {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
 }

@@ -139,29 +139,36 @@ pub fn worth_recording(before: u64, after: u64, op: &str) -> bool {
 /// when the file is missing/unreadable (distinct from `Some(0)`, an
 /// existing-but-empty file). Best-effort: garbled rows are skipped.
 pub(super) fn sum_saved_in_file(path: &std::path::Path) -> Option<u64> {
+    sum_rows_in_file(path, |v| {
+        // Defensive: the MEASURED ledger must never carry estimated rows
+        // (those live in gain_estimated.jsonl and are summed separately by
+        // estimated_summary). If one ever leaked in, counting it here would
+        // double-bill it into the weighted total. Skip it.
+        if v.get("estimated")
+            .and_then(|x| x.as_bool())
+            .unwrap_or(false)
+            || v.get("est").and_then(|x| x.as_bool()).unwrap_or(false)
+        {
+            return 0;
+        }
+        v.get("saved").and_then(|x| x.as_u64()).unwrap_or(0)
+    })
+}
+
+/// Saturating sum of `row_value` over the parseable rows of one JSONL file
+/// (`None`: unreadable). Replaces 2 copies (`sum_saved_in_file`, `sum_realistic_in_file`).
+fn sum_rows_in_file(
+    path: &std::path::Path,
+    row_value: impl Fn(&serde_json::Value) -> u64,
+) -> Option<u64> {
     let body = fs::read_to_string(path).ok()?;
-    let mut total: u64 = 0;
-    for line in body.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        if let Ok(v) = serde_json::from_str::<serde_json::Value>(line) {
-            // Defensive: the MEASURED ledger must never carry estimated rows
-            // (those live in gain_estimated.jsonl and are summed separately by
-            // estimated_summary). If one ever leaked in, counting it here would
-            // double-bill it into the weighted total. Skip it.
-            if v.get("estimated")
-                .and_then(|x| x.as_bool())
-                .unwrap_or(false)
-                || v.get("est").and_then(|x| x.as_bool()).unwrap_or(false)
-            {
-                continue;
-            }
-            total = total.saturating_add(v.get("saved").and_then(|x| x.as_u64()).unwrap_or(0));
-        }
-    }
-    Some(total)
+    Some(
+        body.lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .fold(0u64, |t, v| t.saturating_add(row_value(&v))),
+    )
 }
 
 /// Lifetime gross tokens tokenade has folded — the live ledger PLUS the
@@ -228,18 +235,7 @@ pub(crate) fn realistic_of_row(v: &serde_json::Value) -> u64 {
 }
 
 pub(super) fn sum_realistic_in_file(path: &std::path::Path) -> Option<u64> {
-    let body = fs::read_to_string(path).ok()?;
-    let mut total: u64 = 0;
-    for line in body.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        if let Ok(v) = serde_json::from_str::<serde_json::Value>(line) {
-            total = total.saturating_add(realistic_of_row(&v));
-        }
-    }
-    Some(total)
+    sum_rows_in_file(path, realistic_of_row)
 }
 
 /// Lifetime REALISTIC tokens saved — the [`lifetime_saved`] counterpart that
@@ -586,32 +582,35 @@ pub fn scan_ledger_with(
     mut on_row: impl FnMut(&serde_json::Value, bool),
 ) -> LedgerScan {
     let mut scan = LedgerScan::default();
-    // Credit each distinct event ONCE. `gain` has done this since PO #37 and
-    // the other four surfaces did not, so one ledger produced two answers:
-    // measured 2026-09-02 on a real install, `gain` reported 669 007 667
-    // tokens before and the SIGNED receipt 673 874 356 over the same lifetime
-    // scope — the receipt being the high one, which is the direction that
-    // matters for a figure a user exports to say what tokenade did.
-    //
-    // The key is the event, not the line: a ledger append that lands twice
-    // (a retried hook, a replayed rollup) carries the same timestamp, op and
-    // both token counts. Two genuinely distinct events sharing all four are
-    // collapsed, and that is the conservative trade `gain` already made.
-    let mut credited: std::collections::HashSet<(u64, String, u64, u64, u64)> =
-        std::collections::HashSet::new();
-    for line in content.lines() {
-        let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
-            continue;
-        };
-        if !credited.insert(credit_key(&v)) {
-            continue;
-        }
+    for v in credited_rows(content) {
         let ts = v["ts"].as_u64().unwrap_or(0);
         let in_window = window_cutoff == 0 || (ts > 0 && ts >= window_cutoff);
         on_row(&v, in_window);
         scan_row_windowed(&mut scan, &v, window_cutoff, recent_cutoff);
     }
     scan
+}
+
+/// The parseable rows of one ledger body, each distinct event yielded ONCE
+/// (by [`credit_key`]). Replaces 2 copies (`scan_ledger_with`, CLI `gain`).
+/// Credit each distinct event ONCE. `gain` has done this since PO #37 and
+/// the other four surfaces did not, so one ledger produced two answers:
+/// measured 2026-09-02 on a real install, `gain` reported 669 007 667
+/// tokens before and the SIGNED receipt 673 874 356 over the same lifetime
+/// scope — the receipt being the high one, which is the direction that
+/// matters for a figure a user exports to say what tokenade did.
+///
+/// The key is the event, not the line: a ledger append that lands twice
+/// (a retried hook, a replayed rollup) carries the same timestamp, op and
+/// both token counts. Two genuinely distinct events sharing all four are
+/// collapsed, and that is the conservative trade `gain` already made.
+pub fn credited_rows(content: &str) -> impl Iterator<Item = serde_json::Value> + '_ {
+    let mut credited: std::collections::HashSet<(u64, String, u64, u64, u64)> =
+        std::collections::HashSet::new();
+    content
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter(move |v| credited.insert(credit_key(v)))
 }
 
 /// The net savings figure, from ONE place.

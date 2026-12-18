@@ -556,8 +556,11 @@ fn no_source_builds_the_credit_key_inline() {
             }
         }
     }
+    // Two since `gain::credited_rows` became the one credit-once pass over a
+    // single ledger body (it replaced the copies in `scan_ledger_with` and
+    // the CLI's `gain`); the multi-ledger set in `weigh` is the other.
     assert!(
-        scanned >= 3,
+        scanned >= 2,
         "the sweep found only {scanned} credit sets — it is not reading the sources"
     );
     assert!(

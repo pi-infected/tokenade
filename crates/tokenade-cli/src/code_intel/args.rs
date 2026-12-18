@@ -229,14 +229,11 @@ pub(crate) fn validate_single_positional_with_values(
 /// token and a pointer to `--help`. Two spellings of one refusal, and the half
 /// that helps was on the side fewer commands use.
 fn nearest_flag(token: &str, bools: &[&str], values: &[&str]) -> String {
-    bools
-        .iter()
-        .chain(values.iter())
-        .map(|k| (*k, tokenade_core::text_distance::typo_distance(token, k)))
-        .min_by_key(|(_, d)| *d)
-        .filter(|(_, d)| *d <= 3)
-        .map(|(k, _)| format!(" — did you mean `{k}`?"))
-        .unwrap_or_default()
+    crate::install_cli::did_you_mean(
+        token,
+        bools.iter().chain(values.iter()).copied(),
+        tokenade_core::text_distance::typo_distance,
+    )
 }
 
 pub(crate) fn refuse_all_positionals(

@@ -382,48 +382,32 @@ pub(crate) fn check_hook_integrity(home: &std::path::Path) -> HealthCheckResult 
     };
     let mut bad: Vec<String> = Vec::new();
     let mut examined = 0usize;
-    if let Some(hooks) = v.get("hooks").and_then(|h| h.as_object()) {
-        for (_ev, groups) in hooks {
-            let Some(arr) = groups.as_array() else {
-                continue;
-            };
-            for g in arr {
-                let Some(hs) = g.get("hooks").and_then(|h| h.as_array()) else {
-                    continue;
-                };
-                for h in hs {
-                    let tagged = h
-                        .get("_tag")
-                        .and_then(|t| t.as_str())
-                        .map(|t| t.starts_with("tokenade"))
-                        .unwrap_or(false);
-                    let cmd = h.get("command").and_then(|c| c.as_str()).unwrap_or("");
-                    if !tagged && !cmd.contains("tokenade") {
-                        continue;
-                    }
-                    examined += 1;
-                    // Expected shape: optional `sh -c '…TOKENADE_DEBUG_LOG=… exec <bin> <verb>…'`
-                    // or a bare `<bin-or-tokenade> <verb>`. Anything with
-                    // extra chained shell (;, &&, |, backticks, $() around
-                    // OTHER programs) is drift.
-                    let suspicious = cmd.contains('`')
-                        || cmd.contains("$(")
-                        || cmd.contains("&&")
-                        || cmd.contains('|')
-                        || cmd.matches(';').count() > 0 && !cmd.starts_with("sh -c");
-                    if suspicious {
-                        bad.push(format!(
-                            "suspicious hook command: {}",
-                            &cmd[..cmd.len().min(120)]
-                        ));
-                        continue;
-                    }
-                    // Binary existence is check_stale_binary_paths' job
-                    // (its tokenizer handles the sh -c quoting correctly);
-                    // this check only owns SHAPE drift.
-                }
-            }
+    for h in crate::hook_health::settings_hook_entries(&v) {
+        let tagged = crate::hook_health::hook_is_tokenade_tagged(h);
+        let cmd = h.get("command").and_then(|c| c.as_str()).unwrap_or("");
+        if !tagged && !cmd.contains("tokenade") {
+            continue;
         }
+        examined += 1;
+        // Expected shape: optional `sh -c '…TOKENADE_DEBUG_LOG=… exec <bin> <verb>…'`
+        // or a bare `<bin-or-tokenade> <verb>`. Anything with
+        // extra chained shell (;, &&, |, backticks, $() around
+        // OTHER programs) is drift.
+        let suspicious = cmd.contains('`')
+            || cmd.contains("$(")
+            || cmd.contains("&&")
+            || cmd.contains('|')
+            || cmd.matches(';').count() > 0 && !cmd.starts_with("sh -c");
+        if suspicious {
+            bad.push(format!(
+                "suspicious hook command: {}",
+                &cmd[..cmd.len().min(120)]
+            ));
+            continue;
+        }
+        // Binary existence is check_stale_binary_paths' job
+        // (its tokenizer handles the sh -c quoting correctly);
+        // this check only owns SHAPE drift.
     }
     if examined == 0 {
         nothing_to_check(

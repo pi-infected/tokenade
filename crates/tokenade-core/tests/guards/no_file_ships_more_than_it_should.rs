@@ -68,7 +68,7 @@ const LIMIT: usize = 800;
 const OVERSIZED: &[(&str, usize)] = &[
     // 2.0.0: the one-off `cargo fmt --all` pass pushed these over 800.
     ("tokenade-core/src/command_rewrite/segment.rs", 861),
-    ("tokenade-cli/src/hooks/session_lifecycle/credit.rs", 817),
+    ("tokenade-cli/src/hooks/session_lifecycle/credit.rs", 806),
     ("tokenade-cli/src/llm_proxy/server.rs", 821),
     ("tokenade-cli/src/llm_proxy/wire.rs", 811),
     // Declared at the 1.2.0 ship, without splitting on the eve of a release:
@@ -77,7 +77,7 @@ const OVERSIZED: &[(&str, usize)] = &[
     // `auto_cmd.rs` crossed 800 in small touches. To be split first in the
     // next cycle.
     ("tokenade-core/src/gain/record.rs", 831),
-    ("tokenade-core/src/gain/scan.rs", 842),
+    ("tokenade-core/src/gain/scan.rs", 841),
     ("tokenade-core/src/filter/dispatch.rs", 829),
     ("tokenade-core/src/auto/detectors.rs", 823),
     ("tokenade-cli/src/compactors/auto_cmd.rs", 814),

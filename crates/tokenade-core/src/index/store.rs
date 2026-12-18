@@ -43,33 +43,11 @@ impl Index {
                 let name = entry.file_name().to_string_lossy().to_string();
                 let rel = path.strip_prefix(root).unwrap_or(&path);
                 if path.is_dir() {
-                    // A symlinked directory is not part of the project. git
-                    // records it as a link (mode 120000) and never descends
-                    // it, and this walker already follows git's ignore rules,
-                    // so descending one puts files the project does not
-                    // contain into answers about the project — and costs
-                    // whatever the link points at. MEASURED: a one-file repo
-                    // carrying a link to a sibling tree went from 127 ms to
-                    // 12 857 ms and indexed 1 490 files `git ls-files` does
-                    // not list. `file_type()` is the entry's OWN type (lstat);
-                    // `path.is_dir()` above has already followed the link.
-                    if entry.file_type().map(|t| t.is_symlink()).unwrap_or(false) {
-                        continue;
+                    if let Some(child) =
+                        dir_to_descend(&entry, &path, &name, rel, &gi, &mut visited)
+                    {
+                        stack.push((path, child));
                     }
-                    if should_skip_dir(&name, !gi.is_empty()) {
-                        continue;
-                    }
-                    if gi.matches(rel, &name, true) {
-                        continue;
-                    }
-                    // Symlink-cycle guard: canonicalize, skip if seen.
-                    if let Ok(canon) = fs::canonicalize(&path) {
-                        if !visited.insert(canon) {
-                            continue;
-                        }
-                    }
-                    let child = gi.descend(rel, &path);
-                    stack.push((path, child));
                 } else {
                     // Apply gitignore rule for files too — covers `*.log`
                     // and other file-shaped excludes.
@@ -489,32 +467,11 @@ impl Index {
                 let name = entry.file_name().to_string_lossy().to_string();
                 let rel_path = path.strip_prefix(root).unwrap_or(&path);
                 if path.is_dir() {
-                    // A symlinked directory is not part of the project. git
-                    // records it as a link (mode 120000) and never descends
-                    // it, and this walker already follows git's ignore rules,
-                    // so descending one puts files the project does not
-                    // contain into answers about the project — and costs
-                    // whatever the link points at. MEASURED: a one-file repo
-                    // carrying a link to a sibling tree went from 127 ms to
-                    // 12 857 ms and indexed 1 490 files `git ls-files` does
-                    // not list. `file_type()` is the entry's OWN type (lstat);
-                    // `path.is_dir()` above has already followed the link.
-                    if entry.file_type().map(|t| t.is_symlink()).unwrap_or(false) {
-                        continue;
+                    if let Some(child) =
+                        dir_to_descend(&entry, &path, &name, rel_path, &gi, &mut visited)
+                    {
+                        stack.push((path, child));
                     }
-                    if should_skip_dir(&name, !gi.is_empty()) {
-                        continue;
-                    }
-                    if gi.matches(rel_path, &name, true) {
-                        continue;
-                    }
-                    if let Ok(canon) = fs::canonicalize(&path) {
-                        if !visited.insert(canon) {
-                            continue;
-                        }
-                    }
-                    let child = gi.descend(rel_path, &path);
-                    stack.push((path, child));
                 } else {
                     if gi.matches(rel_path, &name, false) {
                         continue;
@@ -765,4 +722,45 @@ pub fn migrate_local_index(root: &Path) -> Option<String> {
             ".tokenade/index.json (deleted legacy file — will rebuild on next ensure_fresh)".into(),
         )
     }
+}
+
+/// The ignore stack to walk a directory entry with, or `None` when the
+/// walker must not descend it: a symlinked directory, a skipped or
+/// git-ignored one, or one already entered (symlink-cycle guard). Replaces 2
+/// copies (the full-build walker and the incremental one).
+///
+/// A symlinked directory is not part of the project. git
+/// records it as a link (mode 120000) and never descends
+/// it, and this walker already follows git's ignore rules,
+/// so descending one puts files the project does not
+/// contain into answers about the project — and costs
+/// whatever the link points at. MEASURED: a one-file repo
+/// carrying a link to a sibling tree went from 127 ms to
+/// 12 857 ms and indexed 1 490 files `git ls-files` does
+/// not list. `file_type()` is the entry's OWN type (lstat);
+/// `path.is_dir()` above has already followed the link.
+fn dir_to_descend(
+    entry: &fs::DirEntry,
+    path: &Path,
+    name: &str,
+    rel: &Path,
+    gi: &crate::gitignore::IgnoreStack,
+    visited: &mut std::collections::HashSet<std::path::PathBuf>,
+) -> Option<crate::gitignore::IgnoreStack> {
+    if entry.file_type().map(|t| t.is_symlink()).unwrap_or(false) {
+        return None;
+    }
+    if should_skip_dir(name, !gi.is_empty()) {
+        return None;
+    }
+    if gi.matches(rel, name, true) {
+        return None;
+    }
+    // Symlink-cycle guard: canonicalize, skip if seen.
+    if let Ok(canon) = fs::canonicalize(path) {
+        if !visited.insert(canon) {
+            return None;
+        }
+    }
+    Some(gi.descend(rel, path))
 }

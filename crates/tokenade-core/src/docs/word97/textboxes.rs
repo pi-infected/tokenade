@@ -10,9 +10,7 @@
 
 use super::paragraphs::Mark;
 
-fn u32_at(b: &[u8], o: usize) -> Option<usize> {
-    Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?) as usize)
-}
+use crate::docs::u32_at;
 
 /// (anchor CP in the body, box text), in box order.
 pub(super) fn read(spa_plc: &[u8], txbx_plc: &[u8], story: &[char]) -> Vec<(usize, Vec<char>)> {

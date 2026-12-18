@@ -14,7 +14,8 @@ use super::*;
 /// True when the user already passed one of `flags`, bare or as `--flag=value`.
 ///
 /// Was a closure inside `apply_rule`; the per-program rewrites below need it
-/// too, and a closure cannot be shared with them.
+/// too, and a closure cannot be shared with them. Five of those rewrites
+/// still carried their own copy of the closure; they call this now.
 pub(crate) fn already_has(args: &[&str], flags: &[&str]) -> bool {
     args.iter().any(|a| {
         flags
@@ -51,13 +52,7 @@ pub(crate) fn rewrite_git(
 ) -> Option<(Cow<'static, str>, &'static str)> {
     let sub = args.first().copied()?;
     let sub_args = &args[1..];
-    let has = |flags: &[&str]| -> bool {
-        sub_args.iter().any(|a| {
-            flags
-                .iter()
-                .any(|f| a == f || a.starts_with(&format!("{f}=")))
-        })
-    };
+    let has = |flags: &[&str]| already_has(sub_args, flags);
     match sub {
         "status" if !has(&["--porcelain", "-s", "--short", "--long"]) => {
             let mut out = format!("{env_prefix}git status --porcelain=v2 --branch");
@@ -110,13 +105,7 @@ pub(crate) fn rewrite_cargo(
 ) -> Option<(Cow<'static, str>, &'static str)> {
     let sub = args.first().copied()?;
     let sub_args = &args[1..];
-    let has = |flags: &[&str]| -> bool {
-        sub_args.iter().any(|a| {
-            flags
-                .iter()
-                .any(|f| a == f || a.starts_with(&format!("{f}=")))
-        })
-    };
+    let has = |flags: &[&str]| already_has(sub_args, flags);
     match sub {
         "build" | "check" | "clippy" | "test" if !has(&["-q", "--quiet", "-v", "--verbose"]) => {
             let mut out = format!("{env_prefix}cargo {sub} --quiet");
@@ -137,13 +126,7 @@ pub(crate) fn rewrite_kubectl(
 ) -> Option<(Cow<'static, str>, &'static str)> {
     let sub = args.first().copied()?;
     let sub_args = &args[1..];
-    let has = |flags: &[&str]| -> bool {
-        sub_args.iter().any(|a| {
-            flags
-                .iter()
-                .any(|f| a == f || a.starts_with(&format!("{f}=")))
-        })
-    };
+    let has = |flags: &[&str]| already_has(sub_args, flags);
     match sub {
         "get" if !has(&["--no-headers", "-o", "--output", "-w", "--watch"]) => {
             let mut out = format!("{env_prefix}kubectl get");
@@ -165,13 +148,7 @@ pub(crate) fn rewrite_docker(
 ) -> Option<(Cow<'static, str>, &'static str)> {
     let sub = args.first().copied()?;
     let sub_args = &args[1..];
-    let has = |flags: &[&str]| -> bool {
-        sub_args.iter().any(|a| {
-            flags
-                .iter()
-                .any(|f| a == f || a.starts_with(&format!("{f}=")))
-        })
-    };
+    let has = |flags: &[&str]| already_has(sub_args, flags);
     match sub {
         "ps" if !has(&["--format", "-q", "--quiet"]) => {
             let mut out = format!(
@@ -204,13 +181,7 @@ pub(crate) fn rewrite_helm(
 ) -> Option<(Cow<'static, str>, &'static str)> {
     let sub = args.first().copied()?;
     let sub_args = &args[1..];
-    let has = |flags: &[&str]| -> bool {
-        sub_args.iter().any(|a| {
-            flags
-                .iter()
-                .any(|f| a == f || a.starts_with(&format!("{f}=")))
-        })
-    };
+    let has = |flags: &[&str]| already_has(sub_args, flags);
     match sub {
         "list" | "ls" if !has(&["-o", "--output", "--short", "-q"]) => {
             let mut out = format!("{env_prefix}helm {sub}");

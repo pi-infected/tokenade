@@ -207,40 +207,33 @@ pub(crate) fn proxy_inline_block_end(lines: &[&str], start: usize) -> Option<usi
     None
 }
 
-/// Rip out the shell-alias proxy: strip every tokenade shell-proxy line from
-/// each rc file ANY install version may have touched, and delete the generated
-/// `~/.tokenade/shellproxy.*` scripts. Files without proxy lines are left
-/// byte-identical and don't appear in the result.
+/// The rc files every historical tokenade rc block (PATH shim and alias
+/// proxy) may have been written to.
+pub(crate) const POSIX_AND_PWSH_RC_FILES: [&str; 9] = [
+    ".profile",
+    ".bashrc",
+    ".bash_profile",
+    ".zshenv",
+    ".zshrc",
+    ".config/fish/config.fish",
+    ".config/powershell/Microsoft.PowerShell_profile.ps1",
+    "Documents/PowerShell/Microsoft.PowerShell_profile.ps1",
+    "Documents/WindowsPowerShell/Microsoft.PowerShell_profile.ps1",
+];
+
+/// Strip tokenade's lines from each existing rc file under `home`.
 ///
-/// Nothing installs the alias proxy any more (PO decision 2026-07), so this is
-/// a pure migration — it must keep recognising every historical line shape,
-/// including the pre-bootstrap INLINE `__tokenade_proxy` function, or a machine
-/// that never upgrades again keeps a proxy it can't get rid of.
-pub(crate) fn uninstall_shell_proxy(
-    home: Option<&Path>,
+/// `strip` takes a file's text and returns its kept lines joined by `\n` and
+/// how many lines it removed; this helper restores the trailing newline,
+/// repairs emptied guards, then reports (`dry_run`) or backs up and writes
+/// atomically. Replaces 2 copies (`uninstall_shell_proxy` and
+/// `legacy_shim_removal::uninstall_path_shim`).
+pub(crate) fn strip_rc_files<'r>(
+    home: &Path,
+    rc_files: impl IntoIterator<Item = &'r &'r str>,
     dry_run: bool,
+    strip: impl Fn(&str) -> (String, usize),
 ) -> Vec<(PathBuf, ProxyStrip)> {
-    let home = match home
-        .map(PathBuf::from)
-        .or_else(tokenade_core::platform::home_dir)
-    {
-        Some(h) => h,
-        None => return vec![],
-    };
-    let rc_files: &[&str] = &[
-        ".profile",
-        ".bashrc",
-        ".bash_profile",
-        ".zshenv",
-        ".zshrc",
-        ".config/fish/config.fish",
-        ".config/powershell/Microsoft.PowerShell_profile.ps1",
-        "Documents/PowerShell/Microsoft.PowerShell_profile.ps1",
-        "Documents/WindowsPowerShell/Microsoft.PowerShell_profile.ps1",
-        ".config/nushell/config.nu",
-        ".cshrc",
-        ".tcshrc",
-    ];
     let mut results = Vec::new();
     for rel in rc_files {
         let path = home.join(rel);
@@ -254,36 +247,7 @@ pub(crate) fn uninstall_shell_proxy(
                 continue;
             }
         };
-        let lines: Vec<&str> = original.lines().collect();
-        let mut kept: Vec<&str> = Vec::new();
-        let mut removed = 0usize;
-        let mut i = 0;
-        while i < lines.len() {
-            // Eat a legacy inlined function block whole (header + body + close).
-            if let Some(end) = proxy_inline_block_end(&lines, i) {
-                removed += end - i + 1;
-                if kept.last().is_some_and(|k| k.trim().is_empty()) {
-                    kept.pop();
-                    removed += 1;
-                }
-                i = end + 1;
-                continue;
-            }
-            let l = lines[i];
-            if shell_proxy_line_is_tokenade(l) {
-                removed += 1;
-                // The installer prefixes its block with one blank separator
-                // line; eat it too so uninstall restores the file verbatim.
-                if kept.last().is_some_and(|k| k.trim().is_empty()) {
-                    kept.pop();
-                    removed += 1;
-                }
-            } else {
-                kept.push(l);
-            }
-            i += 1;
-        }
-        let mut updated = kept.join("\n");
+        let (mut updated, mut removed) = strip(&original);
         if original.ends_with('\n') && !updated.is_empty() {
             updated.push('\n');
         }
@@ -311,6 +275,66 @@ pub(crate) fn uninstall_shell_proxy(
             Err(e) => results.push((path, ProxyStrip::Failed(e.to_string()))),
         }
     }
+    results
+}
+
+/// Rip out the shell-alias proxy: strip every tokenade shell-proxy line from
+/// each rc file ANY install version may have touched, and delete the generated
+/// `~/.tokenade/shellproxy.*` scripts. Files without proxy lines are left
+/// byte-identical and don't appear in the result.
+///
+/// Nothing installs the alias proxy any more (PO decision 2026-07), so this is
+/// a pure migration — it must keep recognising every historical line shape,
+/// including the pre-bootstrap INLINE `__tokenade_proxy` function, or a machine
+/// that never upgrades again keeps a proxy it can't get rid of.
+pub(crate) fn uninstall_shell_proxy(
+    home: Option<&Path>,
+    dry_run: bool,
+) -> Vec<(PathBuf, ProxyStrip)> {
+    let Some(home) = home
+        .map(PathBuf::from)
+        .or_else(tokenade_core::platform::home_dir)
+    else {
+        return vec![];
+    };
+    let extra_rc = [".config/nushell/config.nu", ".cshrc", ".tcshrc"];
+    let mut results = strip_rc_files(
+        &home,
+        POSIX_AND_PWSH_RC_FILES.iter().chain(extra_rc.iter()),
+        dry_run,
+        |original| {
+            let lines: Vec<&str> = original.lines().collect();
+            let mut kept: Vec<&str> = Vec::new();
+            let mut removed = 0usize;
+            let mut i = 0;
+            while i < lines.len() {
+                // Eat a legacy inlined function block whole (header + body + close).
+                if let Some(end) = proxy_inline_block_end(&lines, i) {
+                    removed += end - i + 1;
+                    if kept.last().is_some_and(|k| k.trim().is_empty()) {
+                        kept.pop();
+                        removed += 1;
+                    }
+                    i = end + 1;
+                    continue;
+                }
+                let l = lines[i];
+                if shell_proxy_line_is_tokenade(l) {
+                    removed += 1;
+                    // The installer prefixes its block with one blank separator
+                    // line; eat it too so uninstall restores the file verbatim.
+                    if kept.last().is_some_and(|k| k.trim().is_empty()) {
+                        kept.pop();
+                        removed += 1;
+                    }
+                } else {
+                    kept.push(l);
+                }
+                i += 1;
+            }
+            (kept.join("\n"), removed)
+        },
+    );
     for rel in [
         ".tokenade/shellproxy.sh",
         ".tokenade/shellproxy.nu",

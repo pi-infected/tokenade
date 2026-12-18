@@ -419,52 +419,12 @@ fn emit_auto_dispatch(all: &[(String, String, String)], out_dir: &str) {
          \x20   match prog {\n",
     );
     for (key, mods) in &by_key {
-        // Escape any inner quotes/backslashes in the dispatch key.
-        let key_esc = key.replace('\\', "\\\\").replace('"', "\\\"");
-        buf.push_str("        \"");
-        buf.push_str(&key_esc);
-        buf.push_str("\" => ");
-        // Chain: first os tries try_compact, the rest with or_else.
-        for (i, (os, m)) in mods.iter().enumerate() {
-            if i == 0 {
-                buf.push_str("crate::cmd::");
-                buf.push_str(os);
-                buf.push_str("::");
-                buf.push_str(m);
-                buf.push_str("::try_compact(text)");
-            } else {
-                buf.push_str("\n            .or_else(|| crate::cmd::");
-                buf.push_str(os);
-                buf.push_str("::");
-                buf.push_str(m);
-                buf.push_str("::try_compact(text))");
-            }
-        }
-        buf.push_str(",\n");
+        push_dispatch_arm(&mut buf, key, mods);
     }
     // Emit auto-generated hyphen alias arms.
     for (alias, orig_key) in &hyphen_aliases {
         if let Some(mods) = by_key.get(orig_key) {
-            let alias_esc = alias.replace('\\', "\\\\").replace('"', "\\\"");
-            buf.push_str("        \"");
-            buf.push_str(&alias_esc);
-            buf.push_str("\" => ");
-            for (i, (os, m)) in mods.iter().enumerate() {
-                if i == 0 {
-                    buf.push_str("crate::cmd::");
-                    buf.push_str(os);
-                    buf.push_str("::");
-                    buf.push_str(m);
-                    buf.push_str("::try_compact(text)");
-                } else {
-                    buf.push_str("\n            .or_else(|| crate::cmd::");
-                    buf.push_str(os);
-                    buf.push_str("::");
-                    buf.push_str(m);
-                    buf.push_str("::try_compact(text))");
-                }
-            }
-            buf.push_str(",\n");
+            push_dispatch_arm(&mut buf, alias, mods);
         }
     }
     buf.push_str("        _ => None,\n    }\n}\n\n");
@@ -534,4 +494,32 @@ fn emit_auto_dispatch(all: &[(String, String, String)], out_dir: &str) {
     fs::write(&out_file, buf).unwrap_or_else(|e| {
         panic!("cannot write {}: {e}", out_file.display());
     });
+}
+
+/// One `dispatch_auto` match arm: `"<key>" => ` then the modules' `try_compact`
+/// chained with `or_else`, first module first. Replaces 2 copies (the
+/// program arms and their hyphen aliases).
+fn push_dispatch_arm(buf: &mut String, key: &str, mods: &[(String, String)]) {
+    // Escape any inner quotes/backslashes in the dispatch key.
+    let key_esc = key.replace('\\', "\\\\").replace('"', "\\\"");
+    buf.push_str("        \"");
+    buf.push_str(&key_esc);
+    buf.push_str("\" => ");
+    // Chain: first os tries try_compact, the rest with or_else.
+    for (i, (os, m)) in mods.iter().enumerate() {
+        if i == 0 {
+            buf.push_str("crate::cmd::");
+            buf.push_str(os);
+            buf.push_str("::");
+            buf.push_str(m);
+            buf.push_str("::try_compact(text)");
+        } else {
+            buf.push_str("\n            .or_else(|| crate::cmd::");
+            buf.push_str(os);
+            buf.push_str("::");
+            buf.push_str(m);
+            buf.push_str("::try_compact(text))");
+        }
+    }
+    buf.push_str(",\n");
 }

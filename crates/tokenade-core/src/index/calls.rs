@@ -82,26 +82,47 @@ impl Index {
         limit: usize,
     ) -> (Vec<&Call>, usize) {
         let vouched = self.vouched_qualifiers();
-        let mut seen: std::collections::HashSet<(&str, &str)> = std::collections::HashSet::new();
-        let mut hits: Vec<&Call> = self
-            .calls
-            .iter()
-            .filter(|c| c.callee_name == name)
-            .filter(|c| self.call_reaches(c, decl_file, &vouched))
-            .filter(|c| seen.insert((c.caller_name.as_str(), c.file.as_str())))
-            .collect();
-        hits.sort_by(|a, b| a.file.cmp(&b.file).then(a.line.cmp(&b.line)));
-        let total = hits.len();
-        hits.truncate(limit);
-        (hits, total)
+        self.callers_where(name, limit, |c| self.call_reaches(c, decl_file, &vouched))
+    }
+
+    /// Line spans of every `mod tests` / `mod test` body, per file. Replaces 2
+    /// copies (the caller-attribution pass here and `structure_map`).
+    pub(super) fn test_module_spans_by_file(
+        &self,
+    ) -> std::collections::HashMap<&str, Vec<(usize, usize)>> {
+        let mut spans_by_file: std::collections::HashMap<&str, Vec<(usize, usize)>> =
+            std::collections::HashMap::new();
+        for s in &self.symbols {
+            if s.kind == "module" && (s.name == "tests" || s.name == "test") && s.end_line > s.line
+            {
+                spans_by_file
+                    .entry(s.file.as_str())
+                    .or_default()
+                    .push((s.line, s.end_line));
+            }
+        }
+        spans_by_file
     }
 
     pub fn callers_with_total(&self, name: &str, limit: usize) -> (Vec<&Call>, usize) {
+        self.callers_where(name, limit, |_| true)
+    }
+
+    /// Calls to `name` that `keep` accepts, one per (caller, file), sorted by
+    /// file then line, cut to `limit`, with the count before the cut.
+    /// Replaces 2 copies (`callers_of_declaration`, `callers_with_total`).
+    fn callers_where(
+        &self,
+        name: &str,
+        limit: usize,
+        keep: impl Fn(&Call) -> bool,
+    ) -> (Vec<&Call>, usize) {
         let mut seen: std::collections::HashSet<(&str, &str)> = std::collections::HashSet::new();
         let mut hits: Vec<&Call> = self
             .calls
             .iter()
             .filter(|c| c.callee_name == name)
+            .filter(|c| keep(c))
             .filter(|c| seen.insert((c.caller_name.as_str(), c.file.as_str())))
             .collect();
         hits.sort_by(|a, b| a.file.cmp(&b.file).then(a.line.cmp(&b.line)));
@@ -336,17 +357,7 @@ impl Index {
         // Spans once for the whole index, not once per candidate: the loop
         // below asks about every symbol that shares a name with this file's,
         // and rebuilding a file's spans inside it is quadratic.
-        let mut spans_by_file: std::collections::HashMap<&str, Vec<(usize, usize)>> =
-            std::collections::HashMap::new();
-        for s in &self.symbols {
-            if s.kind == "module" && (s.name == "tests" || s.name == "test") && s.end_line > s.line
-            {
-                spans_by_file
-                    .entry(s.file.as_str())
-                    .or_default()
-                    .push((s.line, s.end_line));
-            }
-        }
+        let spans_by_file = self.test_module_spans_by_file();
         const NO_SPANS: &[(usize, usize)] = &[];
         let spans_of = |f: &str| -> &[(usize, usize)] {
             spans_by_file

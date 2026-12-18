@@ -8,7 +8,10 @@
 ///
 /// Howard Hinnant's algorithm (`civil_from_days`) lived in TWO
 /// copies: `gain::civil_from_days`, which returns the triple, and
-/// `webdash::utc_date_from_ts`, which returns the string. Two copies of a date
+/// `webdash::utc_date_from_ts`, which returns the string. Three more
+/// (`epoch_to_iso8601_z`, `debug_log::iso_timestamp`,
+/// `brave_captcha::utc_date`, `rate_history::utc_day`, the spreadsheet date
+/// serial) now call it too. Two copies of a date
 /// computation, each with its magic constants to re-check — and one of the two
 /// pulled `redact`, a primitive, up into the dashboard layer.
 ///
@@ -56,18 +59,6 @@ pub fn epoch_to_iso8601_z(secs: u64) -> String {
     let s = secs % 60;
     let m = (secs / 60) % 60;
     let h = (secs / 3600) % 24;
-    let days_since_epoch = (secs / 86400) as i64;
-    // civil_from_days — Hinnant, "chrono-Compatible Low-Level Date
-    // Algorithms" (2013). z is days from civil 0000-03-01.
-    let z = days_since_epoch + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = (z - era * 146_097) as u64;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe as i64 + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = if month <= 2 { y + 1 } else { y };
+    let (year, month, d) = civil_from_days((secs / 86400) as i64);
     format!("{year:04}-{month:02}-{d:02}T{h:02}:{m:02}:{s:02}Z")
 }

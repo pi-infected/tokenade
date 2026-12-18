@@ -52,6 +52,36 @@ pub fn session_estimate_cached(transcript_path: &Path, state_path: &Path) -> (u6
 
 /// [`session_estimate_cached`] with every part, the context term included.
 pub fn session_parts_cached(transcript_path: &Path, state_path: &Path) -> SessionParts {
+    cached_scan(
+        transcript_path,
+        state_path,
+        |st| SessionParts {
+            output: st["out"].as_u64().unwrap_or(0),
+            batching: st["bat"].as_u64().unwrap_or(0),
+            turns_context: st["ctx"].as_u64().unwrap_or(0),
+        },
+        |p, lines| {
+            let d = estimate_parts(lines);
+            p.output = p.output.saturating_add(d.output);
+            p.batching = p.batching.saturating_add(d.batching);
+            p.turns_context = p.turns_context.saturating_add(d.turns_context);
+        },
+        |p, off| serde_json::json!({"off": off, "out": p.output, "bat": p.batching, "ctx": p.turns_context}),
+    )
+}
+
+/// Incremental scan of `transcript_path` with its progress kept in
+/// `state_path`: `load` rebuilds the accumulator from the saved state (or
+/// from `{}` when the transcript shrank below the saved offset), `feed` gets
+/// the complete lines appended since, `save` renders the state to persist.
+/// Replaces 2 copies (`session_parts_cached`, `session_timeline_cached`).
+fn cached_scan<S>(
+    transcript_path: &Path,
+    state_path: &Path,
+    load: impl FnOnce(&serde_json::Value) -> S,
+    feed: impl FnOnce(&mut S, std::str::Lines<'_>),
+    save: impl FnOnce(&S, u64) -> serde_json::Value,
+) -> S {
     let len = std::fs::metadata(transcript_path)
         .map(|m| m.len())
         .unwrap_or(0);
@@ -59,15 +89,13 @@ pub fn session_parts_cached(transcript_path: &Path, state_path: &Path) -> Sessio
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or(serde_json::json!({}));
-    let (mut off, mut out, mut bat, mut ctx) = (
-        st["off"].as_u64().unwrap_or(0),
-        st["out"].as_u64().unwrap_or(0),
-        st["bat"].as_u64().unwrap_or(0),
-        st["ctx"].as_u64().unwrap_or(0),
-    );
-    if off > len {
-        (off, out, bat, ctx) = (0, 0, 0, 0);
-    }
+    let mut off = st["off"].as_u64().unwrap_or(0);
+    let mut acc = if off > len {
+        off = 0;
+        load(&serde_json::json!({}))
+    } else {
+        load(&st)
+    };
     if len > off {
         use std::io::{Read as _, Seek as _};
         if let Ok(mut f) = std::fs::File::open(transcript_path) {
@@ -95,11 +123,7 @@ pub fn session_parts_cached(transcript_path: &Path, state_path: &Path) -> Sessio
                     .rposition(|&b| b == b'\n')
                     .map(|i| i + 1)
                     .unwrap_or(0);
-                let text = String::from_utf8_lossy(&raw[..end]);
-                let d = estimate_parts(text.lines());
-                out = out.saturating_add(d.output);
-                bat = bat.saturating_add(d.batching);
-                ctx = ctx.saturating_add(d.turns_context);
+                feed(&mut acc, String::from_utf8_lossy(&raw[..end]).lines());
                 // Forward progress even if a single line exceeds the cap (no
                 // newline in a full-cap window): skip past it rather than
                 // re-reading the same bytes every turn forever.
@@ -114,15 +138,8 @@ pub fn session_parts_cached(transcript_path: &Path, state_path: &Path) -> Sessio
     if let Some(p) = state_path.parent() {
         let _ = std::fs::create_dir_all(p);
     }
-    let _ = std::fs::write(
-        state_path,
-        serde_json::json!({"off": off, "out": out, "bat": bat, "ctx": ctx}).to_string(),
-    );
-    SessionParts {
-        output: out,
-        batching: bat,
-        turns_context: ctx,
-    }
+    let _ = std::fs::write(state_path, save(&acc, off).to_string());
+    acc
 }
 
 pub fn session_estimate(transcript_path: &Path) -> (u64, u64) {
@@ -586,50 +603,15 @@ fn codex_record(
 /// [`extend_timeline`] over the part of `transcript_path` not read yet, the
 /// read offset and the timeline kept in `state_path`.
 pub fn session_timeline_cached(transcript_path: &Path, state_path: &Path) -> SessionTimeline {
-    let len = std::fs::metadata(transcript_path)
-        .map(|m| m.len())
-        .unwrap_or(0);
-    let st: serde_json::Value = std::fs::read_to_string(state_path)
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or(serde_json::json!({}));
-    let mut off = st["off"].as_u64().unwrap_or(0);
-    let mut last_id = st["last"].as_str().unwrap_or("").to_string();
-    let mut tl: SessionTimeline = serde_json::from_value(st["tl"].clone()).unwrap_or_default();
-    if off > len {
-        (off, last_id, tl) = (0, String::new(), SessionTimeline::default());
-    }
-    if len > off {
-        use std::io::{Read as _, Seek as _};
-        if let Ok(mut f) = std::fs::File::open(transcript_path) {
-            let _ = f.seek(std::io::SeekFrom::Start(off));
-            let to_read = (len - off).min(MAX_SCAN_BYTES_PER_CALL);
-            let mut raw = Vec::new();
-            if f.take(to_read).read_to_end(&mut raw).is_ok() {
-                let end = raw
-                    .iter()
-                    .rposition(|&b| b == b'\n')
-                    .map(|i| i + 1)
-                    .unwrap_or(0);
-                extend_timeline(
-                    &mut tl,
-                    &mut last_id,
-                    String::from_utf8_lossy(&raw[..end]).lines(),
-                );
-                off += if end == 0 && raw.len() as u64 == to_read {
-                    to_read
-                } else {
-                    end as u64
-                };
-            }
-        }
-    }
-    if let Some(p) = state_path.parent() {
-        let _ = std::fs::create_dir_all(p);
-    }
-    let _ = std::fs::write(
+    let (tl, _) = cached_scan(
+        transcript_path,
         state_path,
-        serde_json::json!({"off": off, "last": last_id, "tl": tl}).to_string(),
+        |st| {
+            let tl: SessionTimeline = serde_json::from_value(st["tl"].clone()).unwrap_or_default();
+            (tl, st["last"].as_str().unwrap_or("").to_string())
+        },
+        |(tl, last_id), lines| extend_timeline(tl, last_id, lines),
+        |(tl, last_id), off| serde_json::json!({"off": off, "last": last_id, "tl": tl}),
     );
     tl
 }

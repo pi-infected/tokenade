@@ -327,19 +327,7 @@ pub(crate) fn read_single_tar_entry(raw: &[u8]) -> Result<Vec<u8>, String> {
         if hdr.iter().all(|&b| b == 0) {
             break;
         }
-        // Tar's size field is 12 bytes of null/space-padded octal. Both
-        // GNU and BSD tar emit either "00000000005\0" or "  00000005  ".
-        // Strip BOTH \0 and ASCII whitespace from either end before
-        // parsing — `.trim()` alone leaves trailing nulls, and earlier
-        // trim_end_matches('\0') alone left trailing spaces.
-        let size_field =
-            std::str::from_utf8(&hdr[124..124 + 12]).map_err(|_| "tar size field not utf-8")?;
-        let cleaned = size_field.trim_matches(|c: char| c == '\0' || c.is_ascii_whitespace());
-        let size = if cleaned.is_empty() {
-            0
-        } else {
-            u64::from_str_radix(cleaned, 8).map_err(|e| format!("tar size parse: {e}"))?
-        };
+        let size = crate::model_fetch::tar_entry_size(hdr)?;
         let typeflag = hdr[156];
         // 0 / '0' = regular file.
         if typeflag == 0 || typeflag == b'0' {

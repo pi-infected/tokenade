@@ -103,10 +103,14 @@ pub fn run_auto_background() {
 // Update flow — runs in the background thread.
 // ─────────────────────────────────────────────────────────────────────────
 
-/// Synchronous version of the background check, used by `tokenade upgrade`.
-/// Returns `Ok(Some(version))` when a swap happened, `Ok(None)` if already
-/// up to date, `Err(msg)` on any failure.
-pub fn check_and_swap_now() -> Result<Option<String>, String> {
+/// Fetch the release manifest and its detached signature, verify the
+/// signature, parse it, and check its basics (`validate_manifest_basics`).
+/// Replaces 3 copies (`check_and_swap_now`, `check_only`, `check_and_swap`).
+///
+/// #1023 — `--check` previously skipped the manifest.v check that
+/// both swap paths enforce, so a v=2 future manifest produced a
+/// misleading "update available" then `tokenade upgrade` errored.
+fn fetch_verified_manifest() -> Result<ManifestV1, String> {
     let endpoint = crate::env_compat::update_endpoint();
     let manifest_bytes =
         crate::net::get_body_capped(&format!("{endpoint}/manifest.json"), MANIFEST_MAX_BYTES)?;
@@ -115,13 +119,42 @@ pub fn check_and_swap_now() -> Result<Option<String>, String> {
     let manifest: ManifestV1 =
         serde_json::from_slice(&manifest_bytes).map_err(|e| format!("manifest parse: {e}"))?;
     validate_manifest_basics(&manifest)?;
+    Ok(manifest)
+}
+
+/// Persist the outcome of an update check: now, the version the manifest
+/// named, and the error (if any). Best-effort. Replaces 5 copies.
+fn record_check(seen_version: String, error: Option<String>) {
+    let mut c = load_cache();
+    c.last_check = now_ms();
+    c.last_seen_version = seen_version;
+    c.last_error = error;
+    let _ = save_cache(&c);
+}
+
+/// The tarball's SHA-256 (hex) when it differs, case-insensitively, from
+/// `want`; `None` when it matches. Replaces 2 copies.
+fn sha256_mismatch(tarball: &[u8], want: &str) -> Option<String> {
+    let mut h = Sha256::new();
+    h.update(tarball);
+    let got = hex::encode(h.finalize());
+    (got.to_lowercase() != want.to_lowercase()).then_some(got)
+}
+
+/// Replace the running binary with the one in `tarball`. Replaces 2 copies.
+fn swap_current_exe(tarball: &[u8]) -> Result<(), String> {
+    let exe_path = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
+    extract_and_swap(tarball, &exe_path)
+}
+
+/// Synchronous version of the background check, used by `tokenade upgrade`.
+/// Returns `Ok(Some(version))` when a swap happened, `Ok(None)` if already
+/// up to date, `Err(msg)` on any failure.
+pub fn check_and_swap_now() -> Result<Option<String>, String> {
+    let manifest = fetch_verified_manifest()?;
     let current = env!("CARGO_PKG_VERSION");
     if !semver_gt(&manifest.version, current) {
-        let mut c = load_cache();
-        c.last_check = now_ms();
-        c.last_seen_version = manifest.version;
-        c.last_error = None;
-        let _ = save_cache(&c);
+        record_check(manifest.version, None);
         return Ok(None);
     }
     // #994 — honour the manifest's minSupportedVersion. Refuse the
@@ -143,19 +176,11 @@ pub fn check_and_swap_now() -> Result<Option<String>, String> {
             entry.size
         ));
     }
-    let mut h = Sha256::new();
-    h.update(&tarball);
-    let got = hex::encode(h.finalize());
-    if got.to_lowercase() != entry.sha256.to_lowercase() {
+    if let Some(got) = sha256_mismatch(&tarball, &entry.sha256) {
         return Err(format!("sha256 mismatch: got {got}, want {}", entry.sha256));
     }
-    let exe_path = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
-    extract_and_swap(&tarball, &exe_path)?;
-    let mut c = load_cache();
-    c.last_check = now_ms();
-    c.last_seen_version = manifest.version.clone();
-    c.last_error = None;
-    let _ = save_cache(&c);
+    swap_current_exe(&tarball)?;
+    record_check(manifest.version.clone(), None);
     Ok(Some(manifest.version))
 }
 
@@ -176,17 +201,7 @@ pub struct AvailableUpdate {
 }
 
 pub fn check_only() -> Result<Option<AvailableUpdate>, String> {
-    let endpoint = crate::env_compat::update_endpoint();
-    let manifest_bytes =
-        crate::net::get_body_capped(&format!("{endpoint}/manifest.json"), MANIFEST_MAX_BYTES)?;
-    let sig_bytes = crate::net::get_body_capped(&format!("{endpoint}/manifest.json.sig"), 256)?;
-    crate::signing::verify_detached(&manifest_bytes, &sig_bytes)?;
-    let manifest: ManifestV1 =
-        serde_json::from_slice(&manifest_bytes).map_err(|e| format!("manifest parse: {e}"))?;
-    // #1023 — `--check` previously skipped the manifest.v check that
-    // both swap paths enforce, so a v=2 future manifest produced a
-    // misleading "update available" then `tokenade upgrade` errored.
-    validate_manifest_basics(&manifest)?;
+    let manifest = fetch_verified_manifest()?;
     let current = env!("CARGO_PKG_VERSION");
     if !semver_gt(&manifest.version, current) {
         return Ok(None);
@@ -211,27 +226,12 @@ pub fn check_only() -> Result<Option<AvailableUpdate>, String> {
 }
 
 pub(crate) fn check_and_swap() -> Result<(), String> {
-    let endpoint = crate::env_compat::update_endpoint();
-    let manifest_url = format!("{endpoint}/manifest.json");
-    let sig_url = format!("{endpoint}/manifest.json.sig");
-
-    let manifest_bytes = crate::net::get_body_capped(&manifest_url, MANIFEST_MAX_BYTES)?;
-    let sig_bytes = crate::net::get_body_capped(&sig_url, 256)?;
-
-    crate::signing::verify_detached(&manifest_bytes, &sig_bytes)?;
-
-    let manifest: ManifestV1 =
-        serde_json::from_slice(&manifest_bytes).map_err(|e| format!("manifest parse: {e}"))?;
-    validate_manifest_basics(&manifest)?;
+    let manifest = fetch_verified_manifest()?;
 
     let current = env!("CARGO_PKG_VERSION");
     if !semver_gt(&manifest.version, current) {
         // Up-to-date. Persist success.
-        let mut c = load_cache();
-        c.last_check = now_ms();
-        c.last_seen_version = manifest.version.clone();
-        c.last_error = None;
-        let _ = save_cache(&c);
+        record_check(manifest.version.clone(), None);
         debug_log::log(
             "updater",
             "up_to_date",
@@ -245,11 +245,7 @@ pub(crate) fn check_and_swap() -> Result<(), String> {
     // the actionable message; the background path is silent-by-design
     // (NEVER println), so we log instead.
     if let Some(msg) = min_supported_blocks(&manifest, current) {
-        let mut c = load_cache();
-        c.last_check = now_ms();
-        c.last_seen_version = manifest.version.clone();
-        c.last_error = Some(msg.clone());
-        let _ = save_cache(&c);
+        record_check(manifest.version.clone(), Some(msg.clone()));
         debug_log::log(
             "updater",
             "min_supported_blocked",
@@ -297,24 +293,16 @@ pub(crate) fn check_and_swap() -> Result<(), String> {
             entry.size
         ));
     }
-    let mut h = Sha256::new();
-    h.update(&tarball);
-    let got = hex::encode(h.finalize());
-    if got.to_lowercase() != entry.sha256.to_lowercase() {
+    if let Some(got) = sha256_mismatch(&tarball, &entry.sha256) {
         return Err(format!(
             "sha256 mismatch: got {got}, manifest says {}",
             entry.sha256
         ));
     }
 
-    let exe_path = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
-    extract_and_swap(&tarball, &exe_path)?;
+    swap_current_exe(&tarball)?;
 
-    let mut c = load_cache();
-    c.last_check = now_ms();
-    c.last_seen_version = manifest.version.clone();
-    c.last_error = None;
-    let _ = save_cache(&c);
+    record_check(manifest.version.clone(), None);
     debug_log::log(
         "updater",
         "swapped",

@@ -253,16 +253,21 @@ pub fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
     ca == cb
 }
 
+/// Whether `p` is a regular file the current user could execute: on Unix a
+/// file with any execute bit, elsewhere any existing file (the caller decides
+/// by extension). Replaces 3 copies (PATH lookup here, `wrap::route`, and the
+/// legacy-shim dismantler).
 #[cfg(unix)]
-pub(super) fn is_executable_file(p: &std::path::Path) -> bool {
+pub fn is_executable_file(p: &std::path::Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(p)
         .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
         .unwrap_or(false)
 }
 
+/// See the Unix variant.
 #[cfg(not(unix))]
-pub(super) fn is_executable_file(p: &std::path::Path) -> bool {
+pub fn is_executable_file(p: &std::path::Path) -> bool {
     // Windows has no executable bit; the extension list in
     // `tokenade_exe_names` is what decides, and the caller has already applied
     // it. Anything that exists as a file under one of those names is a
