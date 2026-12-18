@@ -3,7 +3,21 @@
   "app": "tokenade",
   "noop": "CLI --version",
   "inputs": [
-    {"call": "CLI upgrade", "args": "upgrade --{flag}", "actions": ["consent.set"], "ret": "exit"}
+    {
+      "call": "CLI upgrade",
+      "args": "upgrade --{flag}",
+      "actions": [
+        "consent.set"
+      ],
+      "ret": "exit"
+    },
+    {
+      "job": "daily-update",
+      "cli": "upgrade --auto-background",
+      "actions": [
+        "update.apply"
+      ]
+    }
   ],
   "unobserved": {
     "machines.asked": "process",
