@@ -13,10 +13,15 @@ use std::process::Command;
 /// Git Bash, located the way Claude Code locates it: `CLAUDE_CODE_GIT_BASH_PATH`
 /// first, then the `bash.exe` of the Git whose `git.exe` is on PATH, then the
 /// machine-wide and per-user default install directories. `None` off Windows.
+#[cfg(not(windows))]
 pub fn git_bash() -> Option<PathBuf> {
-    if !cfg!(windows) {
-        return None;
-    }
+    None
+}
+
+/// The Windows search behind [`git_bash`], compiled only there: off Windows
+/// it is not code that could run, nor code to measure.
+#[cfg(windows)]
+pub fn git_bash() -> Option<PathBuf> {
     let exists = |p: &PathBuf| p.is_file();
     if let Some(p) = std::env::var_os("CLAUDE_CODE_GIT_BASH_PATH").map(PathBuf::from) {
         if exists(&p) {

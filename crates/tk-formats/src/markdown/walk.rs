@@ -154,20 +154,18 @@ impl<'a> BlockWalk<'a> {
         });
         let self_contained =
             trim.ends_with("/>") || closer.as_deref().is_some_and(|c| trim.contains(c));
-        let mut j = i + 1;
-        if !self_contained {
-            if let Some(c) = closer {
-                while j < lines.len() && !lines[j].contains(&c) {
-                    j += 1;
-                }
-                if j == lines.len() {
-                    // Unclosed block: drop only the opening line rather
-                    // than everything below it.
-                    j = i;
-                }
+        // Only the opening line, unless a closer comes on a later line.
+        let mut j = i;
+        if let Some(c) = closer.filter(|_| !self_contained) {
+            j = i + 1;
+            while j < lines.len() && !lines[j].contains(&c) {
+                j += 1;
             }
-        } else {
-            j = i;
+            if j == lines.len() {
+                // Unclosed block: drop only the opening line rather
+                // than everything below it.
+                j = i;
+            }
         }
         self.i = (j + 1).min(lines.len());
         true
