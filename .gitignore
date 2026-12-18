@@ -58,3 +58,7 @@ crates/tokenade-cli/assets/hermes_plugin/hook-registered
 
 # qcheck: local verdict journal (the global one under ~/.cache/qcheck keeps the same rows)
 .qcheck/
+
+# coverage runs (cargo llvm-cov)
+*.profraw
+*.profdata

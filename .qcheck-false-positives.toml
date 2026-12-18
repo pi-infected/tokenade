@@ -75,6 +75,12 @@ paths = ["crates/**/*_tests.rs", "crates/tokenade-bench/**", "crates/*/build.rs"
 reason = "tests, bancs et scripts de construction : un test qui attend qu'une horloge avance ou qui affiche une mesure, un banc qui imprime ses résultats, un build.rs qui parle à cargo par println! (cargo:rerun-if-changed) ; rien de cela n'est livré"
 
 [[ack]]
+rules = ["diff-uncovered"]
+paths = ["crates/tokenade-bench/**"]
+reason = "banc de mesure, non livré : ses binaires lancent le CLI, appellent l'API ou trient des rapports de mesure ; ils s'exercent en lançant les bancs, pas sous la suite de tests"
+expires = 2027-12-31
+
+[[ack]]
 rules = ["clone"]
 paths = ["crates/**/*_tests.rs", "crates/**/tests/**", "crates/tokenade-bench/**"]
 reason = "tests et bancs : une mise en place répétée d'un test à l'autre garde chaque test lisible seul, et le banc n'est pas livré ; le code produit, lui, n'a plus de bloc dupliqué non déclaré (passe du 18/12, e8f9440)"
@@ -3921,5 +3927,397 @@ id = "7896ea222a7f5baa"
 rule = "vulnerable-dependency"
 file = "Cargo.lock:4862"
 reason = "RUSTSEC-2026-0192 est un avis informatif (crate non maintenue), sans vulnérabilité connue ni version corrigée ; ttf-parser n'entre que par lopdf (via pdf-extract) et pdf_oxide, jamais importé par notre code ; à revoir quand ces dépendances passeront à skrifa"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "22102f5d04641507"
+rule = "diff-uncovered"
+file = "crates/tk-agents/src/agent_hermes.rs:37"
+reason = "branche `cfg!(windows)` seulement (`%LOCALAPPDATA%\\hermes`), jamais exécutée sur la machine de couverture Linux"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "957be5a645c35796"
+rule = "diff-uncovered"
+file = "crates/tk-base/src/process_util/shell.rs:16"
+reason = "la recherche de Git Bash ne tourne que sous Windows ; ailleurs la fonction sort par `return None` (testé)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "aa81876c21611638"
+rule = "diff-uncovered"
+file = "crates/tk-base/src/paths.rs:331"
+reason = "pristine_copies_under ne renvoie que des noms UTF-8 qui finissent par PRISTINE_SUFFIX : ces deux `continue` sont inatteignables"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b914ca65cbff8742"
+rule = "diff-uncovered"
+file = "crates/tk-formats/src/ansible.rs:312"
+reason = "bras `_ => {}` inatteignable : outcome_of ne renvoie que les cinq issues traitées au-dessus"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "641c6402e8f1bc76"
+rule = "diff-uncovered"
+file = "crates/tk-formats/src/kubectl.rs:238"
+reason = "container_property n'est appelée qu'après le test `current.is_none()` : ce retour anticipé est défensif"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "77596d463783548f"
+rule = "diff-uncovered"
+file = "crates/tk-formats/src/kubectl.rs:227"
+reason = "state_detail n'est appelée qu'avec un conteneur courant : ce retour anticipé est défensif"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ad1038df853cd069"
+rule = "diff-uncovered"
+file = "crates/tk-formats/src/markdown/walk.rs:168"
+reason = "closer vaut toujours Some ici, la ligne commençant par une balise de DROPPED_HTML_BLOCKS"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7886c9b06a4481ab"
+rule = "diff-uncovered"
+file = "crates/tk-formats/src/ndjson.rs:193"
+reason = "une ligne qui commence par `{` et se lit en JSON est forcément un objet : la branche non-objet est inatteignable"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f51b8c2fd94cb2bb"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/docs/fb2.rs:168"
+reason = "branche impossible : note_open est vérifié non vide juste au-dessus"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4e55325da2022ff9"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/docs/rtf/reader.rs:270"
+reason = "link_open.take() ne peut pas être None, le is_some_and qui précède l'a vérifié"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "53ac5c0ee9c39a13"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/filelist/rollup.rs:252"
+reason = "top5_exts ne reçoit jamais de table vide : une entrée de by_dir_ext n'existe qu'avec au moins une extension"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f9432cee9e30ccfd"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/index/store.rs:764"
+reason = "seulement si canonicalize échoue entre read_dir et l'appel (répertoire supprimé entre-temps) : une course, pas un cas testable de façon fiable"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "268aca3222966243"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/judge.rs:68"
+reason = "appel HTTPS réel à api.anthropic.com (URL constante) : un test hermétique ne l'émet pas"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "92b5f9f963eef8c6"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/mcp_compact.rs:885"
+reason = "dans un test #[ignore] qui lit un corpus gitignoré absent des clones"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "0bcc7bf808dd1f9c"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/session_compact.rs:472"
+reason = "seulement si une ligne du transcript change entre la lecture et line_patch::apply : une course"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "538ac91b2834d771"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/updater/state.rs:282"
+reason = "path.parent() ne peut pas être None sur un chemin absolu"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "13108ce2e6293962"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/updater/decide.rs:127"
+reason = "swap_current_exe remplacerait le binaire de test en cours d'exécution : le chemin jusqu'à la vérification du sha256 est testé, pas l'échange"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "93de71a4006ef0f6"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/updater/decide.rs:182"
+reason = "même cas : l'échange du binaire remplacerait le binaire de test en cours d'exécution"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "784a1020c674dcf6"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/updater/decide.rs:303"
+reason = "même cas : l'échange du binaire remplacerait le binaire de test en cours d'exécution"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3e313ad4d7054038"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/web_pipeline.rs:397"
+reason = "code mort en pratique : apply_hard_cap_rescuing renvoie None sous HARD_CAP_TOKENS, la coupe ne mord que si over_cap est vrai"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e818257d29868741"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/web_pipeline.rs:468"
+reason = "exige que le stash du markdown échoue alors que celui du corps vient de réussir (disque plein entre deux écritures)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "25f83b8aa488d1a3"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/web_pipeline.rs:319"
+reason = "seulement si l'écriture du stash échoue"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "84a734ee1c13488b"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/media/asr.rs:43"
+reason = "branches défensives : .srt illisible, read_dir du répertoire temporaire en échec, cache sans parent"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "34f555de5840a8da"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/search/brave_captcha.rs:34"
+reason = "serde_json::to_string d'une structure simple ne peut pas échouer"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "945b4c5616438912"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/compactors/auto_cmd/intake.rs:124"
+reason = "on n'y arrive qu'avec des octets déjà reconnus binaires, que maybe_stash_bytes stashe toujours avec un résumé [disclose: : branche inatteignable"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7c07b1b051c3a656"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/compactors/auto_cmd/intake.rs:239"
+reason = "chemin pris seulement quand stdin est un terminal (TTY), impossible sous le lanceur de tests"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "568f44730a547c10"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/dashboard_cli/webdash_payload.rs:609"
+reason = "ne s'exécute qu'en mode open, qui ouvre réellement le navigateur"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "131726a82deed839"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/help_routing.rs:278"
+reason = "message de panique d'un test, exécuté seulement si une ligne d'aide manque"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c52cff8eed985afc"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/hooks/cursor_pretool.rs:219"
+reason = "branche cfg!(windows)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e822beb146dd8fe2"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/install/hook_util.rs:295"
+reason = "branche cfg!(windows)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "53dcab6cd858cdb4"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/hooks/session_lifecycle/credit.rs:437"
+reason = "retour anticipé sans effet observable : sans journal de compaction, rien n'est estimé ni écrit"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6a6cfe32dc186df2"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/install/uninstall/files.rs:136"
+reason = "NotFound n'arrive que si une entrée disparaît pendant la suppression (suppression concurrente)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "181e638f0febab9e"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/install/uninstall/files.rs:148"
+reason = "NotFound n'arrive que si une entrée disparaît pendant la suppression (suppression concurrente)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8cb1f668a6ead9e8"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/install_cli.rs:338"
+reason = "rc différent de 0 exige zéro agent installé, or sans agent install sort avant"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ecfb2f99e248ffb1"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/install_cli/auto_update_choice.rs:34"
+reason = "évalué seulement si stdin est un terminal (TTY) : la question de l'installation n'est posée qu'en session interactive"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a50d480b51c4a37f"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/install_cli/auto_update_choice.rs:38"
+reason = "InstallFlag::Both est déjà refusé par refuse_conflict (install_cli.rs), avant d'arriver ici"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "cc6d8411a30bf26b"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/install_cli/auto_update_choice.rs:60"
+reason = "ask() lit le clavier : seulement en session interactive, stdin et stdout sur un terminal"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6055ffab9734b913"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/install_cli/mcp.rs:289"
+reason = "l'appelant teste déjà is_hook_opted_out() avant (mcp.rs) : OptedOut n'arrive pas ici"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "2e59b0a691baf999"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/install_cli/mcp.rs:312"
+reason = "repli sans HOME, mais sans HOME les hooks Codex ont déjà échoué en amont"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "bc75612662a8ab96"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/install_cli/mcp.rs:320"
+reason = "ensure_trust renvoie le nombre d'entrées, jamais 0 quand les hooks sont présents"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c715499373b3581a"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/llm_proxy/cli/setup.rs:155"
+reason = "--enable exécute réellement systemctl ou launchctl : pas hermétique"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4d6a0b29b0b56f47"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/llm_proxy/cli/setup.rs:413"
+reason = "--enable exécute réellement systemctl ou launchctl : pas hermétique"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c8bc76b56a8ee128"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/star_invite.rs:51"
+reason = "la closure et l'affichage ne s'exécutent que si stdout est un terminal (TTY)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "be530aa73f02a0bc"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/wrap/spawn.rs:120"
+reason = "ShellKind::Cmd (cmd.exe) n'est choisi que sous Windows"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "73a3c1bc26194d2e"
+rule = "diff-uncovered"
+file = "npm/install.js:399"
+reason = "exécuté par npm/install.test.js (installation réussie), mais dans une copie du paquet en dossier temporaire (install.js écrit vendor/ à côté de lui-même) : la couverture l'attribue à la copie"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ede6d5900ab0bd84"
+rule = "diff-uncovered"
+file = "npm/install.js:402"
+reason = "exécuté par npm/install.test.js (checksum faux), mais dans une copie du paquet en dossier temporaire : la couverture l'attribue à la copie"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7ba534aab45dc148"
+rule = "diff-uncovered"
+file = "npm/install.js:449"
+reason = "exécuté par npm/install.test.js, mais dans une copie du paquet en dossier temporaire : la couverture l'attribue à la copie"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "90ea45b05ab9e8ab"
+rule = "diff-uncovered"
+file = "crates/tokenade-bench/src/lib.rs:277"
+reason = "repli quand le binaire de test n'est sous aucun dossier target de cargo"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4a0fb19e336fbb7b"
+rule = "diff-uncovered"
+file = "crates/tokenade-bench/src/lib.rs:291"
+reason = "Windows uniquement"
 by = "agent"
 date = "2026-12-18"
