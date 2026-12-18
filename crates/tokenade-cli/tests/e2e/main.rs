@@ -761,7 +761,10 @@ fn an_install_without_a_terminal_asks_nothing_and_says_how_to_turn_updates_off()
     let (out, err, code) = run_with_env(
         &["install"],
         h.path(),
-        &[("TOKENADE_NO_AUTO_UPDATE", "0"), ("TOKENADE_UPDATE_ENDPOINT", "http://127.0.0.1:9")],
+        &[
+            ("TOKENADE_NO_AUTO_UPDATE", "0"),
+            ("TOKENADE_UPDATE_ENDPOINT", "http://127.0.0.1:9"),
+        ],
     );
     assert_eq!(code, 0, "install failed:\n{out}\n{err}");
     let all = format!("{out}\n{err}");

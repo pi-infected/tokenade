@@ -2,10 +2,11 @@
 use super::*;
 
 /// A PATH holding only `sh`: deterministic interpreter set, and no `bwrap`.
+/// Unix-only, like the tests that call it.
+#[cfg(unix)]
 fn path_with_only_sh(h: &TempHome) -> PathBuf {
     let bin = h.path().join("only-sh");
     std::fs::create_dir_all(&bin).unwrap();
-    #[cfg(unix)]
     std::os::unix::fs::symlink("/bin/sh", bin.join("sh")).unwrap();
     bin
 }
