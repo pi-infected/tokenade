@@ -323,9 +323,7 @@ pub(super) fn member_names(node: Node<'_>, src: &[u8]) -> Vec<String> {
         let k = child.kind();
         if is_ident_kind(k) {
             out.push(text(child, src));
-        } else if k == "," {
-            continue;
-        } else if !out.is_empty() {
+        } else if k != "," && !out.is_empty() {
             break;
         }
     }

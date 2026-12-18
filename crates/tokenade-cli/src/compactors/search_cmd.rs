@@ -131,7 +131,7 @@ pub(crate) fn cmd_search(rest: &[String]) -> i32 {
     // requests still serialise through the per-engine permit in `run_search`.
     if queries.len() > 1 {
         // D13: the agent batched — reset the sequential-call counter.
-        nudge_sequential_web_calls("cli-search", "search", true);
+        reset_sequential_web_calls();
         return cmd_search_batch(&queries, json, answer);
     }
     let query = queries.into_iter().next().unwrap_or_default();
@@ -151,7 +151,7 @@ pub(crate) fn cmd_search(rest: &[String]) -> i32 {
         return 2;
     }
     // D13: a single-query search counts toward the sequential-web-call nudge.
-    nudge_sequential_web_calls("cli-search", "search", false);
+    nudge_sequential_web_calls("cli-search", "search");
     let now = tokenade_core::platform::now_unix_secs();
     // Cross-process-safe rotation + breaker persistence (D12).
     let outcome = tokenade_core::search::run_search(&query, now);

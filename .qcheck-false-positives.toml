@@ -4819,3 +4819,457 @@ file = "crates/tokenade-core/src/bazel.rs:106"
 reason = "détecteurs propres à chaque format : hcl ne compte pas de jetons distinctifs, ignore `#` ET `//`, coupe le premier jeton à l'espace et exige que la ligne se termine sur l'accolade du bloc, alors que bazel coupe à `(` et exige un nom de règle avec `_` ; seule l'ossature de balayage est commune"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "e26d6e36bd7d9bc4"
+rule = "data-clump"
+file = "crates/tokenade-cli/src/install/claude_hooks.rs:26"
+reason = "`dry_run`, `exe` et `home` sont trois entrées indépendantes de l'installation (simulation, binaire, dossier) répétées dans 23 signatures de trois fichiers d'installation ; un type commun toucherait tout l'installateur sans former un concept propre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "289da3763d452038"
+rule = "data-clump"
+file = "crates/tokenade-cli/src/hooks/read_pretool.rs:106"
+reason = "le trio accompagne à chaque signature des paramètres qui diffèrent (`fmt`, `kind`, `hash`, `offset`/`limit`) dans 9 fonctions de cinq fichiers du hook Read ; les regrouper ne serait pas un changement local"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "68860dfb2534a789"
+rule = "data-clump"
+file = "crates/tokenade-cli/src/dashboard_cli/webdash_payload.rs:662"
+reason = "`source`, `op` et `label` sont les colonnes publiques d'une ligne du registre (`record`, `record_classed`…), API de tokenade-core appelée partout ; `attribute_agent_tool` ne fait que les relire"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ce0f03d51ac4c9de"
+rule = "boolean-state"
+file = "crates/tokenade-core/src/project_scaffold.rs:487"
+reason = "`BlockShape` porte quatre faits indépendants sur les lecteurs (hook Read, hook web-search, canal sous-agent, hook shell) qui se combinent librement ; ce ne sont pas des états exclusifs d'un même automate"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7a35683e3d185e95"
+rule = "no-as-cast"
+file = "crates/tokenade-cli/assets/cline_plugin/tokenade.ts:73"
+reason = "`(r.error as any).code` lit seulement la propriété `code` d'une erreur de `spawnSync` pour la comparer à `ENOENT` ; aucune donnée n'est utilisée sur la foi du cast"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a22353bbefa73d12"
+rule = "no-as-cast"
+file = "crates/tokenade-cli/assets/cline_plugin/tokenade.ts:448"
+reason = "messages fournis par l'hôte Cline ; `withPreamble` vérifie chaque forme à l'exécution (`typeof m.content`, `Array.isArray`) avant d'y toucher, le cast ne fait que traverser son type `any[]`"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f9e43d11a40c29bb"
+rule = "no-as-cast"
+file = "crates/tokenade-cli/assets/cline_plugin/tokenade.ts:448"
+reason = "retour de `withPreamble`, qui renvoie les messages reçus intacts ou avec un bloc texte ajouté en tête : la forme `Message[]` est conservée par construction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4d12a6ad59f1d685"
+rule = "no-as-cast"
+file = "crates/tokenade-cli/assets/cline_plugin/tokenade.ts:449"
+reason = "`commandsByToolUseId` vérifie chaque bloc à l'exécution (`Array.isArray(m?.content)`, `b.type`, `typeof b.id`) : le cast vers `any[]` n'affirme rien qui ne soit ensuite contrôlé"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "1a551e0e3ea1da1c"
+rule = "no-as-cast"
+file = "crates/tokenade-cli/assets/cline_plugin/tokenade.ts:450"
+reason = "`readPathsByToolUseId` vérifie chaque bloc à l'exécution (`Array.isArray(m?.content)`, `b.type`, `typeof b.id`) : le cast vers `any[]` n'affirme rien qui ne soit ensuite contrôlé"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "fcc8f1771f11a5ad"
+rule = "no-as-cast"
+file = "crates/tokenade-cli/assets/cline_plugin/tokenade.ts:453"
+reason = "le premier message n'est lu qu'à travers `first?.taskId`, `first?.conversationId`, `first?.id`, `first?.ts`, tous optionnels et passés à `sessionKey` qui tolère leur absence"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f111551dc24aa767"
+rule = "no-as-cast"
+file = "crates/tokenade-cli/assets/cline_plugin/tokenade.ts:472"
+reason = "`firstUserText` vérifie la forme à l'exécution (`typeof m.content`, `Array.isArray`, `typeof b.text`) : le cast vers `any[]` n'affirme rien qui ne soit ensuite contrôlé"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5220bce4a7a03d9e"
+rule = "data-clump"
+file = "crates/tokenade-cli/src/code_intel/args.rs:14"
+reason = "`rest`, `cmd` et `positional_name` sont l'argv, le nom de commande pour les messages et le libellé d'erreur de validateurs d'arguments appelés littéralement par chaque commande ; une structure obligerait chaque site d'appel à la construire pour un seul appel"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b679bfe96acbd9a0"
+rule = "data-clump"
+file = "crates/tokenade-cli/src/code_intel/args.rs:98"
+reason = "mêmes validateurs d'arguments : les deux listes de drapeaux sont des constantes propres à chaque commande, passées une fois par appel ; les regrouper ne simplifierait aucun site d'appel"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "457087ea250de925"
+rule = "boolean-state"
+file = "crates/tokenade-cli/src/install_cli/mcp.rs:20"
+reason = "`InstallPlan` porte des options d'installation indépendantes venues de la ligne de commande (global, hook, pretool, CLAUDE.md, brièveté, dry-run, no-autocompact), pas des états exclusifs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "992bba3edddc5882"
+rule = "boolean-state"
+file = "crates/tokenade-cli/src/install_cli/plan.rs:13"
+reason = "`InstallFlags` est le reflet des drapeaux de `tokenade install`, chacun indépendant des autres ; ce ne sont pas des états d'un même composant"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "bfc049689c2d63a9"
+rule = "flag-argument"
+file = "crates/tokenade-core/src/claude_md_audit/dedup.rs:187"
+reason = "les deux fonctions nommées existent déjà (`apply_dedup_entries` avec la passe sémantique, `apply_dedup_exact` sans) ; `apply_dedup_entries_opts` est leur corps commun, la passe sémantique n'en étant qu'une étape conditionnelle"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a7efa54e9db1cc0e"
+rule = "boolean-state"
+file = "crates/tokenade-core/src/rag.rs:150"
+reason = "`has_code`, `has_table` et `has_param` décrivent le contenu d'une section, qui peut contenir à la fois du code, un tableau et des paramètres ; ce ne sont pas des états exclusifs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c9903f914f7a9665"
+rule = "boolean-state"
+file = "crates/tokenade-core/src/sandbox.rs:146"
+reason = "`ExecOptions` est une structure d'options publique : compacter, caviarder, confiner et autoriser le réseau sont des choix indépendants de l'appelant"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9ebdae502124b2c7"
+rule = "flag-argument"
+file = "crates/tk-agents/src/mcp_wrap/purge.rs:55"
+reason = "les deux fonctions nommées existent déjà (`remove_self_entry_one_config` et `remove_self_entry_one_config_dry`) ; `dry_run` est la donnée transmise à leur corps commun"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "88b8a9cc79cb9f9d"
+rule = "data-clump"
+file = "crates/tk-agents/src/mcp_wrap/purge.rs:132"
+reason = "`dry_run`, `home` et `root` sont trois entrées indépendantes répétées dans 17 signatures de deux crates (tk-agents et l'installateur de tokenade-cli) ; un type commun ne serait pas un changement local"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "de4e36830aefefd9"
+rule = "flag-argument"
+file = "crates/tk-agents/src/mcp_wrap/sweep.rs:221"
+reason = "les deux fonctions nommées existent déjà (`wrap_mcp_servers`, `unwrap_mcp_servers`) ; `wrap` est le sens de la passe, transmis tel quel à `toml_config_pass` et au traitement JSON partagés"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7f9d11c8d352e3fe"
+rule = "data-clump"
+file = "crates/tk-fold/src/archetypes.rs:341"
+reason = "`text`, `head` et `label` sont les arguments indépendants des archétypes de pliage publics de tk-fold (entrée, nombre de lignes gardées, nom affiché), appelés par des dizaines de modules de commandes"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "03242ffff37d6ffb"
+rule = "flag-argument"
+file = "crates/tokenade-bench/src/bin/rag_eval/labels.rs:138"
+reason = "code de mesure du banc rag_eval, non livré : `hard` choisit la variante documentée du jeu de cas (`doc` ou `hard`)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6e5373a20a7be4fa"
+rule = "early-return"
+file = "crates/tokenade-bench/src/transcripts.rs:337"
+reason = "code de mesure du banc, non livré : la chaîne classe chaque bloc en trois cas (Bash, autre outil ignoré, sortie reçue)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "1ed3292cadd1a9d6"
+rule = "early-return"
+file = "crates/tokenade-cli/src/commands/argv_helpers.rs:50"
+reason = "chaîne de classification d'un argument (drapeau, positionnel en trop, premier positionnel) ; le `return` sort d'une branche imbriquée et les trois cas restent mutuellement exclusifs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "952ddb3ed29c0db9"
+rule = "boolean-state"
+file = "crates/tokenade-cli/src/install_cli/saved_options.rs:114"
+reason = "`SavedInstallChoices` enregistre des drapeaux d'installation indépendants (`--no-hook`, par projet, sans journal, `--no-autocompact`)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "eef6b2fb27a51685"
+rule = "data-clump"
+file = "crates/tokenade-cli/src/llm_proxy/install/agents_doc.rs:169"
+reason = "`text`, `listen_url` et `provider` sont le contenu du fichier, l'adresse du proxy et le fournisseur, entrées indépendantes de quatre écrivains de configuration appelés chacun depuis le `match` sur `Site` de apply.rs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "79e71dade137f97c"
+rule = "data-clump"
+file = "crates/tokenade-cli/src/wrap/dedup.rs:108"
+reason = "`op`, `label` et `class` sont les colonnes publiques d'une ligne du registre de tokenade-core ; `record_shrink` les relaie à `record_classed`"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e5e8a7da9d8283c0"
+rule = "data-clump"
+file = "crates/tokenade-cli/src/wrap/nudges.rs:84"
+reason = "`display`, `dropped_tokens`, `before_tokens` et `producer` sont les entrées indépendantes des fonctions de pied de pliage, appelées une fois chacune depuis plus de dix compacteurs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "14ce9c023748ae42"
+rule = "flag-argument"
+file = "crates/tokenade-cli/src/wrap/nudges.rs:158"
+reason = "la fonction nommée `attach_drop_recovery` couvre déjà le cas `true` ; seul le proxy LLM appelle la variante avec `false`, et le booléen ne règle qu'une écriture de télémétrie au milieu du corps commun"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a2c17a3d3702d41b"
+rule = "data-clump"
+file = "crates/tokenade-core/src/disclose/scoped.rs:42"
+reason = "`text`, `prompt` et `budget_tokens` sont les trois entrées indépendantes de l'extraction par question, API publique de tokenade-core appelée depuis de nombreux points"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3c8135c9175c1335"
+rule = "data-clump"
+file = "crates/tokenade-core/src/gain/bank.rs:25"
+reason = "`source`, `op` et `class` sont les colonnes publiques d'une ligne du registre ; les fonctions de banque les relisent pour une ligne déjà construite"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "1baf7b0c1da404d8"
+rule = "data-clump"
+file = "crates/tokenade-core/src/treesitter/calls.rs:16"
+reason = "`node`, `src` et `spec` sont le nœud courant, la source et la grammaire des parcours récursifs tree-sitter : le nœud change à chaque appel récursif, le regrouper avec les deux autres compliquerait la récursion"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "eacaaf9119e4a819"
+rule = "flag-argument"
+file = "crates/tokenade-core/src/web/convert.rs:89"
+reason = "`aggressive` est le palier de l'échelle d'extraction, déjà paramètre de `convert_body` et transmis tel quel ; les deux paliers partagent tout le corps"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a923d06293db2bae"
+rule = "boolean-state"
+file = "crates/tk-agents/src/cache_thrash.rs:37"
+reason = "`saw_user_text`, `saw_meta` et `saw_scheduled` notent les marqueurs vus depuis l'appel précédent, qui peuvent survenir ensemble ; ce ne sont pas des états exclusifs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b377783a80bac233"
+rule = "flag-argument"
+file = "crates/tk-base/src/process_util/drain.rs:35"
+reason = "les deux fonctions nommées existent déjà (`drain_capped`, `drain_capped_keeping_tail`) ; `drain_capped_inner` est leur corps commun"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b3cbea4c8b4d857b"
+rule = "data-clump"
+file = "crates/tk-fold/src/coefficients.rs:253"
+reason = "`op`, `before` et `after` sont l'opération et les deux mesures d'une ligne du registre, passées à des prédicats publics indépendants de trois crates"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "695ab6b9acb48565"
+rule = "data-clump"
+file = "crates/tk-fold/src/coefficients/channels.rs:33"
+reason = "`agent`, `source` et `op` identifient le canal d'une ligne du registre ; ce sont des prédicats publics de tk-fold appelés depuis tokenade-core avec des valeurs lues dans la ligne"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "57157214114b0f39"
+rule = "flag-argument"
+file = "crates/tokenade-bench/src/transcripts/families.rs:347"
+reason = "code de mesure du banc fold_recovery, non livré : `verbose` règle seulement le détail affiché par le canari"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ed3935892480b06d"
+rule = "flag-argument"
+file = "crates/tokenade-bench/src/transcripts/recovery.rs:205"
+reason = "code de mesure du banc fold_recovery, non livré : `verbose` règle seulement le détail affiché par le canari"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "0e9609b9ce61fd9c"
+rule = "flag-argument"
+file = "crates/tokenade-bench/src/transcripts/recovery.rs:641"
+reason = "code de mesure du banc fold_recovery, non livré : `verbose` règle seulement le détail affiché par le canari"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f048a5e11e1ebea3"
+rule = "flag-argument"
+file = "crates/tokenade-bench/src/transcripts/refusal.rs:127"
+reason = "code de mesure du banc fold_recovery, non livré : `verbose` règle seulement le détail affiché par le canari"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7d152c49b07c6b79"
+rule = "flag-argument"
+file = "crates/tokenade-bench/src/transcripts/refusal.rs:295"
+reason = "code de mesure du banc fold_recovery, non livré : `verbose` règle seulement le détail affiché par le canari"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "738c063a517b7c9f"
+rule = "flag-argument"
+file = "crates/tokenade-bench/src/transcripts/refusal.rs:580"
+reason = "code de mesure du banc fold_recovery, non livré : `verbose` règle seulement le détail affiché par le canari"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b7beb76d4f37fb4a"
+rule = "flag-argument"
+file = "crates/tokenade-bench/src/transcripts/repeats.rs:121"
+reason = "code de mesure du banc fold_recovery, non livré : `verbose` règle seulement le détail affiché par le canari"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "294a594d0d2d7fe9"
+rule = "flag-argument"
+file = "crates/tokenade-bench/src/transcripts/repeats.rs:344"
+reason = "code de mesure du banc fold_recovery, non livré : `verbose` règle seulement le détail affiché par le canari"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "13cbd17c4b557c7d"
+rule = "early-return"
+file = "crates/tokenade-cli/src/healthcheck/audit.rs:32"
+reason = "boucle d'analyse des arguments de `audit-claude-md` : chaque branche classe un argument, le `return` de la branche drapeau inconnu fait partie d'une chaîne de cas exclusifs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "2a56b8fdb583d389"
+rule = "data-clump"
+file = "crates/tokenade-cli/src/hooks/webfetch_pretool/fetch.rs:21"
+reason = "le type existe déjà, `FetchOpts` ; ces adaptateurs fins le construisent pour garder les noms des sites d'appel des lecteurs, comme le dit leur commentaire de module"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8dc0ebbe88b85dd8"
+rule = "boolean-state"
+file = "crates/tokenade-cli/src/lifecycle/uninstall.rs:54"
+reason = "`dry_run`, `headless` et `keep_data` sont des options indépendantes de `tokenade uninstall`, et `had_failures` un accumulateur ; ce ne sont pas des états exclusifs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "37b50c20442240c1"
+rule = "data-clump"
+file = "crates/tokenade-cli/src/llm_proxy/cli/serve.rs:142"
+reason = "`listen`, `upstream` et `agent` sont des réglages indépendants du proxy LLM lus sur la ligne de commande, transmis à quatre fonctions de deux fichiers"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "84db2f330b98165c"
+rule = "boolean-state"
+file = "crates/tokenade-cli/src/llm_proxy/wire.rs:144"
+reason = "`preambled`, `redacted` et `in_tail` de `Rewrite` sont des faits indépendants d'une réécriture (préambule ajouté, secret caviardé, parcours passé après le dernier message assistant) qui se combinent librement"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "dad28e92375513dd"
+rule = "flag-argument"
+file = "crates/tokenade-cli/src/mcp_proxy/subcommands.rs:77"
+reason = "`wrap` est le sens de la passe qui a produit `reports` (venant de `wrap_mcp_servers` ou `unwrap_mcp_servers`) et choisit trois détails du même rendu : le verbe, le champ lu et le décompte des déjà-enveloppés"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "05644f7cbf8bc6cb"
+rule = "flag-argument"
+file = "crates/tokenade-core/src/docs/xml_text.rs:314"
+reason = "`spread_merges` est la sémantique du format (un classeur étale la valeur fusionnée, un document la complète de cellules vides) au milieu d'un long corps commun aux trois formats de tableau"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "86ab9da52cad10dc"
+rule = "data-clump"
+file = "crates/tokenade-core/src/filter/fallback.rs:307"
+reason = "`output`, `before` et `compacted` sont la sortie brute, sa taille et le résultat du compacteur, entrées indépendantes passées à des fonctions publiques du filtre aux signatures différentes"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f6904f1962f00d55"
+rule = "data-clump"
+file = "crates/tokenade-core/src/js/harvest.js:72"
+reason = "`node`, `out` et `depth` sont le nœud courant, l'accumulateur et la profondeur de parcours récursifs ; le nœud et la profondeur changent à chaque appel"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5bce951e1a3b64c0"
+rule = "early-return"
+file = "crates/tokenade-core/src/web/isolate.rs:257"
+reason = "automate de balayage octet par octet d'une balise : le `break` sur `>` termine la balise et les autres branches sont les transitions exclusives de l'automate"
+by = "agent"
+date = "2026-12-18"
+
+[[ceiling]]
+key = "params:crates/tokenade-bench/src/bin/value_ranking/exclusions.rs:not_a_target"
+value = 11
+reason = "code de mesure du banc value_ranking, non livré : les onze paramètres sont les champs d'une ligne déjà lus par l'appelant, passés aux cinq règles d'exclusion"
+created = 2026-12-18

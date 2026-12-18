@@ -329,7 +329,7 @@ pub(super) fn serve_exec_dedup(
     // to stop iterating in the same place. One line, appended to the
     // normal compacted output; fires at >=90% identical lines on
     // >=10-line outputs. TOKENADE_NO_LOOP_NUDGE mutes it too.
-    else if std::env::var("TOKENADE_NO_LOOP_NUDGE").is_err() {
+    if std::env::var("TOKENADE_NO_LOOP_NUDGE").is_err() {
         let old_lines: std::collections::HashSet<&str> = prior_content
             .lines()
             .filter(|l| !l.trim().is_empty())

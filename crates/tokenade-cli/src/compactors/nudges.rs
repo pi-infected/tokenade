@@ -122,23 +122,12 @@ pub(super) fn ordinal(n: u32) -> String {
     format!("{n}{suffix}")
 }
 
-pub(crate) fn nudge_sequential_web_calls(channel: &str, kind: &str, is_batch: bool) {
-    let Some(skey) = tokenade_core::session::session_key() else {
+/// One single-target web call (D13, see the comment above `ordinal`). A batch
+/// call goes to [`reset_sequential_web_calls`] instead.
+pub(crate) fn nudge_sequential_web_calls(channel: &str, kind: &str) {
+    let Some((dir, tag, count_path)) = webseq_counter() else {
         return;
     };
-    let tag: String = skey
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .take(24)
-        .collect();
-    let dir = crate::hooks::read_staging::read_pending_dir();
-    let _ = std::fs::create_dir_all(&dir);
-    let count_path = dir.join(format!("webseq-{tag}"));
-    if is_batch {
-        // The agent batched: reset so a later single call starts the count over.
-        let _ = std::fs::remove_file(&count_path);
-        return;
-    }
     let seen: u32 = std::fs::read_to_string(&count_path)
         .ok()
         .and_then(|t| t.trim().parse().ok())
@@ -164,6 +153,29 @@ pub(crate) fn nudge_sequential_web_calls(channel: &str, kind: &str, is_batch: bo
         "fire",
         tokenade_core::gain::NudgeMetric::Occurrence((seen + 1) as usize),
     );
+}
+
+/// The agent batched: reset the counter of [`nudge_sequential_web_calls`] so a
+/// later single call starts the count over.
+pub(crate) fn reset_sequential_web_calls() {
+    if let Some((_, _, count_path)) = webseq_counter() {
+        let _ = std::fs::remove_file(&count_path);
+    }
+}
+
+/// This session's staging dir, its tag and its single-call counter file;
+/// `None` outside a session.
+fn webseq_counter() -> Option<(std::path::PathBuf, String, std::path::PathBuf)> {
+    let skey = tokenade_core::session::session_key()?;
+    let tag: String = skey
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .take(24)
+        .collect();
+    let dir = crate::hooks::read_staging::read_pending_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let count_path = dir.join(format!("webseq-{tag}"));
+    Some((dir, tag, count_path))
 }
 
 #[cfg(test)]

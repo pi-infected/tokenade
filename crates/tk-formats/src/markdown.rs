@@ -467,7 +467,8 @@ fn compact_capped(text: &str, caps: Caps) -> String {
             }
             i += 1;
             continue;
-        } else if !trim.is_empty() {
+        }
+        if !trim.is_empty() {
             badge_run = 0;
         }
 

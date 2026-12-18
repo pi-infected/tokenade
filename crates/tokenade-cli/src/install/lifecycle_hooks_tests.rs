@@ -85,9 +85,7 @@ mod websearch_post_install {
             true,
             Some(home),
             false,
-            "mcp__.*",
-            "hookwrap-mcp-post",
-            "tokenade-mcp-post",
+            MCP_POST,
         );
         assert!(matches!(mcp, HookOutcome::Installed(_)), "{mcp:?}");
 
@@ -121,8 +119,7 @@ mod websearch_post_install {
             true,
             Some(home),
             false,
-            "hookwrap-mcp-post",
-            "tokenade-mcp-post",
+            MCP_POST,
         );
         assert!(matches!(rm, HookOutcome::Refreshed(_)), "{rm:?}");
         assert_eq!(websearch_groups(&settings_json(home)).len(), 1);

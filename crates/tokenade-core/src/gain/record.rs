@@ -25,21 +25,11 @@ pub fn record(source: &str, op: &str, label: &str, s: Savings) {
     // Anti-inflation backstop moved INTO record_inner (writers audit: only
     // this wrapper had it; record_classed/estimated/cmd could
     // all write after>before unguarded).
-    record_inner("gain.jsonl", source, op, label, s, None, None, None, None);
+    record_inner("gain.jsonl", source, op, label, s, None, None, None);
 }
 
 pub fn record_classed(source: &str, op: &str, label: &str, class: &str, s: Savings) {
-    record_inner(
-        "gain.jsonl",
-        source,
-        op,
-        label,
-        s,
-        None,
-        None,
-        Some(class),
-        None,
-    );
+    record_inner("gain.jsonl", source, op, label, s, None, Some(class), None);
 }
 
 /// Append an APPROXIMATE saving to the separate `gain_estimated.jsonl`
@@ -209,7 +199,6 @@ pub fn record_estimated_io(
         label,
         sv,
         None,
-        None,
         Some(class),
         Some(serde_json::json!({ "io": io })),
     );
@@ -242,7 +231,6 @@ pub fn record_recovery(event: &str, tokens: usize) {
         event,
         Savings::new(tokens, tokens),
         None,
-        None,
         Some("recovery"),
         None,
     );
@@ -270,7 +258,6 @@ pub fn record_thrash(trigger: &str, rewritten: usize, prev_ctx: usize, gap_secs:
         &format!("thrash:{trigger}:{bucket}"),
         trigger,
         Savings::new(rewritten, rewritten),
-        None,
         None,
         Some("thrash"),
         Some(serde_json::json!({ "prev_ctx": prev_ctx, "gap": gap_secs })),
@@ -337,7 +324,6 @@ pub fn record_estimated(source: &str, op: &str, label: &str, class: &str, s: Sav
         label,
         s,
         None,
-        None,
         Some(class),
         None,
     );
@@ -362,8 +348,7 @@ pub fn record_cmd(source: &str, op: &str, label: &str, s: Savings, cmd: &str, co
         op,
         label,
         s,
-        Some(cmd),
-        Some(covered),
+        Some(BashCmd { cmd, covered }),
         None,
         None,
     );
@@ -376,17 +361,7 @@ pub fn record_cmd(source: &str, op: &str, label: &str, s: Savings, cmd: &str, co
 /// reads as "tokens lost to this bypass". Same guards (opt-out, test
 /// isolation, redaction) and the same rotation policy as `record`.
 pub fn record_lost(source: &str, op: &str, label: &str, s: Savings) {
-    record_inner(
-        "bypass_lost.jsonl",
-        source,
-        op,
-        label,
-        s,
-        None,
-        None,
-        None,
-        None,
-    );
+    record_inner("bypass_lost.jsonl", source, op, label, s, None, None, None);
 }
 
 /// Record an MCP tool result the proxy SAW but did NOT compact (already terse,
@@ -402,7 +377,6 @@ pub fn record_mcp_uncompacted(op: &str, before: usize) {
         op,
         op,
         Savings::new(before, before),
-        None,
         None,
         Some("mcp-uncompacted"),
         None,
@@ -422,7 +396,6 @@ pub fn record_mcp_tool(op: &str, tokens: Savings, bytes_before: usize, bytes_aft
         op,
         op,
         tokens,
-        None,
         None,
         None,
         Some(serde_json::json!({
@@ -497,17 +470,25 @@ pub(super) fn bound_label(label: &str) -> String {
     format!("{}… (+{} bytes)", &label[..end], label.len() - end)
 }
 
+/// The two columns only a Bash command row carries (see `record_cmd`): the
+/// program name and whether a command-specific compactor handled it.
+#[derive(Clone, Copy)]
+pub(super) struct BashCmd<'a> {
+    pub cmd: &'a str,
+    pub covered: bool,
+}
+
 pub(super) fn record_inner(
     file_name: &str,
     source: &str,
     op: &str,
     label: &str,
     s: Savings,
-    cmd: Option<&str>,
-    covered: Option<bool>,
+    bash: Option<BashCmd<'_>>,
     class: Option<&str>,
     extra: Option<serde_json::Value>,
 ) {
+    let (cmd, covered) = (bash.map(|b| b.cmd), bash.map(|b| b.covered));
     // Central anti-inflation backstop (was only on `record()`): a "saving"
     // that grew the output is not a saving — keep the event for coverage
     // stats, zero the saving. Applies to EVERY writer/ledger uniformly.

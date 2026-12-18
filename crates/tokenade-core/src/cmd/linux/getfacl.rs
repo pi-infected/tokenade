@@ -120,10 +120,9 @@ pub fn compact(text: &str) -> String {
     if let Some(grouped) = group_by_acl(text) {
         return grouped;
     }
-    crate::archetypes::elide_prefixed(
+    crate::archetypes::elide_indented_prefixed(
         text,
         &["# owner:", "# group:"],
-        true,
         "owner/group boilerplate line(s)",
     )
 }
@@ -170,10 +169,9 @@ mod tests {
     #[test]
     fn a_tree_folds_by_acl_and_the_outlier_survives() {
         let many = tree(400, &[399]);
-        let boilerplate_only = crate::archetypes::elide_prefixed(
+        let boilerplate_only = crate::archetypes::elide_indented_prefixed(
             &many,
             &["# owner:", "# group:"],
-            true,
             "owner/group boilerplate line(s)",
         );
         let out = compact(&many);

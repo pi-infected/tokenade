@@ -188,9 +188,17 @@ pub fn browser_user_agent() -> &'static str {
     BROWSER_UA
 }
 
+/// Which identity one attempt presents.
+#[derive(Clone, Copy)]
+enum Profile {
+    /// The honest `tokenade/x` UA and no extra headers.
+    Polite,
+    /// The full Chrome profile.
+    Browser,
+}
+
 /// One page-fetch attempt: reqwest first, curl only if rustls refused the
-/// handshake. `browser` sends the full Chrome profile; otherwise the honest
-/// `tokenade/x` UA and no extra headers.
+/// handshake, under the given `Profile`.
 ///
 /// The `client` is owned by the caller so the polite→browser retry reuses one
 /// connection pool and one cookie jar: UA and headers are per-REQUEST, and the
@@ -199,9 +207,10 @@ pub fn browser_user_agent() -> &'static str {
 fn attempt(
     url: &str,
     opts: &FetchOpts,
-    browser: bool,
+    profile: Profile,
     client: &reqwest::Client,
 ) -> Result<Fetched, FetchError> {
+    let browser = matches!(profile, Profile::Browser);
     let ua = if browser {
         BROWSER_UA.to_string()
     } else {
@@ -288,12 +297,12 @@ fn fetch_inner(url: &str, opts: &FetchOpts) -> Result<Fetched, FetchError> {
         post_body: None,
         polite_first: false,
     };
-    if attempt(&origin, &warm, true, &client).is_err() {
+    if attempt(&origin, &warm, Profile::Browser, &client).is_err() {
         // The origin is unreachable. That says nothing about the target, so the
         // original answer — wall and all — stays exactly as it was.
         return first;
     }
-    match attempt(url, opts, true, &client) {
+    match attempt(url, opts, Profile::Browser, &client) {
         // Only take the retry if it actually got through. A second wall carries
         // no more information than the first, and `first` at least kept the
         // status and the `native_blocked` verdict the chain worked out.
@@ -313,12 +322,12 @@ fn fetch_chain(
     client: &reqwest::Client,
 ) -> Result<Fetched, FetchError> {
     if !opts.polite_first {
-        return attempt(url, opts, true, client).map(|mut f| {
+        return attempt(url, opts, Profile::Browser, client).map(|mut f| {
             f.native_blocked = false;
             f
         });
     }
-    let first = attempt(url, opts, false, client);
+    let first = attempt(url, opts, Profile::Polite, client);
     match &first {
         // Answered, and not a wall: keep it. A browser retry here would be a
         // second request for nothing.
@@ -332,7 +341,7 @@ fn fetch_chain(
             );
             // Same connection pool, clean slate: see `ResettableJar`.
             jar.reset();
-            match attempt(url, opts, true, client) {
+            match attempt(url, opts, Profile::Browser, client) {
                 Ok(mut f) => {
                     f.native_blocked = first_status.is_some_and(refused) && !refused(f.status);
                     Ok(f)

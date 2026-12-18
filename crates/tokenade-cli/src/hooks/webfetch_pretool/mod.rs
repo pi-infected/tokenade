@@ -148,19 +148,8 @@ pub(crate) fn handle_webfetch_pretool(
     // avoids our redundant curl.
     if matches!(mode, WebfetchInterceptMode::Selective) && !session_id.is_empty() {
         if let Some(cached_md) = webfetch_cache_lookup(&session_id, url) {
-            return serve_selective_gate(
-                url,
-                &prompt,
-                &cached_md,
-                None,
-                &session_id,
-                true,
-                started,
-                false,
-                false,
-                // Comes from the session cache: no distillation in this turn.
-                None,
-            );
+            // Comes from the session cache: no distillation in this turn.
+            return serve_selective_gate(url, &prompt, &cached_md, &session_id, started, None);
         }
     }
 
@@ -196,7 +185,7 @@ pub(crate) fn handle_webfetch_pretool(
     const CURL_DRAIN_CAP: usize = 17 * 1024 * 1024;
     // D13: this native WebFetch is one single-target web-call; count it toward
     // the batch nudge (shared with the CLI channel).
-    crate::compactors::nudge_sequential_web_calls("hook-fetch", "fetch", false);
+    crate::compactors::nudge_sequential_web_calls("hook-fetch", "fetch");
     let Some(fetched) = tokenade_core::web_fetch::fetch(
         url,
         &tokenade_core::web_fetch::FetchOpts::page("25", CURL_DRAIN_CAP),
@@ -392,13 +381,14 @@ pub(crate) fn handle_webfetch_pretool(
                 url,
                 &prompt,
                 &compact,
-                Some(&sav),
                 &session_id,
-                false,
                 started,
-                native_blocked,
-                disclosure.must_reach_agent(),
-                full_md.as_deref(),
+                Some(FreshFetch {
+                    sav: &sav,
+                    native_blocked,
+                    must_disclose: disclosure.must_reach_agent(),
+                    full_md: full_md.as_deref(),
+                }),
             )
         }
         WebfetchInterceptMode::Legacy => {

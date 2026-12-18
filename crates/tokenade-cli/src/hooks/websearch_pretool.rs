@@ -161,7 +161,7 @@ pub(crate) fn handle_websearch_pretool(
     // cross-search dedup; and the PreToolUse verdict.
     // D13: this native WebSearch is one single-target web-call; count it toward
     // the batch nudge (shared with the CLI channel).
-    crate::compactors::nudge_sequential_web_calls("hook-search", "search", false);
+    crate::compactors::nudge_sequential_web_calls("hook-search", "search");
     let now = tokenade_core::platform::now_unix_secs();
     // `run_search` reads a lock-free rotation snapshot, fans out, then persists
     // the touched engines under a cross-process advisory lock (D12) — so N

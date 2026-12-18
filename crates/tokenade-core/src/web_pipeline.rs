@@ -112,12 +112,8 @@ const FEED_FETCH_CAP: usize = 4 * 1024 * 1024;
 /// 2026-09-23-2). Pasting `--raw` on both fold-footer arms (markdown stash
 /// and HTML fallback) sent the model back to the dump. It stays in `--help`
 /// and the `--prompt` miss refusal.
-fn page_fold_recovery(hash: &str, path: &std::path::Path, full_md: bool) -> String {
-    let where_ = if full_md {
-        "the FULL distilled page"
-    } else {
-        "the page as fetched"
-    };
+/// `where_` names what the stash holds.
+fn page_fold_recovery(hash: &str, path: &std::path::Path, where_: &str) -> String {
     format!(
         "every folded line is in {where_}: ASK it → \
          `tokenade expand-ref {hash} --prompt \"q1, q2\"` ({})",
@@ -394,12 +390,12 @@ pub fn distill_page_with(
         // body only comes as a fallback — it has to be re-distilled to be
         // used, which is better than nothing and worse than that.
         let replacement = match full_md_stash.as_ref() {
-            Some((hash, path)) => page_fold_recovery(hash, path, true),
+            Some((hash, path)) => page_fold_recovery(hash, path, "the FULL distilled page"),
             None => match crate::disclose::stash_for_reference(
                 body,
                 &crate::disclose::SourceHint::web(),
             ) {
-                Some((hash, path)) => page_fold_recovery(&hash, &path, false),
+                Some((hash, path)) => page_fold_recovery(&hash, &path, "the page as fetched"),
                 // The stash could not be written: say so, rather than promise.
                 None => "recover the folded lines by fetching the page again".to_string(),
             },

@@ -76,7 +76,7 @@ const OVERSIZED: &[(&str, usize)] = &[
     // `scan.rs`; routing gained Dart and worktrunk; `detectors.rs` and
     // `auto_cmd.rs` crossed 800 in small touches. To be split first in the
     // next cycle.
-    ("tokenade-core/src/gain/record.rs", 831),
+    ("tokenade-core/src/gain/record.rs", 812),
     ("tokenade-core/src/gain/scan.rs", 841),
     ("tokenade-core/src/filter/dispatch.rs", 829),
     ("tokenade-core/src/auto/detectors.rs", 823),

@@ -100,7 +100,7 @@ pub(super) fn cmd_web_batch(
     prompt: Option<&str>,
 ) -> i32 {
     // D13: the agent batched — reset the sequential-call counter.
-    nudge_sequential_web_calls("cli-web", "fetch", true);
+    reset_sequential_web_calls();
     // No cap: two page fetches share nothing, so every target goes at once.
     let rendered: Vec<(String, Result<render::Rendered, String>)> =
         in_waves(targets, targets.len(), |t| {

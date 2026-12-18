@@ -111,9 +111,10 @@ pub(in crate::docs) fn mark_pptx_bullets(slide: &str) -> String {
                         .and_then(|c| c[1].parse::<usize>().ok())
                         .unwrap_or(0)
                         .min(8);
-                    let marker = if body.contains("<a:buNone") {
+                    if body.contains("<a:buNone") {
                         return p[0].to_string();
-                    } else if let Some(auto) = re(r"<a:buAutoNum\b[^>]*>").find(body) {
+                    }
+                    let marker = if let Some(auto) = re(r"<a:buAutoNum\b[^>]*>").find(body) {
                         // Its type (`alphaLcParenR`) and its start (`startAt`).
                         let style = drawingml_auto_num(auto.as_str());
                         if counters[lvl] == 0 {

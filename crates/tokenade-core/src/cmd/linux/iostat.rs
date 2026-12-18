@@ -22,7 +22,7 @@ pub fn detect(text: &str) -> bool {
 crate::archetypes::detect_gated_entry_points!();
 
 pub fn compact(text: &str) -> String {
-    crate::archetypes::elide_prefixed(text, &["loop"], false, "loop device(s)")
+    crate::archetypes::elide_prefixed(text, &["loop"], "loop device(s)")
 }
 
 

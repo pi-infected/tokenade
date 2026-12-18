@@ -96,7 +96,6 @@ pub fn record_observation(kind: &str, count: usize) {
         kind,
         crate::Savings::new(0, 0),
         None,
-        None,
         Some("observation"),
         Some(serde_json::json!({ "count": count })),
     );
@@ -189,7 +188,6 @@ pub fn record_nudge(kind: &str, event: &str, metric: NudgeMetric) {
         &format!("nudge:{kind}:{event}:{name}"),
         kind,
         crate::Savings::new(metric, metric),
-        None,
         None,
         Some("nudge"),
         Some(serde_json::json!({

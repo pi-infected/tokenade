@@ -297,10 +297,6 @@ pub(crate) fn webfetch_recover_advice(hash: &str, tokens: usize, path: &std::pat
 /// or an unanchored prompt the native scoped summary is strictly better
 /// (MEASURED). The old outline+stash route is gone from this path: it
 /// never contained the answer and only ever bought a second turn.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "each argument is a separate input of one decision, passed through from the caller"
-)]
 /// **The question is asked of the PAGE, not of the capped view.** `compact`
 /// is what is left after the hard cap (50 000 tokens, headings kept and bodies
 /// dropped); a term that lives only in a dropped body was searched for where
@@ -315,13 +311,25 @@ fn searched_page<'a>(full_md: Option<&str>, compact: &'a str) -> std::borrow::Co
     }
 }
 
+/// What a body fetched from the network in THIS turn brings to
+/// `serve_selective_gate`. A session-cache hit has none of it: no real
+/// before/after numbers, no distillation, so it keeps the old gate.
+pub(crate) struct FreshFetch<'a> {
+    pub sav: &'a tokenade_core::Savings,
+    pub native_blocked: bool,
+    pub must_disclose: bool,
+    // Voir `serve_legacy_intercept` : le markdown d'avant le plafond dur,
+    // transmis tel quel aux deux redispatchs ci-dessous.
+    pub full_md: Option<&'a str>,
+}
+
 pub(crate) fn serve_selective_gate(
     url: &str,
     prompt: &str,
     compact: &str,
-    sav: Option<&tokenade_core::Savings>,
     session_id: &str,
-    // `from_cache`: body came from the session cache, not the network.
+    started: std::time::Instant,
+    // `None`: body came from the session cache, not the network (`from_cache`).
     //
     // Round 38 audit flagged that a cache hit still books full scoped credit
     // and asked whether that double-counts. It does not, and the reason is
@@ -331,21 +339,18 @@ pub(crate) fn serve_selective_gate(
     // agent would have spent", not "what we spent" — so the credit is owed on
     // every serve, cached or not. Only a serve that delivers nothing may book
     // nothing (see the passthrough path, which books none).
-    from_cache: bool,
-    started: std::time::Instant,
-    native_blocked: bool,
-    must_disclose: bool,
-    // Voir `serve_legacy_intercept` : le markdown d'avant le plafond dur,
-    // transmis tel quel aux deux redispatchs ci-dessous.
-    full_md: Option<&str>,
+    fresh: Option<FreshFetch<'_>>,
 ) -> i32 {
+    let from_cache = fresh.is_none();
+    // Serving the WHOLE page needs the real before/after numbers the legacy
+    // path books; a session-cache hit has none, so it keeps the old gate.
+    let (sav, native_blocked, must_disclose, full_md) = match fresh {
+        Some(f) => (Some(f.sav), f.native_blocked, f.must_disclose, f.full_md),
+        None => (None, false, false, None),
+    };
     let compact_tokens = sav
         .map(|s| s.tokens_after)
         .unwrap_or_else(|| tokenade_core::tokenizer::estimate(compact));
-    // Serving the WHOLE page needs the real before/after numbers the legacy
-    // path books; a session-cache hit has none, so it keeps the old gate.
-    let native_blocked = native_blocked && sav.is_some();
-    let must_disclose = must_disclose && sav.is_some();
     let extract = match selective_gate_decision(
         prompt,
         compact,

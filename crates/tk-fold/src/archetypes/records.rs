@@ -215,14 +215,10 @@ pub fn json_object_with(text: &str, marker: &str) -> bool {
     !t.is_empty() && t.starts_with('{') && text.contains(marker)
 }
 
-// Flat parameters on purpose: the callers are per-command modules whose
-// own signatures are flat, and building a context struct at each site
-// would cost more lines than the block this replaces.
-#[allow(clippy::too_many_arguments)]
-/// Drop every line starting with one of `prefixes` and say how many went.
+/// Drop every line starting, at column zero (`iostat`, `route`), with one of
+/// `prefixes` and say how many went. [`elide_indented_prefixed`] looks after
+/// the leading whitespace instead.
 ///
-/// `indented` chooses where the prefix is looked for: after the leading
-/// whitespace (`getfacl`, `lscpu`) or at column zero (`iostat`, `route`).
 /// `unit` is the whole noun phrase, so each caller keeps its own wording —
 /// "loop device(s)" is not "loop device line(s)".
 ///
@@ -231,11 +227,21 @@ pub fn json_object_with(text: &str, marker: &str) -> bool {
 /// `mark_generic_fold()`. Routing them through it would change one message,
 /// two match positions and the generic-fold telemetry — three behaviour
 /// changes for forty lines. Measured 2026-08-04, re-measured here.
-pub fn elide_prefixed(text: &str, prefixes: &[&str], indented: bool, unit: &str) -> String {
+pub fn elide_prefixed(text: &str, prefixes: &[&str], unit: &str) -> String {
+    elide_where(
+        text,
+        |line| prefixes.iter().any(|p| line.starts_with(p)),
+        unit,
+    )
+}
+
+/// [`elide_prefixed`], the prefix looked for after the leading whitespace
+/// (`getfacl`).
+pub fn elide_indented_prefixed(text: &str, prefixes: &[&str], unit: &str) -> String {
     elide_where(
         text,
         |line| {
-            let probe = if indented { line.trim_start() } else { line };
+            let probe = line.trim_start();
             prefixes.iter().any(|p| probe.starts_with(p))
         },
         unit,

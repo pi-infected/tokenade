@@ -158,21 +158,10 @@ pub(crate) fn sync_claude_code_mcp_post_hook(
             global,
             home,
             dry_run,
-            // MCP tools are named `mcp__<server>__<tool>` and the
-            // `matcher` is a regular expression.
-            "mcp__.*",
-            "hookwrap-mcp-post",
-            "tokenade-mcp-post",
+            MCP_POST,
         )
     } else {
-        remove_claude_code_posttool_hook(
-            root,
-            global,
-            home,
-            dry_run,
-            "hookwrap-mcp-post",
-            "tokenade-mcp-post",
-        )
+        remove_claude_code_posttool_hook(root, global, home, dry_run, MCP_POST)
     };
     (capable, outcome)
 }
@@ -226,21 +215,40 @@ pub(crate) fn install_claude_code_websearch_post_hook(
         global,
         home,
         dry_run,
-        "WebSearch",
-        "hookwrap-websearch-post",
-        "tokenade-websearch-post",
+        WEBSEARCH_POST,
     )
 }
 
+/// One `PostToolUse` entry tokenade owns in Claude Code's settings: the
+/// three strings that tell its folders apart.
+#[derive(Clone, Copy)]
+pub(crate) struct PostToolHook<'a> {
+    /// The `matcher` (a regular expression over tool names).
+    pub matcher: &'a str,
+    /// The `tokenade` subcommand the entry runs.
+    pub sub: &'a str,
+    /// The idempotence label (`_tag`).
+    pub tag: &'a str,
+}
+
+/// MCP tools are named `mcp__<server>__<tool>` and the `matcher` is a
+/// regular expression.
+pub(crate) const MCP_POST: PostToolHook<'static> = PostToolHook {
+    matcher: "mcp__.*",
+    sub: "hookwrap-mcp-post",
+    tag: "tokenade-mcp-post",
+};
+
+pub(crate) const WEBSEARCH_POST: PostToolHook<'static> = PostToolHook {
+    matcher: "WebSearch",
+    sub: "hookwrap-websearch-post",
+    tag: "tokenade-websearch-post",
+};
+
 /// The shared body of Claude Code's `PostToolUse` folders: same structure,
-/// three differing strings (the `matcher`, the subcommand and the
-/// idempotence label). It served ONE caller and serves two since the MCP
+/// three differing strings (`PostToolHook`). It served ONE caller and serves two since the MCP
 /// hook; writing the same hundred lines a second time would have made the
 /// two diverge at the first fix.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "each argument is a separate input of one decision, passed through from the caller"
-)]
 pub(crate) fn install_claude_code_posttool_hook(
     root: &Path,
     exe: &str,
@@ -248,10 +256,13 @@ pub(crate) fn install_claude_code_posttool_hook(
     global: bool,
     home: Option<&Path>,
     dry_run: bool,
-    canonical_matcher: &str,
-    sub: &str,
-    tag: &str,
+    hook: PostToolHook<'_>,
 ) -> HookOutcome {
+    let PostToolHook {
+        matcher: canonical_matcher,
+        sub,
+        tag,
+    } = hook;
     let (path, mut settings) = match open_claude_settings(root, global, home, dry_run) {
         Ok(v) => v,
         Err(o) => return o,
@@ -293,14 +304,7 @@ pub(crate) fn remove_claude_code_websearch_post_hook(
     home: Option<&Path>,
     dry_run: bool,
 ) -> HookOutcome {
-    remove_claude_code_posttool_hook(
-        root,
-        global,
-        home,
-        dry_run,
-        "hookwrap-websearch-post",
-        "tokenade-websearch-post",
-    )
+    remove_claude_code_posttool_hook(root, global, home, dry_run, WEBSEARCH_POST)
 }
 
 /// The generic counterpart of `install_claude_code_posttool_hook`.
@@ -309,9 +313,9 @@ pub(crate) fn remove_claude_code_posttool_hook(
     global: bool,
     home: Option<&Path>,
     dry_run: bool,
-    sub: &str,
-    tag: &str,
+    hook: PostToolHook<'_>,
 ) -> HookOutcome {
+    let PostToolHook { sub, tag, .. } = hook;
     let Some(path) = hook_settings_path(root, global, home) else {
         return HookOutcome::Failed("no home dir resolved for global install".into());
     };

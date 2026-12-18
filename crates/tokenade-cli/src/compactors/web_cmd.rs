@@ -122,7 +122,7 @@ pub(crate) fn cmd_web(rest: &[String]) -> i32 {
     // `tokenade web url1 url2 …`", advice about a network the caller never
     // touched. Observed on `tokenade read <file>`.
     if path_arg.is_some_and(|p| tokenade_core::url::scheme_host(p).is_some()) {
-        nudge_sequential_web_calls("cli-web", "fetch", false);
+        nudge_sequential_web_calls("cli-web", "fetch");
     }
     // A URL, not a path. Two shipped surfaces already TELL the agent to run
     // `tokenade web '<url>'` — the PostToolUse hint when a native WebFetch is

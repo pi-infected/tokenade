@@ -20,7 +20,7 @@ pub fn detect(text: &str) -> bool {
 crate::archetypes::detect_gated_entry_points!();
 
 pub fn compact(text: &str) -> String {
-    crate::archetypes::elide_prefixed(text, &["169.254."], false, "link-local route(s)")
+    crate::archetypes::elide_prefixed(text, &["169.254."], "link-local route(s)")
 }
 
 

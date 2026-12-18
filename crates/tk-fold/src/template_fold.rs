@@ -239,8 +239,8 @@ fn shared_affix(vals: &[&str]) -> (usize, usize) {
     if vals.len() < 2 {
         return (0, 0);
     }
-    let head = common_len(vals, false);
-    let tail = common_len(vals, true);
+    let head = common_len(vals, Side::Prefix);
+    let tail = common_len(vals, Side::Suffix);
     // The two must not overlap nor empty a value.
     let shortest = vals.iter().map(|v| v.len()).min().unwrap_or(0);
     let (head, tail) = if head + tail >= shortest {
@@ -256,15 +256,23 @@ fn shared_affix(vals: &[&str]) -> (usize, usize) {
     // output, so a reader searching for it does not find it. The capture test
     // requires precisely that every identifier in the capture comes out WHOLE, and
     // it caught this on the first shot.
-    let head = cut_at_separator(vals[0], head, false);
-    let tail = cut_at_separator(vals[0], tail, true);
+    let head = cut_at_separator(vals[0], head, Side::Prefix);
+    let tail = cut_at_separator(vals[0], tail, Side::Suffix);
     let head = if head >= MIN_AFFIX { head } else { 0 };
     let tail = if tail >= MIN_AFFIX { tail } else { 0 };
     (head, tail)
 }
 
+/// Which end of the values an affix is read from.
+#[derive(Clone, Copy)]
+enum Side {
+    Prefix,
+    Suffix,
+}
+
 /// Moves the cut back to the nearest separator, or cancels it.
-fn cut_at_separator(v: &str, mut n: usize, from_end: bool) -> usize {
+fn cut_at_separator(v: &str, mut n: usize, side: Side) -> usize {
+    let from_end = matches!(side, Side::Suffix);
     const SEP: &[u8] = b"/.:=,@# ";
     let b = v.as_bytes();
     while n > 0 {
@@ -278,7 +286,8 @@ fn cut_at_separator(v: &str, mut n: usize, from_end: bool) -> usize {
 }
 
 /// The common prefix (or suffix), truncated at a character boundary.
-fn common_len(vals: &[&str], from_end: bool) -> usize {
+fn common_len(vals: &[&str], side: Side) -> usize {
+    let from_end = matches!(side, Side::Suffix);
     let first = vals[0];
     let mut n = first.len();
     for v in &vals[1..] {

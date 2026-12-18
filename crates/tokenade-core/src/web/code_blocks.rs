@@ -25,9 +25,9 @@ pub(super) fn sanctuary_code_blocks(html: &str) -> (String, Vec<String>) {
     let hoisted = hoist_wrapper_language(html);
     let html: &str = &hoisted;
     let pre = re(r"(?is)<pre\b[^>]*>.*?</pre>");
-    let stage1 = stash_matches(html, pre, true, &mut stash, &mut seen);
+    let stage1 = stash_matches(html, pre, Placement::Block, &mut stash, &mut seen);
     let code = re(r"(?is)<code\b[^>]*>.*?</code>");
-    let stage2 = stash_matches(&stage1, code, false, &mut stash, &mut seen);
+    let stage2 = stash_matches(&stage1, code, Placement::Inline, &mut stash, &mut seen);
     (stage2, stash)
 }
 
@@ -98,6 +98,15 @@ fn hoist_wrapper_language(html: &str) -> String {
     out
 }
 
+/// Where a stashed match sits in the text around it.
+#[derive(Clone, Copy)]
+pub(super) enum Placement {
+    /// Surrounded by blank lines (`<pre>`).
+    Block,
+    /// Inside the running text (a standalone `<code>`).
+    Inline,
+}
+
 /// One stashing pass: every match of `pat` in `input` is pushed to `stash`
 /// and replaced by `\x00CODE_FENCE_{i}\x00` (surrounded by blank lines for a
 /// block-level match, inline otherwise).
@@ -111,7 +120,7 @@ fn hoist_wrapper_language(html: &str) -> String {
 pub(super) fn stash_matches(
     input: &str,
     pat: &Regex,
-    block: bool,
+    placement: Placement,
     stash: &mut Vec<String>,
     seen: &mut std::collections::HashMap<String, usize>,
 ) -> String {
@@ -128,10 +137,13 @@ pub(super) fn stash_matches(
                 i
             }
         };
-        if block {
-            let _ = write!(out, "\n\n\x00CODE_FENCE_{idx}\x00\n\n");
-        } else {
-            let _ = write!(out, "\x00CODE_FENCE_{idx}\x00");
+        match placement {
+            Placement::Block => {
+                let _ = write!(out, "\n\n\x00CODE_FENCE_{idx}\x00\n\n");
+            }
+            Placement::Inline => {
+                let _ = write!(out, "\x00CODE_FENCE_{idx}\x00");
+            }
         }
         rest = &rest[m.end()..];
     }
@@ -153,7 +165,7 @@ pub(super) fn restore_code_blocks(s: &str, stash: &[String]) -> String {
         if !out.contains(placeholder.as_str()) {
             continue;
         }
-        let converted = if raw.len() >= 4 && raw.as_bytes()[..4].eq_ignore_ascii_case(b"<pre") {
+        if raw.len() >= 4 && raw.as_bytes()[..4].eq_ignore_ascii_case(b"<pre") {
             // A fence MUST own its line. The placeholder usually sits mid-
             // paragraph, so trimming the converter's own blank lines glued the
             // closing fence to the prose that followed it — MEASURED 2026-07-22
@@ -208,9 +220,8 @@ pub(super) fn restore_code_blocks(s: &str, stash: &[String]) -> String {
             let converted = format!("\n\n{fenced}\n\n");
             out = out.replace(placeholder.as_str(), converted.as_str());
             continue;
-        } else {
-            inline_code_to_md(raw)
-        };
+        }
+        let converted = inline_code_to_md(raw);
         out = restore_inline_span(&out, &placeholder, &converted);
     }
     out
