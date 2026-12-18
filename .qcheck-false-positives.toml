@@ -4969,3 +4969,19 @@ file = "crates/tokenade-llama-sys/build.rs:175"
 reason = "retiré en c72287b avec l'agent léger mis en pause : ce code n'était compilé que sous --features light-agent / local-llm, jamais dans le binaire publié ni documenté aux utilisateurs"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "a8d24c1491a164e5"
+rule = "n-plus-one-runtime"
+file = "crates/tk-agents/src/agent_sqlite_usage.rs:63"
+reason = "la boucle parcourt des fichiers SQLite distincts (une base par conversation Antigravity) : chaque requête vise une autre base, ouverte par sa propre connexion ; deux fichiers ne se lisent pas en une requête, ce n'est pas un N+1"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c93c0f3546bbdf52"
+rule = "n-plus-one-runtime"
+file = "crates/tk-agents/src/agent_sqlite_usage.rs:63"
+reason = "la boucle parcourt des fichiers SQLite distincts (une base par conversation Antigravity) : chaque requête vise une autre base, ouverte par sa propre connexion ; deux fichiers ne se lisent pas en une requête, ce n'est pas un N+1"
+by = "agent"
+date = "2026-12-18"
