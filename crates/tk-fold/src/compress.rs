@@ -254,6 +254,16 @@ pub fn whole_or_truncate_middle(s: &str, head: usize, tail: usize) -> String {
     cut_middle(s, head, tail, &[], false)
 }
 
+/// The first `cap` characters of `s`, with `…` when anything was cut: for one
+/// field (a CSV cell, a search result's snippet) that must stay one short line.
+pub fn ellipsize(s: &str, cap: usize) -> String {
+    if s.chars().count() <= cap {
+        return s.to_string();
+    }
+    let head: String = s.chars().take(cap).collect();
+    format!("{head}…")
+}
+
 pub fn truncate_middle(s: &str, head: usize, tail: usize) -> String {
     truncate_middle_keeping(s, head, tail, &[])
 }

@@ -96,21 +96,8 @@ pub(crate) fn version_key(v: &[u64]) -> u64 {
     g(0).saturating_mul(1_000_000) + g(1).saturating_mul(1_000) + g(2)
 }
 
-pub(crate) fn levenshtein(a: &str, b: &str) -> usize {
-    let a: Vec<char> = a.chars().collect();
-    let b: Vec<char> = b.chars().collect();
-    let mut prev: Vec<usize> = (0..=b.len()).collect();
-    let mut cur = vec![0usize; b.len() + 1];
-    for i in 1..=a.len() {
-        cur[0] = i;
-        for j in 1..=b.len() {
-            let cost = usize::from(a[i - 1] != b[j - 1]);
-            cur[j] = (prev[j] + 1).min(cur[j - 1] + 1).min(prev[j - 1] + cost);
-        }
-        std::mem::swap(&mut prev, &mut cur);
-    }
-    prev[b.len()]
-}
+// Model ids are ASCII, so the shared byte-level distance is exact here.
+pub(crate) use crate::text_distance::levenshtein;
 
 /// Beyond this share of the id's length, an edit-distance match is a
 /// coincidence rather than a sibling. Only used when the stem match fails.

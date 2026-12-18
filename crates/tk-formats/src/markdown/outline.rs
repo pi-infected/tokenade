@@ -653,7 +653,7 @@ pub fn outline(md: &str) -> String {
 /// closed for ``` / `~~~`. Depth ≥2 still matches when indented: PDF
 /// extractors park `## Introduction` eighteen spaces in
 /// (`the_preamble_is_described_as_a_section`).
-pub(super) fn parse_heading(line: &str) -> Option<(usize, String)> {
+pub fn parse_heading(line: &str) -> Option<(usize, String)> {
     let trimmed = line.trim_start();
     let mut depth = 0;
     let bytes = trimmed.as_bytes();

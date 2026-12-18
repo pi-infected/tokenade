@@ -132,14 +132,7 @@ pub(crate) fn collapse_ws(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-pub(crate) fn truncate(s: &str, n: usize) -> String {
-    if s.chars().count() <= n {
-        return s.to_string();
-    }
-    let mut out: String = s.chars().take(n).collect();
-    out.push('…');
-    out
-}
+pub(crate) use crate::compress::ellipsize as truncate;
 
 /// Resolve common SERP wrapper redirects: Google's `/url?q=https://…&sa=…`,
 /// DuckDuckGo's `/l/?uddg=…` and the bare `//host/path` schemeless form.

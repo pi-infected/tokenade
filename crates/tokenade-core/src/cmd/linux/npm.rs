@@ -4,31 +4,11 @@
 //! state, and RLE-folds consecutive identical lines.  Declines (returns None)
 //! when none of those reductions apply — keeping small/clean output banner-free.
 
-fn strip_ansi(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut escape = false;
-    let mut csi = false;
-    for c in s.chars() {
-        if escape && c == '[' {
-            csi = true;
-            escape = false;
-        } else if escape {
-            escape = false;
-        } else if csi {
-            if ('@'..='~').contains(&c) { csi = false; }
-        } else if c == '\x1b' {
-            escape = true;
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
-
 /// Collapse a single raw input line that may contain `\r`-based terminal
 /// redraws into its final visible state.  Returns `(text, redraws_folded)`.
 fn collapse_cr(raw: &str) -> (String, usize) {
-    let stripped = strip_ansi(raw);
+    // Escapes only: the `\r` redraws are what this function counts.
+    let stripped = crate::ansi::strip_escapes(raw);
     let states: Vec<&str> = stripped.split('\r').collect();
     let final_state = states.iter().rev()
         .find(|s| !s.trim().is_empty())
@@ -131,4 +111,21 @@ pub fn compact(text: &str) -> String {
 
 pub fn compact_with_savings(text: &str) -> (String, crate::Savings) {
     crate::archetypes::savings_of(text, compact)
+}
+
+#[cfg(test)]
+mod escapes {
+    use super::*;
+
+    /// An OSC 8 hyperlink (`ESC ] 8 ; ; url BEL text ESC ] 8 ; ; BEL`), which
+    /// recent npm/pnpm print around package names: the old CSI-only scanner
+    /// dropped the ESC and the `]` after it, and kept `8;;https://…` as text.
+    #[test]
+    fn a_terminal_hyperlink_leaves_no_debris() {
+        let link = "\x1b]8;;https://npm.im/left-pad\x07left-pad\x1b]8;;\x07";
+        let text = format!("progress 10%\rprogress 100%\nadded {link}\nadded {link}\nadded {link}\n");
+        let out = compact(&text);
+        assert!(!out.contains("8;;") && !out.contains("npm.im"), "{out:?}");
+        assert!(out.contains("left-pad"), "{out:?}");
+    }
 }

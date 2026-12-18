@@ -1975,3 +1975,2051 @@ file = "crates/tokenade-cli/assets/openclaw_plugin/index.js:1"
 reason = "le plugin lance le binaire `tokenade`, que `tokenade install` a posé lui-même avant d'écrire ce plugin dans le dossier de l'agent : ce n'est pas un paquet npm à déclarer, et le plugin n'a pas de package.json"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "dfe954cfefb8a128"
+rule = "vulnerable-dependency"
+file = "Cargo.lock:2445"
+reason = "lru n'entre que par wreq, lui-même tiré seulement par la fonction optionnelle `impersonate` (crates/tokenade-core/Cargo.toml), absente du défaut et de toute construction publiée (release.yml ne passe aucun --features) : aucun binaire distribué ne le contient"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "0507b3ea542d58f7"
+rule = "unmaintained-crate"
+file = "Cargo.lock:2738"
+reason = "number_prefix n'entre que par indicatif <- tokenizers <- model2vec-rs, devenu dépendance de développement (un seul test, embeddings_match_model2vec) : le binaire livré ne le contient plus (cargo tree -e normal ne le montre pas)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "cc0518b7bb7b0a23"
+rule = "vulnerable-dependency"
+file = "Cargo.lock:2738"
+reason = "number_prefix n'entre que par indicatif <- tokenizers <- model2vec-rs, devenu dépendance de développement (un seul test, embeddings_match_model2vec) : le binaire livré ne le contient plus (cargo tree -e normal ne le montre pas)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "aeb6cdfc50790199"
+rule = "unmaintained-crate"
+file = "Cargo.lock:2861"
+reason = "paste est une macro procédurale (proc-macro) tirée par tokenizers : elle s'exécute à la compilation et n'est pas liée dans le binaire livré"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "410e2a90dc31ae7a"
+rule = "vulnerable-dependency"
+file = "Cargo.lock:2861"
+reason = "paste est une macro procédurale (proc-macro) tirée par tokenizers : elle s'exécute à la compilation et n'est pas liée dans le binaire livré"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5d0073053fc083b4"
+rule = "same-name-function"
+file = "crates/tk-formats/src/icalendar.rs:14"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8c93250b962267e3"
+rule = "same-name-function"
+file = "crates/tk-formats/src/email.rs:27"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9dcf3f9c4b7af75a"
+rule = "same-name-function"
+file = "crates/tk-formats/src/email.rs:75"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6cd6b9f22385b88b"
+rule = "same-name-function"
+file = "crates/tk-formats/src/ndjson.rs:37"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a3850aad9d49bc31"
+rule = "same-name-function"
+file = "crates/tk-formats/src/ndjson.rs:147"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "1ccc2f392632939e"
+rule = "same-name-function"
+file = "crates/tk-formats/src/vcard.rs:14"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "1879db73ce0f2fa3"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/apropos.rs:15"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ada00fd020d0b578"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/arp.rs:14"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3c2d7b9d92b3cb61"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/arp.rs:28"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3bcafafeefd02d69"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/at.rs:12"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9ff52c1554a78f90"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/at.rs:29"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a9fef40935afed57"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/codex.rs:49"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4851d8d103078a1d"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/crontab.rs:22"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "64a347f762e726c5"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/crontab.rs:58"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "701f1e20512e68c0"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/dmesg.rs:17"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8fff912e9df92301"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/dmesg.rs:33"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "671c0fc5a27c749c"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/dpkg_list.rs:26"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9c3e86c66a43b32f"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/dpkg_listfiles.rs:46"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f185da5f1fd059d2"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/dpkg_listfiles.rs:56"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5a414dfbc7b36004"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/env.rs:33"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "17573174223e7f24"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/fsck.rs:19"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a2d052a8239ee74d"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/fsck.rs:28"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e5d3502040d0d770"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/getfacl.rs:119"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "18e4e38363695f3c"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/grep_context.rs:56"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c29ed188af8a8292"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/grep_context.rs:132"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "76cca1a53808cee4"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/grep_count.rs:59"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ab8b844bfc7d0402"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/grep_count.rs:71"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5e24de7ee0db487e"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ifconfig.rs:44"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a0962f45a73e4d7c"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ifconfig.rs:71"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4ef47f4312a21153"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ip.rs:33"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6d11d562b2773eae"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ip.rs:188"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "40efdb4e2521c983"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/iptables.rs:19"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b68300b49709b182"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/iptables.rs:27"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "31434b89cb765a6f"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/last.rs:14"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "378bf4b4bb5ecb93"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/last.rs:30"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "859cc571521ab9d7"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ldd.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "2d21d5dca2d34064"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ldd.rs:26"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "559c8d30cdd7d7d6"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ls_recursive.rs:80"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "90138037daf072b8"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ls_recursive.rs:97"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7a80a113886068b2"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/lsblk.rs:33"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "23d5729c893da6cd"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/lsblk.rs:49"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5a55f51a731b9c43"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/lscpu.rs:46"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9c062b688acb1469"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/lscpu.rs:131"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "93fb366208a8ca0b"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/lsof.rs:21"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4a0e480af7dff233"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/lsof.rs:42"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "13b1a1749114f3b0"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/lspci.rs:4"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b568815bbacba5e5"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/lsusb.rs:4"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5de7c185aa4cdc1c"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/mount.rs:31"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "cc5d23268b1d8832"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/nmap.rs:26"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "832591cbcdfdcfac"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/pacman.rs:34"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "06ebfc80056f57f0"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/pacman.rs:51"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e6dbb0afa195885f"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ping.rs:62"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a8b70aacfe85534a"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/route.rs:14"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "cdaf131d1f2b8c7f"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/rustup.rs:39"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3845db8bb45ad2a5"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/rustup.rs:86"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "34f6d6d2e34f4962"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ss.rs:16"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "2190fe5cec7704a4"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ss.rs:24"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "d8669302e3bb5ef1"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/systemctl.rs:34"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9f8cc7d1925b6a78"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/systemctl.rs:43"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8e2464cdc5d7e226"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/top.rs:57"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7a359ece5d55fba0"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/traceroute.rs:19"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3c7f9fcadcc241ac"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/traceroute.rs:28"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6bbf55c2c04675f9"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/tree.rs:41"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "50809b93bbc1e8e8"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/tree.rs:50"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "cdbd9d81254e04ea"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/unittest.rs:38"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8cb2539e43e91149"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/who.rs:28"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4f3546efbbf2c657"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/whoami.rs:14"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e8c54d50924beb7d"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/macos/defaults.rs:20"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "78dac303375bf7c7"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/macos/defaults.rs:31"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9cc94f2c263998da"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/macos/ifconfig.rs:39"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "924acd1b89a1c79c"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/macos/launchctl.rs:23"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "d9fde262a4bb3a5d"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/macos/netstat.rs:14"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "cef67e9be2bfc189"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/macos/ps.rs:19"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "778fe664a29751ca"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/macos/system_profiler.rs:41"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6cf22fd5dc3eac9c"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/macos/top.rs:53"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c9278019be65c467"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/windows/dir.rs:22"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "54cf861ed61bc4a0"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/windows/dir.rs:34"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "805caec570f5fbf0"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/windows/get_childitem.rs:54"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a7aa900d63d27118"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/windows/netstat.rs:27"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f3dd963837f44a38"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/windows/schtasks.rs:49"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6c0a0a0f82aa362a"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/windows/tasklist.rs:25"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6fddf8dd86efe968"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/mcp_compact.rs:213"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9f389fbd929db2ab"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/mcp_compact.rs:266"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b870ca135cfaf81e"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/mcp_compact.rs:379"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c797b65315c5a49d"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/mcp_compact.rs:411"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "72a2f510d6819020"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/mcp_compact.rs:458"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c89f3830d8adc35a"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/mcp_compact.rs:472"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "07be87ab2d960564"
+rule = "same-name-function"
+file = "crates/tk-formats/src/ansible.rs:48"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ceb84ee8fd0ff95b"
+rule = "same-name-function"
+file = "crates/tk-formats/src/ansible.rs:155"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "1f1f0985999792d0"
+rule = "same-name-function"
+file = "crates/tk-formats/src/base64_blob.rs:71"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "90d756016735248d"
+rule = "same-name-function"
+file = "crates/tk-formats/src/bibtex.rs:56"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9e827fc3f70ef48d"
+rule = "same-name-function"
+file = "crates/tk-formats/src/bibtex.rs:88"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9d5a00939bbd6311"
+rule = "same-name-function"
+file = "crates/tk-formats/src/cargobench.rs:74"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "2af3b8c43506a2d7"
+rule = "same-name-function"
+file = "crates/tk-formats/src/cargobench.rs:162"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "84c5b363e825e21f"
+rule = "same-name-function"
+file = "crates/tk-formats/src/containerlogs.rs:43"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "cdb75431e91c0148"
+rule = "same-name-function"
+file = "crates/tk-formats/src/containerlogs.rs:134"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "18d418cb715034ff"
+rule = "same-name-function"
+file = "crates/tk-formats/src/edge_error.rs:133"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "af35328f72b21d14"
+rule = "same-name-function"
+file = "crates/tk-formats/src/env.rs:198"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "252f6830e06b6da0"
+rule = "same-name-function"
+file = "crates/tk-formats/src/ghactions.rs:42"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "01bba63d2fc63d9f"
+rule = "same-name-function"
+file = "crates/tk-formats/src/ghactions.rs:159"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9f0a6e6db7f1c2ff"
+rule = "same-name-function"
+file = "crates/tk-formats/src/graphql.rs:55"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "25cd9a37a2dbda16"
+rule = "same-name-function"
+file = "crates/tk-formats/src/graphql.rs:181"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "54467da2e1f87958"
+rule = "same-name-function"
+file = "crates/tk-formats/src/har.rs:19"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "52f23d758b2cd21b"
+rule = "same-name-function"
+file = "crates/tk-formats/src/har.rs:132"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9d9183d3a9b1e277"
+rule = "same-name-function"
+file = "crates/tk-formats/src/junit.rs:87"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "772ae22ef3199ee9"
+rule = "same-name-function"
+file = "crates/tk-formats/src/jvmbuild.rs:132"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "1a539a48ca7c2543"
+rule = "same-name-function"
+file = "crates/tk-formats/src/k8smanifest.rs:49"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "39a9e54ba8682285"
+rule = "same-name-function"
+file = "crates/tk-formats/src/k8smanifest.rs:242"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "11bbb3eeffa52cba"
+rule = "same-name-function"
+file = "crates/tk-formats/src/kubectl.rs:31"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "97836559a49ebb31"
+rule = "same-name-function"
+file = "crates/tk-formats/src/kubectl.rs:430"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9cc72a184553420d"
+rule = "same-name-function"
+file = "crates/tk-formats/src/latex.rs:39"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6fe2e19c744fec65"
+rule = "same-name-function"
+file = "crates/tk-formats/src/latex.rs:68"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "79b92528688083b1"
+rule = "same-name-function"
+file = "crates/tk-formats/src/lockfile.rs:39"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "0e71b410c7b0154f"
+rule = "same-name-function"
+file = "crates/tk-formats/src/lockfile.rs:78"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3a6cfba5e8938751"
+rule = "same-name-function"
+file = "crates/tk-formats/src/makefile.rs:65"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5760070337153910"
+rule = "same-name-function"
+file = "crates/tk-formats/src/makefile.rs:236"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ab0b797bb22f0310"
+rule = "same-name-function"
+file = "crates/tk-formats/src/markdown.rs:230"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "0637da5ed116f7d1"
+rule = "same-name-function"
+file = "crates/tk-formats/src/metrics.rs:25"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "13514894ec859d2c"
+rule = "same-name-function"
+file = "crates/tk-formats/src/minified.rs:45"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "df926be6dd064cff"
+rule = "same-name-function"
+file = "crates/tk-formats/src/minified.rs:144"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "662c3f3bee398eee"
+rule = "same-name-function"
+file = "crates/tk-formats/src/openapi.rs:44"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "74bb7aecc3586847"
+rule = "same-name-function"
+file = "crates/tk-formats/src/openapi.rs:60"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7c6051b4a87abe88"
+rule = "same-name-function"
+file = "crates/tk-formats/src/sourcemap.rs:35"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4ccc3208c89fcf11"
+rule = "same-name-function"
+file = "crates/tk-formats/src/sourcemap.rs:48"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "96bd67d6945a046a"
+rule = "same-name-function"
+file = "crates/tk-formats/src/sql.rs:33"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "366a4a193c03ea54"
+rule = "same-name-function"
+file = "crates/tk-formats/src/sql.rs:70"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "fb431c219700e11a"
+rule = "same-name-function"
+file = "crates/tk-formats/src/systemd.rs:47"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "edfcad2d97d1cb14"
+rule = "same-name-function"
+file = "crates/tk-formats/src/systemd.rs:254"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3aa1e88fe7ec4801"
+rule = "same-name-function"
+file = "crates/tk-formats/src/tabular.rs:215"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "2bf75904d4569496"
+rule = "same-name-function"
+file = "crates/tk-formats/src/terraform.rs:32"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "dc920d74357b050e"
+rule = "same-name-function"
+file = "crates/tk-formats/src/transcript_view.rs:29"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "348f1d40e72d0627"
+rule = "same-name-function"
+file = "crates/tk-formats/src/transcript_view.rs:61"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5b1849f0585b78b2"
+rule = "same-name-function"
+file = "crates/tk-formats/src/transcript_view.rs:181"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "276d60548ddffefd"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/argocd_app_diff.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4cb7995d5b971622"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/artisan.rs:22"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e661bd5c2f1b32ca"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/aws_s3_ls.rs:4"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "261d6a6426ef3093"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/aws_s3_ls.rs:12"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "60dd75595a82efbc"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/btrfs_device_stats.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "21d4590a1ce1e9b0"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/cargo_nextest.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "314c47d06a6eee51"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/chmod.rs:58"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e5d54bd572202cd4"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/curl_progress.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "d3508c873a5d4bce"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/df.rs:14"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "0ba63ea9b9e36600"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/df_T.rs:12"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "780b08255f5bbb4e"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/df_a.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b0fca0ef68743635"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/df_h.rs:12"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7edcee6f938731d5"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/df_i.rs:14"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "fef28073943d32f3"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/df_table.rs:32"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f5ed8a5f3490856e"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/df_x.rs:12"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "18da97aae7046854"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/diff.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8b6d0731b8abb101"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/diff_r.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6abafae05666602c"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/diff_u.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "69cfca251d3cf904"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/docker_compose_ps_quiet.rs:4"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "72c7a5945dabdadf"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/docker_compose_ps_quiet.rs:11"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "911a29d8ed51cf35"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/docker_diff.rs:4"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "28865d75b7c19966"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/docker_diff.rs:14"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "fc2d293fa0635c98"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/docker_ps_quiet.rs:4"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "0fa0e120e9353028"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/docker_ps_quiet.rs:12"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "eaf7b3c05a2492a6"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/du_a.rs:12"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "84dd92366484adab"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/du_cmd.rs:12"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5437f5b61de8f5c3"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/du_d.rs:10"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6e5a85ebd4946a02"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/du_sh.rs:12"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "d0e5d56591f35a82"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/du_size.rs:68"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "27f5613e92892c4e"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/fuser.rs:9"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9e5ad2fd38edb55d"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/fuser.rs:20"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ffb4a1981e0612e2"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/getent.rs:30"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "172b55e334b6a494"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/getent.rs:66"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4a74335fb033d0a5"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/getent_group.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "add83222f5ff4e89"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/getent_passwd.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "13c650f34ab22d34"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/gh.rs:35"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "35f2e8848ec80eb1"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/gh.rs:50"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6f5ec96f42be5488"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/gh_pr_diff.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a5d4705cad2f66d8"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/git_diff_numstat.rs:24"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6e006658ae0675d9"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/git_diff_numstat.rs:44"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6e0dfc309700e81e"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/git_log_oneline.rs:3"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f13605696ffd5a38"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/git_rev_list.rs:3"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "27a8a044906a25c0"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/git_show.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "bd488a22acd6613b"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/git_submodule_status.rs:5"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8b92efc62c760088"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/go_test.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9374f13d4ed34c71"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/grep_context_fold.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "90fd48879b41bac5"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/grep_count_fold.rs:18"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "64866771410179da"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/grep_n.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6b03b6974ed98b80"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/helm_diff.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "30fad882931e0b7e"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/hwinfo_linux.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8fbc5eab47a29e50"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/kubectl/get_name.rs:22"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8f4d807db52742ec"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/kubectl_api_versions.rs:4"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a8e38a3366cd530f"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/kubectl_api_versions.rs:12"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "21e339976eea4445"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/kubectl_get.rs:5"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "edfd7ba3f1d3e815"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ldd_v.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8e5eaa3c9c1ccd13"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ls.rs:69"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "255e200b473b7c03"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ls_a.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a5ea4b506793680d"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ls_basic.rs:45"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c21449071d30f355"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ls_l.rs:10"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "fe270686d134cd36"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ls_long.rs:10"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "1813c829ee45d369"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/netstat.rs:132"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c8aa56150d83a49c"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/netstat.rs:151"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ad15e6f6dade484a"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/netstat.rs:163"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "46ada2ba9acd291a"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/npm_list.rs:9"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3d75625ba1ffde2b"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/npm_run_script.rs:80"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9bea07eb9dfd6a4d"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/pgrep.rs:33"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "409ee4bbd402804a"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/pip.rs:14"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "d2e4cf6623525563"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ps_aux.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "61055858fcfcaa50"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ps_axjf.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9d6fbdc6a9b14518"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ps_ef.rs:12"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4e74d24b777e7901"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ps_o.rs:14"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "fa73cf63e5d3e15f"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ps_t.rs:11"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8f34c11eb08b2b73"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ps_table.rs:32"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "daf44353f139f0ef"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/pytest.rs:17"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5ff462ff42f0222a"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/ssh_keyscan.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "477c0761c8da9ea0"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/strace.rs:82"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "eec5addb1b06bdc7"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/strace_p.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c77378dff13f5b06"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/strings.rs:20"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "d11bdc86974c7e06"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/systemd_analyze_verify.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a4a144d24e6594fa"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/terraform_providers.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "d57446089d351ca0"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/traceroute_progress.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "dec78b961c4d1107"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/w_h.rs:13"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a0ef5bf2690990a0"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/which_cmd.rs:15"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7063d14713274c7b"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/macos/brew_outdated.rs:66"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6c579dd80b3a037f"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/filelist/detect.rs:67"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "30017ab4c177cbd6"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/tsc.rs:88"
+reason = "contrat des modules de format et de commande : chaque module expose detect / try_compact / compact (et compact_with_savings) sous ces noms, que le registre (cmd/<os>/ généré par build.rs, tk-formats) appelle module par module ; des corps différents sont le but, un nom unique les rendrait inappelables par le registre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "bd53a4d2354be619"
+rule = "same-name-function"
+file = "crates/tokenade-cli/src/hooks/websearch_post.rs:461"
+reason = "trois règles différentes, chacune documentée sur place : isolate garde l'indentation des listes (la profondeur d'imbrication), websearch_post garde l'espacement intérieur (blocs de code), markup_marks réduit les lignes vides seulement ; une version commune casserait deux des trois"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "992edd076408e71b"
+rule = "same-name-function"
+file = "crates/tk-formats/src/icalendar.rs:50"
+reason = "deux grammaires sans rapport : une ligne iCalendar (propriété;paramètres:valeur, lignes repliées) et une ligne de journal d'accès HTTP"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "669efb3e5af153fc"
+rule = "same-name-function"
+file = "crates/tokenade-bench/src/bin/page_loss.rs:364"
+reason = "deux bancs avec leur propre normalisation de comparaison (page_loss compare des pages web, docs_corpus des extractions de documents) ; code de banc, pas de produit"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "45619b4c09a0b6f8"
+rule = "same-name-function"
+file = "crates/tk-fold/src/dedup_ref/store.rs:85"
+reason = "chaque magasin (dedup.db, la file d'éviction de disclose) a son schéma et ses requêtes ; seul le nom est commun, le mécanisme de détection est déjà partagé (redact)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b894ae82e3edc314"
+rule = "same-name-function"
+file = "crates/tokenade-bench/src/bin/searchout_headroom.rs:71"
+reason = "un banc (searchout_headroom) et un compacteur (next_route_table) : préfixe de chemins par composants d'un côté, par caractères de route de l'autre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "aca1cf7c29115a2c"
+rule = "same-name-function"
+file = "crates/tokenade-cli/src/install/gemini_hooks/register.rs:110"
+reason = "deux formats de configuration : une entrée de hook Gemini (register) et une entrée d'intégration lue à la désinstallation, reconnues chacune à ses propres champs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "9ed379025d19055d"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/ini.rs:187"
+reason = "deux syntaxes de commentaire : `;`/`#` en INI, `%` non échappé en LaTeX"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "fbffcdef2dfc3911"
+rule = "same-name-function"
+file = "crates/tk-agents/src/agent_gemini.rs:70"
+reason = "méthode du trait TranscriptParser : une implémentation par agent (Gemini, Qwen, Claude Code), chacune lit le format de transcription de son agent"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a20db997b0828919"
+rule = "same-name-function"
+file = "crates/tk-agents/src/agent_qwen.rs:64"
+reason = "méthode du trait TranscriptParser : une implémentation par agent (Gemini, Qwen, Claude Code), chacune lit le format de transcription de son agent"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "767a30fe5d2e2d88"
+rule = "same-name-function"
+file = "crates/tk-agents/src/claudecode_transcript/by_day.rs:271"
+reason = "méthode du trait TranscriptParser : une implémentation par agent (Gemini, Qwen, Claude Code), chacune lit le format de transcription de son agent"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "595929b8033cd76b"
+rule = "same-name-function"
+file = "crates/tk-agents/src/detect/from_env.rs:206"
+reason = "deux détections sans rapport : l'agent qui exécute (variables d'environnement) et le framework d'un projet (fichiers à la racine)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "292d9e0d0f14648e"
+rule = "same-name-function"
+file = "crates/tk-formats/src/graphql.rs:435"
+reason = "deux usages distincts : graphql réduit l'espace d'une requête sur une ligne, web_tree celui d'un nœud de texte HTML ; les corps diffèrent selon le format"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "a74868881c5c2ca7"
+rule = "same-name-function"
+file = "crates/tk-formats/src/latex.rs:128"
+reason = "deux syntaxes de commentaire : `;`/`#` en INI, `%` non échappé en LaTeX"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "38c6f1706174510f"
+rule = "same-name-function"
+file = "crates/tokenade-bench/src/docs_corpus.rs:50"
+reason = "deux bancs avec leur propre normalisation de comparaison (page_loss compare des pages web, docs_corpus des extractions de documents) ; code de banc, pas de produit"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "928f2cc716ce6178"
+rule = "same-name-function"
+file = "crates/tokenade-bench/src/docs_corpus.rs:161"
+reason = "bancs distincts : chacun vérifie son propre corpus avant de mesurer"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c82c833ed276b416"
+rule = "same-name-function"
+file = "crates/tokenade-bench/src/transcripts/families.rs:181"
+reason = "bancs distincts : chacun vérifie son propre corpus avant de mesurer"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c7481330716415f1"
+rule = "same-name-function"
+file = "crates/tokenade-cli/src/bench_cli.rs:105"
+reason = "deux affichages différents : bench_cli aligne une colonne avec `n/a` pour l'absence (Option), mcp_proxy choisit 4 décimales sous le centime et 2 au-delà"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "db85f0340b0735c3"
+rule = "same-name-function"
+file = "crates/tokenade-cli/src/bench_cli.rs:132"
+reason = "troncatures différentes : diff.rs dit combien de caractères il a coupés (`…[+N chars]`), bench_cli remet d'abord le texte sur une ligne (espaces réduits) ; la troncature simple avec `…` est partagée (tk_fold::compress::ellipsize)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ce77111b08dc825c"
+rule = "same-name-function"
+file = "crates/tokenade-cli/src/install/uninstall/integrations.rs:302"
+reason = "deux formats de configuration : une entrée de hook Gemini (register) et une entrée d'intégration lue à la désinstallation, reconnues chacune à ses propres champs"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "3f3361e43823cd92"
+rule = "same-name-function"
+file = "crates/tokenade-cli/src/mcp_proxy/subcommands.rs:163"
+reason = "deux affichages différents : bench_cli aligne une colonne avec `n/a` pour l'absence (Option), mcp_proxy choisit 4 décimales sous le centime et 2 au-delà"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "5ed06a3225e9ec8a"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/accesslog.rs:139"
+reason = "deux grammaires sans rapport : une ligne iCalendar (propriété;paramètres:valeur, lignes repliées) et une ligne de journal d'accès HTTP"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "feb00550458fc627"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/dart_dispatcher/mod.rs:33"
+reason = "deux formats de diagnostic de compilateur : dart analyze et msbuild ; chaque module de commande lit le sien"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6bfa5342d0013b7d"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/dotnet_dispatcher/msbuild.rs:38"
+reason = "deux formats de diagnostic de compilateur : dart analyze et msbuild ; chaque module de commande lit le sien"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "605c98fc0401cd30"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/git/branch.rs:21"
+reason = "un module par sous-commande git (branch, stash) : compact(output) est le point d'entrée de chaque compacteur, le registre l'appelle par module"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "b48b7e54262fc506"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/git/stash.rs:24"
+reason = "un module par sous-commande git (branch, stash) : compact(output) est le point d'entrée de chaque compacteur, le registre l'appelle par module"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "cc1f06341504755c"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/cmd/linux/next_route_table.rs:82"
+reason = "un banc (searchout_headroom) et un compacteur (next_route_table) : préfixe de chemins par composants d'un côté, par caractères de route de l'autre"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e0035cdf8e7c027b"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/diff.rs:383"
+reason = "troncatures différentes : diff.rs dit combien de caractères il a coupés (`…[+N chars]`), bench_cli remet d'abord le texte sur une ligne (espaces réduits) ; la troncature simple avec `…` est partagée (tk_fold::compress::ellipsize)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c402074d945082df"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/disclose/eviction.rs:51"
+reason = "chaque magasin (dedup.db, la file d'éviction de disclose) a son schéma et ses requêtes ; seul le nom est commun, le mécanisme de détection est déjà partagé (redact)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "78cbbc8f227f5050"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/docs/markup_marks.rs:400"
+reason = "trois règles différentes, chacune documentée sur place : isolate garde l'indentation des listes (la profondeur d'imbrication), websearch_post garde l'espacement intérieur (blocs de code), markup_marks réduit les lignes vides seulement ; une version commune casserait deux des trois"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f33ef527c9e951b8"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/framework.rs:145"
+reason = "deux détections sans rapport : l'agent qui exécute (variables d'environnement) et le framework d'un projet (fichiers à la racine)"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "0e0f84f373310b77"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/web/isolate.rs:361"
+reason = "trois règles différentes, chacune documentée sur place : isolate garde l'indentation des listes (la profondeur d'imbrication), websearch_post garde l'espacement intérieur (blocs de code), markup_marks réduit les lignes vides seulement ; une version commune casserait deux des trois"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "71326d14d4ad185c"
+rule = "same-name-function"
+file = "crates/tokenade-core/src/web_tree.rs:451"
+reason = "deux usages distincts : graphql réduit l'espace d'une requête sur une ligne, web_tree celui d'un nœud de texte HTML ; les corps diffèrent selon le format"
+by = "agent"
+date = "2026-12-18"

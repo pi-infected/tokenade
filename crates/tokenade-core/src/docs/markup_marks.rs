@@ -428,33 +428,7 @@ pub(super) fn collapse_whitespace(s: &str) -> String {
 /// `&amp;` is decoded LAST: doing it first would turn `&amp;#228;` (a literal
 /// "&#228;" in the source) into `ä`, inventing content that was never there.
 pub(super) fn decode_entities(s: &str) -> String {
-    let mut out = if s.contains("&#") {
-        re(r"&#(x[0-9A-Fa-f]+|[0-9]+);")
-            .replace_all(s, |c: &regex::Captures<'_>| {
-                let raw = &c[1];
-                let code = raw
-                    .strip_prefix('x')
-                    .or_else(|| raw.strip_prefix('X'))
-                    .and_then(|h| u32::from_str_radix(h, 16).ok())
-                    .or_else(|| raw.parse::<u32>().ok());
-                match code.and_then(char::from_u32) {
-                    Some(ch) => ch.to_string(),
-                    // Unmappable code point: leave the reference verbatim
-                    // rather than drop a character the reader may need.
-                    None => c[0].to_string(),
-                }
-            })
-            .into_owned()
-    } else {
-        s.to_string()
-    };
-    out = out
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .replace("&nbsp;", " ");
-    out.replace("&amp;", "&")
+    crate::web::decode_entities(s)
 }
 
 #[cfg(test)]

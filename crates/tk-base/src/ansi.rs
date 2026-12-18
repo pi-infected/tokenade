@@ -154,9 +154,7 @@ mod osc_stripping {
 /// the empty trailing piece, not `"foo"`. We now strip the trailing
 /// CRLF carriage return before handling progress-bar redraws.
 pub fn strip_ansi(s: &str) -> String {
-    let s = ansi_re().replace_all(s, "");
-    let s = osc_re().replace_all(&s, "");
-    let s = esc_other_re().replace_all(&s, "").into_owned();
+    let s = strip_escapes(s);
     s.split('\n')
         .map(|raw| {
             // 1) Drop the trailing carriage returns so a plain "line\r"
@@ -177,6 +175,15 @@ pub fn strip_ansi(s: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// The terminal escape sequences alone (CSI, OSC — hyperlinks, titles — and
+/// the other `ESC x` forms), every other character kept, `\r` included: for a
+/// caller that reads the redraws itself (`npm` counts them).
+pub fn strip_escapes(s: &str) -> String {
+    let s = ansi_re().replace_all(s, "");
+    let s = osc_re().replace_all(&s, "");
+    esc_other_re().replace_all(&s, "").into_owned()
 }
 
 #[cfg(test)]

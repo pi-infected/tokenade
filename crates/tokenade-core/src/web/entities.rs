@@ -33,7 +33,6 @@ pub fn decode_entities(s: &str) -> String {
         ("&gt;", ">"),
         ("&quot;", "\""),
         ("&apos;", "'"),
-        ("&#39;", "'"),
         ("&mdash;", "—"),
         ("&ndash;", "–"),
         ("&hellip;", "…"),
@@ -142,31 +141,57 @@ pub fn decode_entities(s: &str) -> String {
         ("&tilde;", "˜"),
         ("&minus;", "−"),
     ];
-    let mut out = s.to_string();
-    for (from, to) in pairs {
-        out = out.replace(from, to);
+    // ONE pass over every reference, each decoded once. Replacing the table
+    // entry by entry decoded `&amp;` first and then read its output again:
+    // `&amp;lt;` (a page that SHOWS `&lt;`, every HTML tutorial) reached the
+    // agent as `<`, and `&amp;#60;` the same. A reference the table does not
+    // know, or a code point that does not exist, stays verbatim rather than
+    // vanish.
+    re(r"&(#[xX][0-9A-Fa-f]{1,6}|#[0-9]{1,7}|[A-Za-z][A-Za-z0-9]{1,31});")
+        .replace_all(s, |c: &regex::Captures<'_>| {
+            let whole = &c[0];
+            let name = &c[1];
+            let numeric = match name.strip_prefix('#') {
+                Some(n) => match n.strip_prefix(['x', 'X']) {
+                    Some(h) => u32::from_str_radix(h, 16).ok(),
+                    None => n.parse::<u32>().ok(),
+                },
+                None => None,
+            };
+            if name.starts_with('#') {
+                return numeric
+                    .and_then(char::from_u32)
+                    .map_or_else(|| whole.to_string(), |ch| ch.to_string());
+            }
+            pairs
+                .iter()
+                .find(|(from, _)| *from == whole)
+                .map_or_else(|| whole.to_string(), |(_, to)| (*to).to_string())
+        })
+        .into_owned()
+}
+
+#[cfg(test)]
+mod one_pass {
+    use super::decode_entities;
+
+    /// Each reference is decoded once: what `&amp;` produces is never read
+    /// again, and what cannot be decoded is kept rather than dropped.
+    #[test]
+    fn an_escaped_reference_stays_a_reference() {
+        assert_eq!(
+            decode_entities("type &amp;lt;br&amp;gt;"),
+            "type &lt;br&gt;"
+        );
+        assert_eq!(decode_entities("&amp;#60;"), "&#60;");
+        assert_eq!(
+            decode_entities("f&uuml;r &lt;b&gt; &#228; &#xE9;"),
+            "für <b> ä é"
+        );
+        assert_eq!(
+            decode_entities("&#xD800; &bogus; &#39;"),
+            "&#xD800; &bogus; '"
+        );
+        assert_eq!(decode_entities("AT&T; R&D"), "AT&T; R&D");
     }
-    // Decode numeric entities (decimal): &#NNN;
-    let r = re(r"&#(\d{1,7});");
-    out = r
-        .replace_all(&out, |c: &regex::Captures| {
-            c.get(1)
-                .and_then(|m| m.as_str().parse::<u32>().ok())
-                .and_then(char::from_u32)
-                .map(|ch| ch.to_string())
-                .unwrap_or_default()
-        })
-        .into_owned();
-    // Hex numeric entities: &#xNNN;
-    let rh = re(r"&#[xX]([0-9a-fA-F]{1,6});");
-    out = rh
-        .replace_all(&out, |c: &regex::Captures| {
-            u32::from_str_radix(c.get(1).unwrap().as_str(), 16)
-                .ok()
-                .and_then(char::from_u32)
-                .map(|ch| ch.to_string())
-                .unwrap_or_default()
-        })
-        .into_owned();
-    out
 }

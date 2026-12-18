@@ -225,33 +225,11 @@ impl Section {
     }
 }
 
-/// Parse `# ..######` heading level from a line, returning the level and the
-/// trimmed heading text. Requires a space after the `#`s (ATX headings), so
-/// a bare `#foo` or a `####` rule is not misread as a heading.
-///
-/// A tab, or four-or-more spaces before a single `# `, is indented code
-/// — same gate as `markdown::outline::parse_heading` (round/2026-09-19-11).
-/// Depth ≥2 still matches when indented (PDF extractors).
-fn parse_heading(line: &str) -> Option<(usize, String)> {
-    let t = line.trim_start();
-    if !t.starts_with('#') {
-        return None;
-    }
-    let hashes = t.chars().take_while(|&c| c == '#').count();
-    if hashes == 0 || hashes > 6 {
-        return None;
-    }
-    let rest = &t[hashes..];
-    if !rest.starts_with(' ') && !rest.starts_with('\t') {
-        return None;
-    }
-    if hashes == 1
-        && (line.starts_with('\t') || line.bytes().take_while(|&b| b == b' ').count() > 3)
-    {
-        return None;
-    }
-    Some((hashes, rest.trim().to_string()))
-}
+// An ATX heading's level and text (space after the `#`s; a single indented
+// `# ` is code): the reader the Markdown outline uses. This module carried a
+// copy of it, "same gate" by its own comment; one reader means a heading RAG
+// splits on is a heading the outline shows.
+use crate::markdown::parse_heading;
 
 /// Segment markdown into sections by heading hierarchy, maintaining an
 /// ancestor breadcrumb stack. Content before the first heading becomes a

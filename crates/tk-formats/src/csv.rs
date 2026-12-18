@@ -209,13 +209,7 @@ pub fn compact_with(input: &str, opts: &CompactOptions) -> String {
     out
 }
 
-fn truncate(s: &str, cap: usize) -> String {
-    if s.chars().count() <= cap {
-        return s.to_string();
-    }
-    let head: String = s.chars().take(cap).collect();
-    format!("{head}…")
-}
+use tk_fold::compress::ellipsize as truncate;
 
 /// Encode a single CSV cell, quoting when the delimiter, quote, CR, or LF is
 /// present, and doubling embedded quotes per RFC 4180.
