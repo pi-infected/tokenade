@@ -787,6 +787,21 @@ mod the_user_decides_on_auto_update {
         assert_eq!(consent(), Consent::Off);
     }
 
+    // qcheck-test: family=functional item=405 covers=updater/5
+    #[test]
+    fn upgrade_on_and_off_are_the_only_choices_and_the_model_reads_them_back() {
+        let _h = home();
+        assert_eq!(load_machine(1).unwrap().choice, "unset");
+        for refused in ["", "both", "maybe"] {
+            assert!(consent_set(refused).is_err(), "`{refused}` must be refused");
+            assert_eq!(load_machine(1).unwrap().choice, "unset", "a refusal writes nothing");
+        }
+        consent_set("off").unwrap();
+        assert_eq!(load_machine(1).unwrap().choice, "off");
+        consent_set("on").unwrap();
+        assert_eq!(load_machine(1).unwrap().choice, "on");
+    }
+
     // qcheck-test: family=interaction item=405 covers=updater/6
     #[test]
     fn the_environment_variable_still_wins_over_an_on_choice() {

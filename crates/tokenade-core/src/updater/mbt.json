@@ -1,0 +1,15 @@
+{
+  "lang": "rs",
+  "app": "tokenade",
+  "noop": "CLI --version",
+  "inputs": [
+    {"call": "CLI upgrade", "args": "upgrade --{flag}", "actions": ["consent.set"], "ret": "exit"}
+  ],
+  "unobserved": {
+    "machines.asked": "process",
+    "machines.applied": "process",
+    "machines.appliedOff": "process",
+    "envOff": "process",
+    "releases": "third-party"
+  }
+}

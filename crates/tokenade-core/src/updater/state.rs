@@ -291,6 +291,38 @@ pub fn set_consent(c: Consent) -> std::io::Result<()> {
     Ok(())
 }
 
+/// What the model-based test reads back for a machine: the recorded choice,
+/// `"unset"`, `"on"` or `"off"` (updater/CDC.md rule 1).
+#[derive(serde::Serialize)]
+pub struct MachineChoice {
+    pub choice: &'static str,
+}
+
+/// The one machine Tokenade runs on; the spec numbers it, the files do not.
+// @biz load: machines
+pub fn load_machine(_id: i64) -> Option<MachineChoice> {
+    let choice = match consent() {
+        Consent::Unset => "unset",
+        Consent::On => "on",
+        Consent::Off => "off",
+    };
+    Some(MachineChoice { choice })
+}
+
+/// `tokenade upgrade --on` / `--off` (updater/CDC.md rule 5), by a user or an
+/// agent. Any other value changes nothing and is refused.
+// @biz action: consent.set
+pub fn consent_set(flag: &str) -> Result<(), String> {
+    let choice = if flag == "on" {
+        Consent::On
+    } else if flag == "off" {
+        Consent::Off
+    } else {
+        return Err(format!("no such automatic-update choice: `{flag}`"));
+    };
+    set_consent(choice).map_err(|e| e.to_string())
+}
+
 /// Whether `tokenade install` asks the question (CDC rule 2).
 pub fn install_asks(current: Consent, flag: InstallFlag, interactive: bool) -> bool {
     flag == InstallFlag::None && interactive && current == Consent::Unset

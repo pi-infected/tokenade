@@ -100,7 +100,7 @@ pub(crate) fn cmd_upgrade(rest: &[String]) -> i32 {
     if rest.iter().any(|a| a == "--off") {
         // The recorded choice (updater/CDC.md rule 5): the `off` marker,
         // which every earlier version also reads, and never the `on` one.
-        match updater::set_consent(updater::Consent::Off) {
+        match updater::consent_set("off") {
             Ok(()) => {
                 println!(
                     "✓ Auto-update disabled. (sentinel at {})",
@@ -117,7 +117,7 @@ pub(crate) fn cmd_upgrade(rest: &[String]) -> i32 {
     } else if rest.iter().any(|a| a == "--on") {
         // #783 — say whether the command flipped anything.
         let was = updater::consent();
-        match updater::set_consent(updater::Consent::On) {
+        match updater::consent_set("on") {
             Ok(()) if was == updater::Consent::Off => {
                 println!("✓ Auto-update re-enabled. Next CLI invocation will check (subject to 24h TTL).");
                 0
