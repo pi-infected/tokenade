@@ -15,31 +15,34 @@ use super::*;
 /// >5k-token raw content (unless value-folding or editable source), snapshot the
 /// > delivered line range for range-coverage dedup, log the miss, and return the
 /// > final code (0 = pass through, or 0 from a disclose emit).
-#[allow(
-    clippy::too_many_arguments,
-    reason = "each argument is a separate input of one decision, passed through from the caller"
-)]
 pub(crate) fn emit_passthrough_with_disclosure(
-    parsed: &serde_json::Value,
-    file_path: &str,
+    req: &ReadRequest<'_>,
     path: &std::path::Path,
-    cwd: &std::path::Path,
-    hash: &str,
-    content_hash: &str,
-    trimmed_hash: &str,
-    trimmed_current: &str,
-    path_key: &str,
-    sliced_current: &str,
-    session_id: &str,
-    range_version: &str,
-    range_key: &str,
-    offset: u64,
-    limit: u64,
+    range: &SessionRange<'_>,
     size: u64,
     editable_source_guard: bool,
     read_kind_folds_values: bool,
-    started: std::time::Instant,
 ) -> i32 {
+    let ReadRequest {
+        parsed,
+        file_path,
+        cwd,
+        hash,
+        content_hash,
+        sliced_current,
+        trimmed_hash,
+        trimmed_current,
+        path_key,
+        offset,
+        limit,
+        started,
+    } = *req;
+    let SessionRange {
+        session_id,
+        version: range_version,
+        key: range_key,
+    } = *range;
+
     // Path MISS or diff-not-worth-it — register the content under
     // BOTH the metadata-identity hash (fast HIT path next time) AND
     // the content hash (cross-tool dedup, so a later Bash producing

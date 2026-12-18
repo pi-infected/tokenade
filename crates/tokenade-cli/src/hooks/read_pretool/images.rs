@@ -300,17 +300,20 @@ pub(crate) fn handle_image_downscale_pretool(
 /// sighting registers the identity and passes through. Returns `Some(0)` on
 /// either arm (dedup-deny or first-sighting register), `None` when the path is
 /// not an image (caller continues).
-pub(crate) fn handle_image_dedup_or_register(
-    parsed: &serde_json::Value,
-    file_path: &str,
-    cwd: &std::path::Path,
-    hash: &str,
-    offset: u64,
-    limit: u64,
-    size: u64,
-    mtime: u64,
-    started: std::time::Instant,
-) -> Option<i32> {
+pub(crate) fn handle_image_dedup_or_register(id: &ReadIdentity<'_>) -> Option<i32> {
+    let ReadIdentity {
+        parsed,
+        file_path,
+        cwd,
+        hash,
+        offset,
+        limit,
+        size,
+        mtime,
+        started,
+        ..
+    } = *id;
+
     if is_image_path(file_path) {
         if tokenade_core::dedup_ref::lookup(cwd, hash).is_some() && ctx_claim_ok(parsed, hash) {
             // DENY the Read (not the head-slice/additionalContext path: Claude

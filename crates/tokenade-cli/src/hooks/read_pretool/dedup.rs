@@ -16,18 +16,20 @@ pub(crate) fn range_dedup_disabled() -> bool {
 /// bytes are already in the agent's earlier turn — substitute a `§ref` marker
 /// instead of re-shipping, guarded against inflation. Returns `Some(0)` on hit
 /// (substitute / inflation-skip / read-failure), `None` on lookup miss.
-pub(crate) fn handle_identity_dedup_hit(
-    parsed: &serde_json::Value,
-    file_path: &str,
-    path: &std::path::Path,
-    cwd: &std::path::Path,
-    hash: &str,
-    offset: u64,
-    limit: u64,
-    size: u64,
-    mtime: u64,
-    started: std::time::Instant,
-) -> Option<i32> {
+pub(crate) fn handle_identity_dedup_hit(id: &ReadIdentity<'_>) -> Option<i32> {
+    let ReadIdentity {
+        parsed,
+        file_path,
+        path,
+        cwd,
+        hash,
+        offset,
+        limit,
+        size,
+        mtime,
+        started,
+    } = *id;
+
     if tokenade_core::dedup_ref::lookup(cwd, hash).is_some() && ctx_claim_ok(parsed, hash) {
         // Cache HIT — substitute. The reason field becomes the
         // content the model sees as the "Read" result.
@@ -341,16 +343,24 @@ pub(super) fn doc_dedup_register(
 /// `Some(0)` only when it actually substitutes (passing the anti-inflation
 /// guard); `None` otherwise.
 pub(crate) fn handle_range_coverage_dedup(
-    parsed: &serde_json::Value,
-    file_path: &str,
-    path: &std::path::Path,
-    offset: u64,
-    limit: u64,
-    session_id: &str,
-    range_version: &str,
-    range_key: &str,
-    started: std::time::Instant,
+    id: &ReadIdentity<'_>,
+    range: &SessionRange<'_>,
 ) -> Option<i32> {
+    let ReadIdentity {
+        parsed,
+        file_path,
+        path,
+        offset,
+        limit,
+        started,
+        ..
+    } = *id;
+    let SessionRange {
+        session_id,
+        version: range_version,
+        key: range_key,
+    } = *range;
+
     // Range table is CONTEXT-scoped (transcript folded into the key), so
     // its claims are self-proving; the counter fallback only guards keys
     // without a transcript discriminator.

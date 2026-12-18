@@ -65,6 +65,34 @@ pub(crate) fn delivered_line_range(path: &std::path::Path, offset: u64, limit: u
     )
 }
 
+/// What every early phase of a Read knows before reading the bytes: the call,
+/// the file, the slice asked for, the file's identity (size, mtime) and the
+/// slice hash built from them. Four phases took these as nine or ten separate
+/// arguments, in slightly different orders.
+#[derive(Clone, Copy)]
+pub(crate) struct ReadIdentity<'a> {
+    pub(crate) parsed: &'a serde_json::Value,
+    pub(crate) file_path: &'a str,
+    pub(crate) path: &'a std::path::Path,
+    pub(crate) cwd: &'a std::path::Path,
+    /// Hash of path + slice + identity: the exact-read dedup key.
+    pub(crate) hash: &'a str,
+    pub(crate) offset: u64,
+    pub(crate) limit: u64,
+    pub(crate) size: u64,
+    pub(crate) mtime: u64,
+    pub(crate) started: std::time::Instant,
+}
+
+/// Where this read's ranges are remembered: the context it was delivered to,
+/// the file version (`mtime|size`) and the file's range key.
+#[derive(Clone, Copy)]
+pub(crate) struct SessionRange<'a> {
+    pub(crate) session_id: &'a str,
+    pub(crate) version: &'a str,
+    pub(crate) key: &'a str,
+}
+
 /// Consecutive dedup claims tolerated before the breaker full-serves.
 pub(crate) const BREAKER_TRIP: u64 = 2;
 
@@ -330,15 +358,23 @@ pub(crate) fn handle_read_pretool(parsed: &serde_json::Value, started: std::time
     // claims_unsafe gate (kept only inside ctx_claim_ok as the no-transcript
     // fallback + the compaction-recency check).
 
-    if let Some(rc) = handle_image_dedup_or_register(
-        parsed, file_path, &cwd, &hash, offset, limit, size, mtime, started,
-    ) {
+    let id = ReadIdentity {
+        parsed,
+        file_path,
+        path: &path,
+        cwd: &cwd,
+        hash: &hash,
+        offset,
+        limit,
+        size,
+        mtime,
+        started,
+    };
+    if let Some(rc) = handle_image_dedup_or_register(&id) {
         return rc;
     }
 
-    if let Some(rc) = handle_identity_dedup_hit(
-        parsed, file_path, &path, &cwd, &hash, offset, limit, size, mtime, started,
-    ) {
+    if let Some(rc) = handle_identity_dedup_hit(&id) {
         return rc;
     }
 
@@ -356,17 +392,12 @@ pub(crate) fn handle_read_pretool(parsed: &serde_json::Value, started: std::time
     let ctx_key = context_key(parsed);
     let range_version = format!("{mtime}|{size}");
     let range_key = tokenade_core::dedup_ref::range_file_key(file_path);
-    if let Some(rc) = handle_range_coverage_dedup(
-        parsed,
-        file_path,
-        &path,
-        offset,
-        limit,
-        &ctx_key,
-        &range_version,
-        &range_key,
-        started,
-    ) {
+    let range = SessionRange {
+        session_id: &ctx_key,
+        version: &range_version,
+        key: &range_key,
+    };
+    if let Some(rc) = handle_range_coverage_dedup(&id, &range) {
         return rc;
     }
 
@@ -479,25 +510,12 @@ pub(crate) fn handle_read_pretool(parsed: &serde_json::Value, started: std::time
     }
 
     emit_passthrough_with_disclosure(
-        parsed,
-        file_path,
+        &req,
         &path,
-        &cwd,
-        &hash,
-        &content_hash,
-        &trimmed_hash,
-        trimmed_current,
-        &path_key,
-        &sliced_current,
-        &ctx_key,
-        &range_version,
-        &range_key,
-        offset,
-        limit,
+        &range,
         size,
         editable_source_guard,
         read_kind_folds_values,
-        started,
     )
 }
 

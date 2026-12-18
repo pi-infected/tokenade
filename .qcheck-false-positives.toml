@@ -4269,3 +4269,171 @@ file = "crates/tokenade-core/src/model_costs.rs:931"
 reason = "dans le module #[cfg(test)] du fichier (à partir de la ligne 576) : code de test, pas code livré"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "2eb249d193489676"
+rule = "copy-pasted-test"
+file = "crates/tk-base/src/redact_tests.rs:2618"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "4000497dceb65bcf"
+rule = "copy-pasted-test"
+file = "crates/tk-base/src/redact_tests.rs:2660"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e7dd96ede27dc4a2"
+rule = "copy-pasted-test"
+file = "crates/tk-fold/src/prose.rs:225"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "8ea04b06c7c3b4b1"
+rule = "copy-pasted-test"
+file = "crates/tk-fold/src/prose.rs:235"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "0ccbac760007e8d8"
+rule = "copy-pasted-test"
+file = "crates/tk-fold/src/prose.rs:245"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "18dafb842acd8818"
+rule = "copy-pasted-test"
+file = "crates/tk-fold/src/superseded.rs:434"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e0690f4ace50f56c"
+rule = "copy-pasted-test"
+file = "crates/tk-fold/src/superseded.rs:500"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6dedf9478fcfb8f5"
+rule = "copy-pasted-test"
+file = "crates/tk-formats/src/markdown_tests.rs:1325"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ec444db92f3dfbd5"
+rule = "copy-pasted-test"
+file = "crates/tk-formats/src/markdown_tests.rs:1362"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "87a4cb5222e42ec6"
+rule = "copy-pasted-test"
+file = "crates/tk-formats/src/markdown_tests.rs:1378"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "e9bf2a2d314707fa"
+rule = "copy-pasted-test"
+file = "crates/tk-formats/src/markdown_tests.rs:1393"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "c77e9363557aea38"
+rule = "copy-pasted-test"
+file = "crates/tk-formats/src/markdown_tests.rs:1423"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "fc4978e7901dbdad"
+rule = "copy-pasted-test"
+file = "crates/tk-formats/src/markdown_tests.rs:1435"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "6f7f736ec3bfeb8f"
+rule = "copy-pasted-test"
+file = "crates/tokenade-core/src/command_rewrite_tests.rs:496"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "05fc0630364b297f"
+rule = "copy-pasted-test"
+file = "crates/tokenade-core/src/command_rewrite_tests.rs:508"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "ab3cb79619d405ed"
+rule = "copy-pasted-test"
+file = "crates/tokenade-core/src/command_rewrite_tests.rs:542"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "7d944990aac410bf"
+rule = "copy-pasted-test"
+file = "crates/tokenade-core/src/command_rewrite_tests.rs:581"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "427c26a91f6b2024"
+rule = "copy-pasted-test"
+file = "crates/tokenade-core/src/index_tests.rs:2740"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "fc78a4f0eb5f345f"
+rule = "copy-pasted-test"
+file = "crates/tokenade-core/src/index_tests.rs:2762"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "f4aa62d0c1ce4824"
+rule = "copy-pasted-test"
+file = "crates/tokenade-core/src/net_tests.rs:69"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
+
+[[false_positive]]
+id = "19f04899bb2f3049"
+rule = "copy-pasted-test"
+file = "crates/tokenade-core/src/net_tests.rs:112"
+reason = "un test par comportement, nommé par lui (split_on_and_and, split_on_or_or, preserves_urls…) : quand l'un casse, son nom dit quel cas, ce qu'une table de cas fondue en un seul test perdrait ; les corps se ressemblent parce que chaque cas exerce la même fonction"
+by = "agent"
+date = "2026-12-18"
