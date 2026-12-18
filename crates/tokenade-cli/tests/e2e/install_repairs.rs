@@ -91,6 +91,10 @@ fn install_dry_run_names_a_stale_bash_rewrite_hook_without_writing() {
         out.contains("◐ would refresh Claude Code PreToolUse Bash-rewrite hook"),
         "{out}"
     );
+    assert!(
+        !out.contains("✓ refreshed"),
+        "a dry run never claims a refresh it did not write:\n{out}"
+    );
     assert_eq!(
         std::fs::read_to_string(&settings).unwrap(),
         before,
@@ -190,6 +194,10 @@ fn ensure_hooks_heals_a_stale_statusline_in_the_cursor_cli_config() {
     assert!(
         !healed.contains("/old/place/") && healed.contains("tokenade statusline"),
         "the status line names an existing binary again:\n{healed}"
+    );
+    assert!(
+        !out.contains("nothing to repair") && out.contains("re-asserted"),
+        "the rewrite is reported as a repair:\n{out}"
     );
 }
 

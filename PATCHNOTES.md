@@ -11,6 +11,8 @@
 - A web page that shows an escaped entity (`&lt;br&gt;` written as `&amp;lt;br&amp;gt;`, as in any HTML tutorial) now reads as the page shows it; it used to be decoded twice and reached the agent as `<br>`. A numeric reference to a code point that does not exist is now kept instead of silently dropped, and documents decode named entities such as `&eacute;` the same way web pages do.
 - `npm`, `pnpm`, `yarn` and `bun` output no longer leaves `8;;https://…` debris where the tool printed a clickable terminal link.
 - `tokenade healthcheck` no longer crashes when a suspicious hook command is longer than 120 bytes and the cut falls inside an accented character.
+- `tokenade install --dry-run` now says « would refresh » for every stale hook instead of claiming « ✓ refreshed » without writing anything.
+- `tokenade ensure-hooks` no longer says « nothing to repair » right after rewriting the Cursor CLI status line.
 - Reading an `ls -laR` listing no longer hides its `ls: cannot open directory …` errors.
 - A Rust benchmark whose name is too long for one line (criterion then prints it alone, above its `time:` line) is no longer dropped from the summary.
 - The npm package no longer depends on `tar`, which carried a dozen published advisories (links and paths escaping the extraction folder). When npm cannot install the platform package and the installer downloads the binary itself, it now extracts only the `tokenade` binary from the release archive (already checked against the signed manifest), and nothing else the archive could contain. The fixed `tar` would have required Node 22; the package still runs on Node 18 and later.

@@ -286,7 +286,11 @@ fn install_codex_hooks(
             path.display()
         ),
         HookOutcome::Refreshed(path) => {
-            println!("  ✓ refreshed Codex passive hooks → {}", path.display())
+            println!(
+                "  {} Codex passive hooks → {}",
+                super::refreshed_head(dry_run),
+                path.display()
+            )
         }
         HookOutcome::AlreadyPresent => println!("  ✓ Codex passive hooks already present"),
         HookOutcome::OptedOut => {}
@@ -344,7 +348,11 @@ fn install_table_hooks(
                 println!("  {glyph} {verb_pfx}{name} {what} → {}", path.display())
             }
             HookOutcome::Refreshed(path) => {
-                println!("  ✓ refreshed {name} hooks → {}", path.display())
+                println!(
+                    "  {} {name} hooks → {}",
+                    super::refreshed_head(dry_run),
+                    path.display()
+                )
             }
             HookOutcome::AlreadyPresent => println!("  ✓ {name} hooks already present"),
             HookOutcome::OptedOut => {}
@@ -453,7 +461,11 @@ fn install_before_tool_hooks(
                 println!("  {glyph} {verb_pfx}{label} {event} → {}", path.display());
             }
             HookOutcome::Refreshed(path) => {
-                println!("  ✓ refreshed {label} {event} → {}", path.display());
+                println!(
+                    "  {} {label} {event} → {}",
+                    super::refreshed_head(dry_run),
+                    path.display()
+                );
             }
             HookOutcome::AlreadyPresent => {
                 println!("  ✓ {label} {event} already present");

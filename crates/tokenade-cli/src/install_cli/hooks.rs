@@ -43,7 +43,8 @@ pub(super) fn install_claude_code_hooks(plan: &InstallPlan) {
             }
             HookOutcome::Refreshed(path) => {
                 println!(
-                    "  ✓ refreshed Claude Code PostToolUse hook (matcher/command updated) → {}",
+                    "  {} Claude Code PostToolUse hook (matcher/command updated) → {}",
+                    super::refreshed_head(dry_run),
                     path.display()
                 );
             }
@@ -151,7 +152,11 @@ pub(super) fn install_claude_code_hooks(plan: &InstallPlan) {
                     println!("  {glyph} {verb_pfx}{installed} → {}", path.display())
                 }
                 HookOutcome::Refreshed(path) => {
-                    println!("  ✓ refreshed {refreshed} → {}", path.display())
+                    println!(
+                        "  {} {refreshed} → {}",
+                        super::refreshed_head(dry_run),
+                        path.display()
+                    )
                 }
                 HookOutcome::AlreadyPresent => println!("  ✓ {present} already present"),
                 HookOutcome::OptedOut => {}
@@ -181,7 +186,8 @@ pub(super) fn install_claude_code_hooks(plan: &InstallPlan) {
                     path.display()
                 ),
                 HookOutcome::Refreshed(path) if ws_capable => println!(
-                    "  ✓ refreshed Claude Code WebSearch compaction hook (matcher/command updated) → {}",
+                    "  {} Claude Code WebSearch compaction hook (matcher/command updated) → {}",
+                    super::refreshed_head(dry_run),
                     path.display()
                 ),
                 HookOutcome::Refreshed(path) => println!(
@@ -219,7 +225,8 @@ pub(super) fn install_claude_code_hooks(plan: &InstallPlan) {
                     path.display()
                 ),
                 HookOutcome::Refreshed(path) if mcp_capable => println!(
-                    "  ✓ refreshed Claude Code MCP folding hook (matcher/command updated) → {}",
+                    "  {} Claude Code MCP folding hook (matcher/command updated) → {}",
+                    super::refreshed_head(dry_run),
                     path.display()
                 ),
                 HookOutcome::Refreshed(path) => println!(

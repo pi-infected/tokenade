@@ -635,7 +635,13 @@ pub(super) fn ensure_hooks(home: Option<&Path>, respect_throttle: bool) -> usize
     // (live 2026-09-20: Cursor CLI present, no ticker).
     {
         let _p = tokenade_core::profile::phase("ensure_hooks:statusline_hosts");
-        let _ = crate::install::wire_statusline_hosts(hp, &exe, false, chose.only.as_deref());
+        // Each `Ok` is a host whose config was actually (re)written: a repair,
+        // and counted as one. Ignored, `ensure-hooks` printed « nothing to
+        // repair » right after rewriting Cursor's status line.
+        repaired += crate::install::wire_statusline_hosts(hp, &exe, false, chose.only.as_deref())
+            .iter()
+            .filter(|r| r.is_ok())
+            .count();
     }
 
     if repaired > 0 {

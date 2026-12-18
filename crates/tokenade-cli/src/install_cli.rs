@@ -29,6 +29,16 @@ mod hooks;
 mod mcp;
 mod plan;
 mod saved_options;
+
+/// The head of a « refreshed » line: in `--dry-run` nothing is written, so the
+/// line says so, like the « would install » lines next to it.
+fn refreshed_head(dry_run: bool) -> &'static str {
+    if dry_run {
+        "◐ would refresh"
+    } else {
+        "✓ refreshed"
+    }
+}
 pub(crate) use assets::*;
 pub(crate) use flags::*;
 pub(crate) use hooks::*;
