@@ -3003,3 +3003,35 @@ fn a_hook_install_into_an_unwritable_settings_dir_fails_with_the_reason() {
         "{out:?}"
     );
 }
+
+/// A dry run on a home with no Qwen Code hook announces an install and writes
+/// nothing; over an existing entry it announces a refresh.
+#[test]
+fn qwen_dry_run_announces_install_then_refresh_and_writes_nothing() {
+    let _g = INSTALL_ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let no_hook = std::env::var_os("TOKENADE_NO_HOOK");
+    std::env::remove_var("TOKENADE_NO_HOOK");
+    let tmp = std::env::temp_dir().join(format!(
+        "tok-qwen-dry-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(tmp.join(".qwen")).unwrap();
+    let qwen = tmp.join(".qwen").join("settings.json");
+
+    let fresh = crate::install::install_qwen_cli_hook("/opt/new/tokenade", Some(&tmp), true);
+    assert!(matches!(fresh, HookOutcome::Installed(_)), "{fresh:?}");
+    assert!(!qwen.exists(), "a dry run writes nothing");
+
+    let _ = crate::install::install_qwen_cli_hook("/opt/old/tokenade", Some(&tmp), false);
+    let before = std::fs::read_to_string(&qwen).unwrap();
+    let stale = crate::install::install_qwen_cli_hook("/opt/new/tokenade", Some(&tmp), true);
+    assert!(matches!(stale, HookOutcome::Refreshed(_)), "{stale:?}");
+    assert_eq!(std::fs::read_to_string(&qwen).unwrap(), before);
+
+    if let Some(v) = no_hook {
+        std::env::set_var("TOKENADE_NO_HOOK", v);
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+}
