@@ -121,3 +121,116 @@ fn upgrade_on_and_off_fail_with_exit_1_when_the_choice_cannot_be_recorded() {
         );
     }
 }
+
+#[cfg(target_os = "linux")]
+const QUESTION: &str = "Keep Tokenade up to date automatically? [Y/n]";
+
+/// `tokenade install` in a real terminal (util-linux `script` gives it one):
+/// waits for the question, types `answer`, and returns what the run printed.
+/// `None` when the host has no `script`, so the test says so instead of failing.
+#[cfg(target_os = "linux")]
+fn install_answering(h: &TempHome, answer: &str) -> Option<String> {
+    use std::io::{Read, Write};
+    use std::sync::{Arc, Mutex};
+    if Command::new("script").arg("--version").output().is_err() {
+        return None;
+    }
+    let mut cmd = Command::new("script");
+    cmd.args([
+        "-qfec",
+        &format!("'{}' install", binary().display()),
+        "/dev/null",
+    ]);
+    e2e_env(&mut cmd, h.path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped());
+    let mut child = cmd.spawn().expect("spawn script");
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let mut out = child.stdout.take().unwrap();
+    let sink = Arc::clone(&seen);
+    let reader = std::thread::spawn(move || {
+        let mut buf = [0u8; 4096];
+        while let Ok(n) = out.read(&mut buf) {
+            if n == 0 {
+                break;
+            }
+            sink.lock().unwrap().extend_from_slice(&buf[..n]);
+        }
+    });
+    // Typed only once the question is on screen: input sent earlier does not
+    // reach it. Any other question on the way (a host tool that overlaps with
+    // Tokenade, say) is declined, so the run stays on its own path.
+    let mut stdin = child.stdin.take().unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(90);
+    let mut answered = 0;
+    let status = loop {
+        if let Some(st) = child.try_wait().unwrap() {
+            break st;
+        }
+        if std::time::Instant::now() > deadline {
+            let _ = child.kill();
+            panic!(
+                "install never finished:\n{}",
+                String::from_utf8_lossy(&seen.lock().unwrap())
+            );
+        }
+        let text = String::from_utf8_lossy(&seen.lock().unwrap()).into_owned();
+        let prompts = text.matches("[Y/n]").count();
+        if prompts > answered {
+            answered = prompts;
+            let reply = if text.trim_end().ends_with(QUESTION) {
+                answer
+            } else {
+                "n"
+            };
+            stdin.write_all(format!("{reply}\n").as_bytes()).unwrap();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
+    drop(stdin);
+    reader.join().unwrap();
+    let text = String::from_utf8_lossy(&seen.lock().unwrap()).into_owned();
+    assert!(status.success(), "install failed:\n{text}");
+    Some(text)
+}
+
+// qcheck-test: family=behavioral item=405 covers=updater/2
+/// The question itself, in a terminal, with the three answers a person gives:
+/// empty and `y` keep updates on, `n` turns them off; each run says so.
+#[cfg(target_os = "linux")]
+#[test]
+fn install_in_a_terminal_asks_once_and_records_each_answer() {
+    for (answer, marker, said) in [
+        ("", ON, "Automatic updates on"),
+        ("y", ON, "Automatic updates on"),
+        ("n", OFF, "Automatic updates off"),
+    ] {
+        let h = home_with_agent("auto-update-tty");
+        let Some(text) = install_answering(&h, answer) else {
+            eprintln!("no `script` on this host: terminal question not exercised");
+            return;
+        };
+        assert_eq!(text.matches(QUESTION).count(), 1, "asked once:\n{text}");
+        assert!(
+            state(&h).join(marker).exists(),
+            "answer `{answer}` must record {marker}:\n{text}"
+        );
+        assert!(
+            text.contains(said),
+            "answer `{answer}` must be confirmed:\n{text}"
+        );
+        // Answered: a second install in a terminal asks nothing.
+        let mut cmd = Command::new("script");
+        cmd.args([
+            "-qfec",
+            &format!("'{}' install", binary().display()),
+            "/dev/null",
+        ]);
+        let again = e2e_env(&mut cmd, h.path())
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let again = String::from_utf8_lossy(&again.stdout);
+        assert!(!again.contains(QUESTION), "asked a second time:\n{again}");
+    }
+}
