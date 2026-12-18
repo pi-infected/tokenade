@@ -67,7 +67,7 @@ reason = "exécutés par des tests qui les lancent tels que livrés, ce que l'an
 rules = ["untested-function"]
 paths = ["crates/tokenade-bench/**"]
 reason = "banc de mesure (crate tokenade-bench, non publiée, absente de toute construction livrée) : ses fonctions sont exercées en lançant les bancs, qui écrivent leurs mesures dans benchmarks/, pas par des tests unitaires ; le produit qu'elles mesurent a ses propres tests"
-expires = 2027-12-31
+expires = "2027-12-31"
 
 [[ignore]]
 rules = ["no-console", "no-timers"]
