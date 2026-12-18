@@ -95,7 +95,6 @@ memmap2 = "0.9"
 tokenizers = { version = "0.21", default-features = false, features = ["onig"] }
 scraper = "0.27"
 ego-tree = "0.11"
-model2vec-rs = { version = "0.2", default-features = false, features = ["local-only", "fancy-regex"] }
 infer = { version = "0.16", default-features = false }
 toml = { workspace = true }
 
@@ -119,6 +118,11 @@ wreq-util = { version = "=0.1.0", optional = true, features = ["emulation"] }
 
 [dev-dependencies]
 insta = { workspace = true }
+# The reference implementation `static_embed`'s embeddings are checked against
+# (`embeddings_match_model2vec`), and nothing else: as a normal dependency it
+# shipped its own `tokenizers` with the progress bar (indicatif, number_prefix)
+# in every binary. `local-only`: no HF Hub downloader.
+model2vec-rs = { version = "0.2", default-features = false, features = ["local-only", "fancy-regex"] }
 proptest = { workspace = true }
 
 [[test]]

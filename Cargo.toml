@@ -62,7 +62,7 @@ tiktoken-rs = "0.11"
 # SQLite for persistent memory + exploration log. `bundled` ships an in-tree
 # SQLite build so users don't need libsqlite3 on the system. This is the
 # default backend — zero config, zero install steps.
-rusqlite = { version = "0.32", features = ["bundled", "load_extension"] }
+rusqlite = { version = "0.44", features = ["bundled", "load_extension"] }
 # sqlite-vec — asg017's vector-search extension for SQLite. We wire it
 # in via `sqlite3_auto_extension` at process startup so every Memory
 # connection picks it up automatically. ~1.5 MB native code.
@@ -102,7 +102,9 @@ rayon = "1"
 proptest = "1"
 # Compact binary serialisation for the semantic index. ~10× smaller than
 # JSON; pure-Rust, no_std-compatible.
-postcard = { version = "1", features = ["alloc"] }
+# No default features: they are `heapless-cas`, which pulls atomic-polyfill
+# (unmaintained) for targets without atomics, none of which we build.
+postcard = { version = "1", default-features = false, features = ["alloc"] }
 # File-system watcher for `tokenade watch`. Cross-platform (inotify/FSEvents/
 # ReadDirectoryChangesW).
 notify = "8"

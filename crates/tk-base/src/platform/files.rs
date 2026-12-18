@@ -175,7 +175,7 @@ pub fn claude_settings_has_tokenade_hooks_in(contents: &str) -> bool {
 /// no-op. So this returns true for essentially every default install. Kept
 /// only as a `discover` --json signal; the dead "install LSP enforcement"
 /// suggestion it used to gate has been removed. Dual-marker robustness as
-/// [`claude_settings_has_tokenade_hooks`].
+/// [`claude_settings_has_tokenade_hooks_in`].
 pub fn claude_settings_has_lsp_enforcement_hook() -> Option<bool> {
     let path = claude_config_dir()?.join("settings.json");
     let contents = std::fs::read_to_string(&path).ok()?;
