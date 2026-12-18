@@ -75,6 +75,12 @@ paths = ["crates/**/*_tests.rs", "crates/tokenade-bench/**", "crates/*/build.rs"
 reason = "tests, bancs et scripts de construction : un test qui attend qu'une horloge avance ou qui affiche une mesure, un banc qui imprime ses résultats, un build.rs qui parle à cargo par println! (cargo:rerun-if-changed) ; rien de cela n'est livré"
 
 [[ack]]
+rules = ["clone"]
+paths = ["crates/**/*_tests.rs", "crates/**/tests/**", "crates/tokenade-bench/**"]
+reason = "tests et bancs : une mise en place répétée d'un test à l'autre garde chaque test lisible seul, et le banc n'est pas livré ; le code produit, lui, n'a plus de bloc dupliqué non déclaré (passe du 18/12, e8f9440)"
+expires = 2027-12-31
+
+[[ack]]
 rules = ["duplicate-crates"]
 paths = ["Cargo.lock"]
 reason = "46 crates en plusieurs versions, toutes transitives : la pile crypto (aes 0.8/0.9, cipher 0.4/0.5, digest 0.10/0.11), brotli 8/9, base64 en trois versions, cfb 0.15/0.17…, demandées en majeures différentes par nos dépendances directes (calamine, office_oxide, reqwest parmi elles, `cargo tree -d`). Aucune ne se résout de notre côté sans forker une dépendance ; à revoir à chaque montée de version majeure de ces dépendances"
