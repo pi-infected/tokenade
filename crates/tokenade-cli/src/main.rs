@@ -196,17 +196,19 @@ fn main() {
         let _p = tokenade_core::profile::phase("startup:updater_gate");
         tokenade_core::updater::spawn_background_check();
     }
-    // The out-of-repo CLI lesson is refreshed on EVERY invocation (wrap, hooks,
-    // --version). Not an opt-in: neither `tokenade install`, nor the version
-    // gate, nor TOKENADE_NO_AUTO_UPDATE. Silent. A file already up to date is
-    // not rewritten.
+    // Once installed, the out-of-repo CLI lesson is refreshed on every
+    // invocation (wrap, hooks, --version), whatever the version gate or
+    // TOKENADE_NO_AUTO_UPDATE say. Silent. A file already up to date is not
+    // rewritten. Not before `install`, which writes the lesson itself, for the
+    // scope it was just given: healing the previous scope first would touch
+    // files that `--only` leaves out, even when the install is then refused.
     //
     // #1036 — silent post-upgrade refresh of hooks / MCP / fence court.
     // Gated on a version-mismatch check so it fires at most once per
     // upgrade. Skipped when TOKENADE_NO_AUTO_UPDATE is set. The lecture
     // itself is NOT in this gate.
     if !suppress_bg {
-        {
+        if args.first().map(String::as_str) != Some("install") {
             let _p = tokenade_core::profile::phase("startup:heal_global_lectures");
             maybe_heal_global_lectures();
         }

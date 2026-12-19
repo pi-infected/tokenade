@@ -346,11 +346,13 @@ Follow a result with `tokenade web <url>` to read the page itself.\n\
 mod gitignore;
 mod global;
 mod housekeeping;
+mod observed;
 mod targets;
 mod write;
 pub use gitignore::*;
 pub use global::*;
 pub use housekeeping::*;
+pub use observed::*;
 pub use targets::*;
 pub(crate) use write::SCAFFOLD_END_MARKER;
 use write::*;

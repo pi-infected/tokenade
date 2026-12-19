@@ -1,0 +1,22 @@
+{
+  "lang": "rs",
+  "app": "tokenade",
+  "noop": "CLI uninstall --dry-run",
+  "workdir": {
+    "setup": [
+      ["sh", "-c", "mkdir -p $HOME/.claude $HOME/.codex $HOME/.tokenade && cd $HOME/.tokenade && printf 'codex\\ngrok\\nclaude-code\\n' > llm-proxy-declined && touch llm-proxy-autocheck .last_disk_gc && echo 1 > auto-update-off"]
+    ]
+  },
+  "inputs": [
+    {"call": "CLI install", "args": "install --yes", "actions": ["scaffold.install"], "ret": "exit"},
+    {"call": "CLI install-all", "args": "install --yes --defaults", "actions": ["scaffold.install_all"], "ret": "exit"},
+    {"call": "CLI install-only", "args": "install --yes --only {agent}", "actions": ["scaffold.install_only"], "ret": "exit"},
+    {"call": "CLI uninstall", "args": "uninstall --headless --keep-data", "actions": ["scaffold.uninstall"], "ret": "exit"},
+    {"job": "session-start", "cli": "hookwrap-sessionstart", "stdin": {"hook_event_name": "SessionStart", "session_id": "mbt", "source": "startup"}, "actions": ["scaffold.repair"]},
+    {"env": "claudeNotes", "run": ["sh", "-c", "printf '\\nMy own rule.\\n' >> $HOME/.claude/CLAUDE.md"]},
+    {"env": "codexNotes", "run": ["sh", "-c", "printf '\\nMy own rule.\\n' >> $HOME/.codex/AGENTS.md"]},
+    {"env": "grokAppears", "run": ["sh", "-c", "mkdir -p $HOME/.grok"]},
+    {"env": "newLesson", "run": ["sh", "-c", "for f in .claude/CLAUDE.md .codex/AGENTS.md .grok/rules/tokenade.md; do [ ! -f $HOME/$f ] || sed -i 's|^<!-- /tokenade-scaffold -->|A line of an older lesson.\\n&|' $HOME/$f; done"]}
+  ],
+  "unobserved": {"files.userSeen": "process"}
+}

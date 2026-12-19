@@ -344,6 +344,14 @@ pub fn ensure_global_rules(home: Option<&Path>) -> Vec<PathBuf> {
     let mut groups: std::collections::BTreeMap<PathBuf, Vec<Agent>> = Default::default();
     for agent in &present {
         if let Some(file) = effective_global_file(*agent, home) {
+            // Claude's lesson is enough for Grok, but `--only grok` is no
+            // reason to rewrite it.
+            if *agent == Agent::Grok
+                && global_rule_file(*agent, home).as_ref() != Some(&file)
+                && !present.contains(&Agent::ClaudeCode)
+            {
+                continue;
+            }
             groups.entry(file).or_default().push(*agent);
         }
     }
@@ -384,14 +392,19 @@ pub fn ensure_global_rules(home: Option<&Path>) -> Vec<PathBuf> {
 }
 
 /// The global file where THIS agent reads the lesson. Grok always loads
-/// `~/.claude/CLAUDE.md` (compat). OpenCode and Kilo only fall back to it if
+/// `~/.claude/CLAUDE.md` (compat), so it reads the lesson there — unless
+/// `--only` leaves Claude Code out and its file has no lesson: then Grok gets
+/// its own file, and Claude's stays untouched (#19). OpenCode and Kilo only fall back to it if
 /// their own global `AGENTS.md` does not exist: creating one to put the
 /// lesson in would MASK the user's `CLAUDE.md` — so they read Claude's,
 /// unless the user already has their own (then we write there).
 pub(crate) fn effective_global_file(agent: Agent, home: &Path) -> Option<PathBuf> {
     let own = global_rule_file(agent, home)?;
     let falls_back = match agent {
-        Agent::Grok => true,
+        Agent::Grok => {
+            crate::install_state::install_covers(home, Agent::ClaudeCode)
+                || agent_has_global_lecture(Some(Agent::ClaudeCode), home)
+        }
         Agent::OpenCode => !has_user_content(&own),
         Agent::KiloCode => !has_user_content(&home.join(".config").join("kilo").join("AGENTS.md")),
         _ => false,
@@ -413,6 +426,8 @@ fn has_user_content(path: &Path) -> bool {
 
 /// Removes the marked block from every known global. A file left empty →
 /// deleted (like the `~/.claude/CLAUDE.md` fence on uninstall).
+// @biz entry: uninstall
+// @biz action: scaffold.uninstall
 pub fn retract_global_rules(home: Option<&Path>) -> Vec<PathBuf> {
     let Some(home) = home else {
         return Vec::new();

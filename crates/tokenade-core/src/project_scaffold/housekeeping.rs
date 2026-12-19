@@ -127,6 +127,8 @@ pub(super) fn maybe_run_disk_gc(root: &Path) -> usize {
 /// `tokenade install` would write, and nothing on a machine where Tokenade is
 /// not installed. The disk sweep is not a write to the user's files: it runs
 /// either way.
+// @biz job: session-start
+// @biz action: scaffold.repair
 pub fn repair(root: &Path) -> ScaffoldResult {
     if crate::platform::home_dir().is_some_and(|h| crate::install_state::installed_ever(&h)) {
         return ensure(root);
@@ -138,6 +140,12 @@ pub fn repair(root: &Path) -> ScaffoldResult {
     }
 }
 
+/// What `tokenade install` writes, once its options are remembered: the lesson
+/// for every covered agent, then this project's files.
+// @biz entry: install
+// @biz action: scaffold.install
+// @biz action: scaffold.install_all
+// @biz action: scaffold.install_only
 pub fn ensure(root: &Path) -> ScaffoldResult {
     // Disk hygiene FIRST, on its own throttle — deliberately ahead of every
     // early-return below. It used to be piggybacked at the END of this

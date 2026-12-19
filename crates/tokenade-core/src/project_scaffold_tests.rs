@@ -2539,6 +2539,30 @@ mod an_only_install_writes_rules_for_that_agent_alone {
         assert_eq!(ensure_global_rules(Some(home.path())), vec![codex]);
     }
 
+    /// Grok also loads Claude's file. It reads the lesson there when it is
+    /// there; `--only grok` used to write it there, in an agent's file the
+    /// install had left out.
+    #[test]
+    fn an_only_grok_install_writes_groks_own_file_not_claudes() {
+        let home = crate::platform::ScratchHome::new("only_grok_");
+        for dir in [".grok", ".claude"] {
+            std::fs::create_dir_all(home.path().join(dir)).unwrap();
+        }
+        let claude = global_rule_file(Agent::ClaudeCode, home.path()).unwrap();
+        let grok = global_rule_file(Agent::Grok, home.path()).unwrap();
+        only(home.path(), "grok");
+        assert_eq!(ensure_global_rules(Some(home.path())), vec![grok.clone()]);
+        assert!(!claude.exists());
+        // Installed for everyone again, Grok reads Claude's copy: one only.
+        std::fs::remove_file(crate::install_state::install_options_path(home.path())).unwrap();
+        ensure_global_rules(Some(home.path()));
+        assert!(file_has_lecture(&claude) && !grok.exists());
+        // And a lesson already in Claude's file is enough for Grok alone.
+        only(home.path(), "grok");
+        assert!(ensure_global_rules(Some(home.path())).is_empty());
+        assert!(!grok.exists());
+    }
+
     #[test]
     fn the_project_files_of_other_agents_are_not_written() {
         // `ScratchHome` holds the env lock and already points HOME at itself.

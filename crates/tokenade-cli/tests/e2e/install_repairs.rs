@@ -344,6 +344,19 @@ fn nothing_is_written_to_the_rules_files_before_the_install_nor_after_the_uninst
     assert_eq!(lessons(&h), [false, false], "back after an uninstall");
 }
 
+/// Every command repairs the rules files first, except `install`: it writes
+/// them itself, for the scope it was just given, and leaves the rest alone.
+#[test]
+fn an_only_install_does_not_first_repair_the_agents_it_leaves_out() {
+    let h = home_with_two_agents("only-no-heal-first");
+    run_copied(&["install", "--yes"], h.path());
+    assert_eq!(lessons(&h), [true, true]);
+    std::fs::remove_file(h.path().join(".codex/AGENTS.md")).unwrap();
+    let (out, err, code) = run_copied(&["install", "--yes", "--only", "claude-code"], h.path());
+    assert_eq!(code, 0, "{out}{err}");
+    assert_eq!(lessons(&h), [true, false]);
+}
+
 /// A refused `--only` installs nothing, so nothing may be repaired after it.
 #[test]
 fn a_refused_install_does_not_count_as_an_install() {
