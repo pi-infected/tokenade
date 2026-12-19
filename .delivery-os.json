@@ -105,15 +105,7 @@
     "node scripts/ci/release.mjs check-version --tag \"v$(node -p 'require(`./npm/package.json`).version')\""
    ]
   },
-  {
-   "name": "Paquet npm",
-   "cwd": "npm",
-   "cmd": [
-    "npm",
-    "pack",
-    "--dry-run"
-   ]
-  },
+  { "name": "Paquet npm", "cmd": ["sh", "-c", "cd npm && npm pack --dry-run"] },
   {
    "name": "Build Windows",
    "cmd": [
