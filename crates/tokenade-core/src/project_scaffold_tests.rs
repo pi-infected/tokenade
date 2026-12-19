@@ -2542,6 +2542,7 @@ mod an_only_install_writes_rules_for_that_agent_alone {
     /// Grok also loads Claude's file. It reads the lesson there when it is
     /// there; `--only grok` used to write it there, in an agent's file the
     /// install had left out.
+    // qcheck-test: family=functional covers=project_scaffold/4
     #[test]
     fn an_only_grok_install_writes_groks_own_file_not_claudes() {
         let home = crate::platform::ScratchHome::new("only_grok_");

@@ -314,6 +314,7 @@ fn session_start(h: &TempHome) {
 /// Decision of 2026-12-18 (project_scaffold/CDC.md rule 5): the lesson reaches
 /// an agent's rules file through `tokenade install` and nothing else. The npm
 /// postinstall runs `--version`, which used to write it for every agent.
+// qcheck-test: family=behavioral item=510 covers=project_scaffold/5
 #[test]
 fn nothing_is_written_to_the_rules_files_before_the_install_nor_after_the_uninstall() {
     let h = home_with_two_agents("rules-need-install");
@@ -346,6 +347,7 @@ fn nothing_is_written_to_the_rules_files_before_the_install_nor_after_the_uninst
 
 /// Every command repairs the rules files first, except `install`: it writes
 /// them itself, for the scope it was just given, and leaves the rest alone.
+// qcheck-test: family=behavioral covers=project_scaffold/2
 #[test]
 fn an_only_install_does_not_first_repair_the_agents_it_leaves_out() {
     let h = home_with_two_agents("only-no-heal-first");
@@ -358,6 +360,7 @@ fn an_only_install_does_not_first_repair_the_agents_it_leaves_out() {
 }
 
 /// A refused `--only` installs nothing, so nothing may be repaired after it.
+// qcheck-test: family=adversarial item=510 covers=project_scaffold/2
 #[test]
 fn a_refused_install_does_not_count_as_an_install() {
     let h = home_with_two_agents("refused-install");

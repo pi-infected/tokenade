@@ -87,6 +87,7 @@ mod tests {
 
     /// What the model-based test reads must say what the disk says, or the
     /// test proves nothing.
+    // qcheck-test: family=formal
     #[test]
     fn the_spec_state_is_what_the_disk_holds() {
         let home = crate::platform::ScratchHome::new("observed_");

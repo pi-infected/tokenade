@@ -764,6 +764,7 @@ mod agent_table_and_rewrite_tests {
     /// profiles). Deduplicating it line by line emptied the block and its
     /// markers, and the next session wrote another one: the file grew every
     /// session. The user's own duplicated line around it still goes.
+    // qcheck-test: family=functional
     #[test]
     fn the_dedup_never_touches_tokenades_own_block() {
         use crate::project_scaffold::{SCAFFOLD_END_MARKER, SCAFFOLD_MARKER};

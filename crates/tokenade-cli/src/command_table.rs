@@ -298,6 +298,7 @@ mod tests {
     /// On an installed machine the lecture heal waits for nothing else: it runs
     /// outside the version gate and outside TOKENADE_NO_AUTO_UPDATE, and `main`
     /// calls it before the post-upgrade refresh (including wrap / hooks).
+    // qcheck-test: family=functional covers=project_scaffold/5
     #[test]
     fn lecture_heal_waits_only_for_the_install() {
         let health = include_str!("hook_health.rs");
