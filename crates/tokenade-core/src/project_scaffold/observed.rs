@@ -67,13 +67,52 @@ fn block_age(text: &str) -> &'static str {
     }
 }
 
-/// The one install of this machine; the spec numbers it, the files do not.
+/// Install 1 is this machine, the only one there is.
 // @biz load: installs
-pub fn load_install(_id: i64) -> Option<Install> {
+pub fn load_install(id: i64) -> Option<Install> {
+    if id != 1 {
+        return None;
+    }
     let home = crate::platform::home_dir()?;
     Some(Install {
         installed: crate::install_state::installed_ever(&home),
         only: crate::install_state::saved_only(&home).unwrap_or_else(|| "all".to_string()),
         grok: agent_home_present(Agent::Grok, &home),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What the model-based test reads must say what the disk says, or the
+    /// test proves nothing.
+    #[test]
+    fn the_spec_state_is_what_the_disk_holds() {
+        let home = crate::platform::ScratchHome::new("observed_");
+        for dir in [".claude", ".codex"] {
+            std::fs::create_dir_all(home.path().join(dir)).unwrap();
+        }
+        let file = |id| {
+            let f = load_rule_file(id).unwrap();
+            (f.exists, f.block, f.user)
+        };
+        assert_eq!(file(1), (false, "none", false));
+        assert!(load_rule_file(4).is_none() && load_install(2).is_none());
+        let before = load_install(1).unwrap();
+        assert!(!before.installed && before.only == "all" && !before.grok);
+
+        crate::install_state::ensure_install_sentinel(home.path());
+        ensure_global_rules(Some(home.path()));
+        assert_eq!(file(1), (true, "current", false));
+        assert_eq!(file(3), (false, "none", false));
+        let claude = global_rule_file(Agent::ClaudeCode, home.path()).unwrap();
+        let text = std::fs::read_to_string(&claude).unwrap().replace(
+            SCAFFOLD_END_MARKER,
+            &format!("An older line.\n{SCAFFOLD_END_MARKER}"),
+        );
+        std::fs::write(&claude, format!("{text}\nMy own rule.\n")).unwrap();
+        assert_eq!(file(1), (true, "old", true));
+        assert!(load_install(1).unwrap().installed);
+    }
 }
