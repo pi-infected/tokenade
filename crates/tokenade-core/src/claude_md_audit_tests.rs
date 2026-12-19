@@ -759,4 +759,25 @@ mod agent_table_and_rewrite_tests {
         assert_eq!(std::fs::read_to_string(&global).unwrap(), "A global-only rule that stays.\n");
         let _ = std::fs::remove_dir_all(&d);
     }
+
+    /// Two files of one cascade can both carry Tokenade's block (two Claude
+    /// profiles). Deduplicating it line by line emptied the block and its
+    /// markers, and the next session wrote another one: the file grew every
+    /// session. The user's own duplicated line around it still goes.
+    #[test]
+    fn the_dedup_never_touches_tokenades_own_block() {
+        use crate::project_scaffold::{SCAFFOLD_END_MARKER, SCAFFOLD_MARKER};
+        let d = scratch("own-block");
+        let (g, p) = (d.join("g.md"), d.join("p.md"));
+        let block = format!(
+            "{SCAFFOLD_MARKER}\nUse the map command before reading whole files.\n{SCAFFOLD_END_MARKER}\n"
+        );
+        let shared = "Always run the complete test suite before every commit.";
+        let body = format!("{shared}\n{block}");
+        std::fs::write(&g, &body).unwrap();
+        let r = apply_dedup_entries_opts(vec![(g.clone(), body.clone()), (p, body)], false);
+        assert_eq!(r.files_modified, vec![g.display().to_string()]);
+        assert_eq!(std::fs::read_to_string(&g).unwrap(), block);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }

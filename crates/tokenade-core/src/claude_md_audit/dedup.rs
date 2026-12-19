@@ -147,6 +147,13 @@ pub(crate) fn drop_marked_lines(
 /// dropped, write the result to `path` (trailing newline preserved) and
 /// store it back in `content`. True only when the file was rewritten.
 /// Replaces 2 copies (the exact pass and the semantic pass).
+///
+/// Tokenade's own marked block is kept whole: `project_scaffold` owns it and
+/// decides which files carry it. Two files of one cascade both carry it when
+/// `$CLAUDE_CONFIG_DIR` is set (that profile's file, and `~/.claude` reached as
+/// an ancestor). Deduplicated line by line, the block lost its markers with its
+/// text; the next session took it for missing and wrote another one, so the
+/// file grew by a 1 KB fragment per session and never carried the lesson.
 fn rewrite_keeping(
     path: &std::path::Path,
     content: &mut String,
@@ -154,8 +161,10 @@ fn rewrite_keeping(
 ) -> bool {
     let mut kept: Vec<&str> = Vec::new();
     let mut removed_any = false;
+    let ours = own_block(content);
     for line in content.lines() {
-        if keep(line) {
+        let at = line.as_ptr() as usize - content.as_ptr() as usize;
+        if ours.contains(&at) || keep(line) {
             kept.push(line);
         } else {
             removed_any = true;
@@ -174,6 +183,19 @@ fn rewrite_keeping(
     }
     *content = new_content;
     true
+}
+
+/// Byte range of Tokenade's marked block in `content`; empty without a
+/// complete one.
+fn own_block(content: &str) -> std::ops::Range<usize> {
+    use crate::project_scaffold::{SCAFFOLD_END_MARKER, SCAFFOLD_MARKER};
+    match (
+        content.find(SCAFFOLD_MARKER),
+        content.find(SCAFFOLD_END_MARKER),
+    ) {
+        (Some(start), Some(end)) if start < end => start..end + SCAFFOLD_END_MARKER.len(),
+        _ => 0..0,
+    }
 }
 
 /// Internal helper: apply dedup given explicit `(PathBuf, content)` pairs.
