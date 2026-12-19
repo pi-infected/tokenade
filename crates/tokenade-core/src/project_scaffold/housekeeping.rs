@@ -123,6 +123,21 @@ pub(super) fn maybe_run_disk_gc(root: &Path) -> usize {
     evicted
 }
 
+/// The automatic repair at the start of an agent session (CDC rule 5): what
+/// `tokenade install` would write, and nothing on a machine where Tokenade is
+/// not installed. The disk sweep is not a write to the user's files: it runs
+/// either way.
+pub fn repair(root: &Path) -> ScaffoldResult {
+    if crate::platform::home_dir().is_some_and(|h| crate::install_state::installed_ever(&h)) {
+        return ensure(root);
+    }
+    maybe_run_disk_gc(root);
+    ScaffoldResult {
+        skipped: true,
+        ..Default::default()
+    }
+}
+
 pub fn ensure(root: &Path) -> ScaffoldResult {
     // Disk hygiene FIRST, on its own throttle — deliberately ahead of every
     // early-return below. It used to be piggybacked at the END of this

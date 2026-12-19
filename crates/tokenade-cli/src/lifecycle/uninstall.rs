@@ -606,6 +606,9 @@ pub(crate) fn cmd_uninstall(rest: &[String]) -> i32 {
         }
     }
     run.banner();
+    // FIRST: a hook or `wrap` running meanwhile repairs the rules files while
+    // the sentinel stands, and would put back what the next steps remove.
+    run.clear_install_state();
     run.unwrap_mcps();
     run.strip_global_claude_md();
     run.strip_global_rules();
@@ -617,7 +620,6 @@ pub(crate) fn cmd_uninstall(rest: &[String]) -> i32 {
     run.strip_shell_proxy();
     run.strip_project_hooks();
     run.strip_other_agents();
-    run.clear_install_state();
     // LAST, and after every writer has had its turn. An uninstall that changed
     // nothing of the user's must leave their bytes exactly as it found them,
     // and the only moment that is knowable is once nobody else is going to

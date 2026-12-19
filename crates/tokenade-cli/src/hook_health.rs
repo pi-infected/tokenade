@@ -77,16 +77,23 @@ them, then `tokenade doctor` to verify.\n"
     );
 }
 
-/// Heals the out-of-repo CLI lessons. Not opt-in: neither `tokenade install`,
-/// nor the version gate, nor `TOKENADE_NO_AUTO_UPDATE`. Silent — hooks and
-/// `wrap` can call it without polluting stdout. A file already up to date is
-/// not rewritten.
+/// Heals the CLI lessons of an installed Tokenade, whatever the version gate
+/// or `TOKENADE_NO_AUTO_UPDATE` say. Not installed, or uninstalled: writes
+/// nothing (project_scaffold/CDC.md rule 5) — a bare `--version`, which the
+/// npm postinstall runs, used to put the lesson in every agent's rules file.
+/// Silent — hooks and `wrap` can call it without polluting stdout. A file
+/// already up to date is not rewritten.
 pub(super) fn maybe_heal_global_lectures() {
     if current_exe_must_not_touch_user_config() {
         return;
     }
-    let home = tokenade_core::platform::home_dir();
-    let _ = tokenade_core::project_scaffold::ensure_global_rules(home.as_deref());
+    let Some(home) = tokenade_core::platform::home_dir() else {
+        return;
+    };
+    if !tokenade_core::install_state::installed_ever(&home) {
+        return;
+    }
+    let _ = tokenade_core::project_scaffold::ensure_global_rules(Some(&home));
     let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     let root = tokenade_core::platform::project_root_of(&cwd);
     let _ = tokenade_core::project_scaffold::heal_project_lectures(&root);

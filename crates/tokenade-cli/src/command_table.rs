@@ -295,11 +295,11 @@ mod tests {
         );
     }
 
-    /// Healing the global lectures is not an opt-in: it runs outside the
-    /// version gate and outside TOKENADE_NO_AUTO_UPDATE, and `main` calls it
-    /// before the post-upgrade refresh (including wrap / hooks).
+    /// On an installed machine the lecture heal waits for nothing else: it runs
+    /// outside the version gate and outside TOKENADE_NO_AUTO_UPDATE, and `main`
+    /// calls it before the post-upgrade refresh (including wrap / hooks).
     #[test]
-    fn lecture_heal_is_not_an_opt_in() {
+    fn lecture_heal_waits_only_for_the_install() {
         let health = include_str!("hook_health.rs");
         let heal = health
             .split("fn maybe_heal_global_lectures")
@@ -323,8 +323,8 @@ mod tests {
             "heal must ignore the auto-update opt-out"
         );
         assert!(
-            !heal_body.contains("tokenade install"),
-            "heal body must not mention install as a prerequisite"
+            heal_body.contains("installed_ever"),
+            "heal must write nothing where Tokenade is not installed"
         );
 
         let refresh = health

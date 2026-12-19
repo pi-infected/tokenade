@@ -214,6 +214,9 @@ fn upgrade_heals_every_agent(with_claude: bool) {
     write(&repo.join(".windsurfrules"), &header(&old_block()));
     write(&home.join("work/CLAUDE.md"), &pointer());
 
+    // An upgrade is of an installed Tokenade: without this nothing is healed.
+    write(&home.join(".tokenade/installed-at"), "1700000000");
+
     let dst = home.join(".tokenade-testbin").join("tokenade");
     std::fs::create_dir_all(dst.parent().unwrap()).unwrap();
     if std::fs::hard_link(shared_binary(), &dst).is_err() {

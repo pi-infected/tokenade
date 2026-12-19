@@ -283,3 +283,77 @@ fn install_dry_run_names_stale_droid_and_qwen_hooks_without_writing() {
         "{out}"
     );
 }
+
+/// The rules files of the two agents present on these tests' machine.
+fn lessons(h: &TempHome) -> Vec<bool> {
+    [".claude/CLAUDE.md", ".codex/AGENTS.md"]
+        .iter()
+        .map(|f| {
+            std::fs::read_to_string(h.path().join(f)).is_ok_and(|s| s.contains("tokenade map"))
+        })
+        .collect()
+}
+
+fn home_with_two_agents(name: &str) -> TempHome {
+    let h = TempHome::new(name);
+    for d in [".claude", ".codex", "work"] {
+        std::fs::create_dir_all(h.path().join(d)).unwrap();
+    }
+    h
+}
+
+fn session_start(h: &TempHome) {
+    let work = h.path().join("work");
+    let event = serde_json::json!({
+        "session_id": "s1", "source": "startup", "hook_event_name": "SessionStart",
+        "cwd": work.display().to_string(),
+    });
+    run_hook(&["hookwrap-sessionstart"], h.path(), &event.to_string());
+}
+
+/// Decision of 2026-12-18 (project_scaffold/CDC.md rule 5): the lesson reaches
+/// an agent's rules file through `tokenade install` and nothing else. The npm
+/// postinstall runs `--version`, which used to write it for every agent.
+#[test]
+fn nothing_is_written_to_the_rules_files_before_the_install_nor_after_the_uninstall() {
+    let h = home_with_two_agents("rules-need-install");
+    run_copied(&["--version"], h.path());
+    session_start(&h);
+    assert_eq!(lessons(&h), [false, false], "written without an install");
+    assert!(!h.path().join("work/AGENTS.md").exists());
+
+    let (out, err, code) = run_in(&["install", "--yes"], h.path(), &h.path().join("work"));
+    assert_eq!(code, 0, "{out}{err}");
+    assert_eq!(lessons(&h), [true, true], "the install writes them");
+
+    // Installed, a lost lesson comes back on its own, by either path.
+    std::fs::remove_file(h.path().join(".codex/AGENTS.md")).unwrap();
+    run_copied(&["--version"], h.path());
+    assert_eq!(lessons(&h), [true, true], "repaired by a plain run");
+    std::fs::remove_file(h.path().join(".codex/AGENTS.md")).unwrap();
+    session_start(&h);
+    assert_eq!(lessons(&h), [true, true], "repaired at session start");
+
+    let (out, err, code) = run_copied(&["uninstall", "--headless", "--keep-data"], h.path());
+    assert_eq!(code, 0, "{out}{err}");
+    assert_eq!(lessons(&h), [false, false], "the uninstall removes them");
+    run_copied(&["--version"], h.path());
+    session_start(&h);
+    assert_eq!(lessons(&h), [false, false], "back after an uninstall");
+}
+
+/// A refused `--only` installs nothing, so nothing may be repaired after it.
+#[test]
+fn a_refused_install_does_not_count_as_an_install() {
+    let h = home_with_two_agents("refused-install");
+    let (_o, err, code) = run_in(
+        &["install", "--yes", "--only", "codx"],
+        h.path(),
+        &h.path().join("work"),
+    );
+    assert_ne!(code, 0, "{err}");
+    assert!(!h.path().join(".tokenade/installed-at").exists());
+    run_copied(&["--version"], h.path());
+    session_start(&h);
+    assert_eq!(lessons(&h), [false, false]);
+}

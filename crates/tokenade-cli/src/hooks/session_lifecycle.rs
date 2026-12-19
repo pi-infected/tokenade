@@ -114,7 +114,7 @@ pub(crate) fn cmd_hookwrap_sessionstart() -> i32 {
     // MCP `initialize` handler — now that the MCP server isn't installed
     // by default on Claude Code, the SessionStart hook owns it.
     let scaffold = tokenade_core::profile::timed("sessionstart:scaffold_ensure", || {
-        tokenade_core::project_scaffold::ensure(&root)
+        tokenade_core::project_scaffold::repair(&root)
     });
 
     // Cold-`/resume` transcript compaction. Claude re-sends a resumed session's

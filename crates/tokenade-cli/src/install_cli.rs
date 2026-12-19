@@ -170,15 +170,19 @@ pub(crate) fn cmd_install(rest: &[String]) -> i32 {
 
     // Portable: HOME on Unix, USERPROFILE on Windows.
     let home: Option<PathBuf> = tokenade_core::platform::home_dir();
+    let resolved = resolve_install_targets(home.as_deref(), only.as_deref(), &root, dry_run);
     // Record the first-install date (sentinel) — `tokenade report` uses it
-    // as the "collect logs since" cutoff. Idempotent: never overwrites. NOT
-    // under --dry-run, which must not touch the home dir.
-    if !rest.iter().any(|a| a == "--dry-run") {
+    // as the "collect logs since" cutoff, and every automatic repair asks it
+    // before writing. So a REFUSED install (`--only` typo) must not leave it
+    // behind: the next session would then repair an install nobody made.
+    // Idempotent: never overwrites. NOT under --dry-run, which must not touch
+    // the home dir.
+    if !dry_run && matches!(resolved, Ok(_) | Err(0)) {
         if let Some(h) = home.as_deref() {
             tokenade_core::install_state::ensure_install_sentinel(h);
         }
     }
-    let targets = match resolve_install_targets(home.as_deref(), only.as_deref(), &root, dry_run) {
+    let targets = match resolved {
         Ok(t) => t,
         Err(rc) => return rc,
     };
