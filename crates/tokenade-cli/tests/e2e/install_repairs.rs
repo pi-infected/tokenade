@@ -322,7 +322,9 @@ fn nothing_is_written_to_the_rules_files_before_the_install_nor_after_the_uninst
     assert_eq!(lessons(&h), [false, false], "written without an install");
     assert!(!h.path().join("work/AGENTS.md").exists());
 
-    let (out, err, code) = run_in(&["install", "--yes"], h.path(), &h.path().join("work"));
+    // The same copy installs and repairs: a binary other than the one the
+    // hooks name is a visitor and repairs nothing.
+    let (out, err, code) = run_copied(&["install", "--yes"], h.path());
     assert_eq!(code, 0, "{out}{err}");
     assert_eq!(lessons(&h), [true, true], "the install writes them");
 
