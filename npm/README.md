@@ -36,12 +36,20 @@ files. Behind a proxy, set `HTTPS_PROXY`.
 Linux (x64 glibc/musl, arm64) · macOS (x64, arm64) · Windows (x64, arm64) ·
 Node ≥ 18.
 
+## Automatic updates
+
+The first `tokenade install` you run in a terminal asks once whether Tokenade
+should keep itself up to date (yes by default). When a coding agent runs it,
+nothing is asked: updates stay on, and the install prints how to turn them off.
+Answer up front with `tokenade install --auto-update` / `--no-auto-update`,
+change your mind with `tokenade upgrade --on` / `--off`, or set
+`TOKENADE_NO_AUTO_UPDATE=1`.
+
 ## Privacy
 
 Nothing leaves your machine except what you ask for (`tokenade web`,
-`tokenade search`), the one-time embedding-model download, and a daily signed
-update check against GitHub Releases. Disable auto-update with
-`TOKENADE_NO_AUTO_UPDATE=1` or `tokenade upgrade --off`.
+`tokenade search`), the one-time embedding-model download, and, unless you
+turned updates off, a daily check of the signed manifest on GitHub Releases.
 
 ## Upgrading from 1.x
 

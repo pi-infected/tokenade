@@ -143,6 +143,30 @@ The per-agent, per-feature matrix is at
 rule files, MCP wrapping and status line, now and on every later self-repair;
 `tokenade uninstall` removes everything it added.
 
+## Automatic updates
+
+You decide whether Tokenade updates itself. The first `tokenade install` you
+run in a terminal asks once:
+
+```
+Keep Tokenade up to date automatically? [Y/n]
+```
+
+Enter or `y` keeps the daily update on, `n` turns it off. When a coding agent
+runs the install, there is nobody to ask: updates stay on, and the install
+prints how to turn them off.
+
+| | |
+|---|---|
+| Answer up front | `tokenade install --auto-update` or `--no-auto-update` |
+| Change your mind | `tokenade upgrade --on` or `--off` |
+| Turn it off through the environment | `TOKENADE_NO_AUTO_UPDATE=1` |
+| Update now | `tokenade upgrade` |
+
+When it is on, Tokenade reads the signed `manifest.json` of the latest GitHub
+Release once a day, and installs a binary only if its signature and SHA-256
+verify. When it is off, it installs nothing on its own.
+
 ## Network access
 
 Your savings
@@ -153,16 +177,9 @@ machine. The only network calls are:
   (`tokenade web`, `tokenade search`, and the agent's own web tools on hook
   agents), sent straight to the site or to public search engines;
 - the one-time embedding-model download (see above);
-- a daily **auto-update** check that reads the signed `manifest.json` of the
-  latest GitHub Release and only installs a binary whose signature and
-  SHA-256 verify.
+- a daily update check, unless you turned it off (see
+  [Automatic updates](#automatic-updates)).
 
-`tokenade install` run in a terminal asks once whether to keep this on (yes
-by default); an install run by an agent, with no terminal, asks nothing,
-keeps it on and prints how to turn it off. Choose up front with
-`tokenade install --auto-update` / `--no-auto-update`, change your mind
-with `tokenade upgrade --on` / `--off`, or set `TOKENADE_NO_AUTO_UPDATE=1`;
-`tokenade upgrade` updates on demand.
 `TOKENADE_NO_WEBSEARCH=1` / `TOKENADE_NO_WEBFETCH=1` keep your agent's own
 web tools.
 

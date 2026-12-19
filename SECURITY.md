@@ -15,9 +15,10 @@ stay anonymous.
 
 ## Supported versions
 
-Only the latest release receives security fixes. Tokenade updates itself
-daily unless `TOKENADE_NO_AUTO_UPDATE=1` is set; otherwise update with
-`tokenade upgrade` or `npm i -g @tokenade/cli@latest`.
+Only the latest release receives security fixes. Tokenade updates itself daily
+unless you turned that off (your answer at install, `tokenade upgrade --off`,
+or `TOKENADE_NO_AUTO_UPDATE=1`); in that case, update with `tokenade upgrade`
+or `npm i -g @tokenade/cli@latest`.
 
 ## Scope
 
