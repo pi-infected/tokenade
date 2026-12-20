@@ -16,22 +16,18 @@ actually works on a context-free machine.
 ## The five rules
 
 ### Rule 1 — Never write to user-owned global config; emit instructions instead
-
 The install must NEVER silently write to:
 
-- `~/.claude/CLAUDE.md` — the user's global Claude Code rules
 - `~/.codex/config` (the non-MCP keys) — user preferences
 - `~/.bashrc`, `~/.zshrc`, `~/.profile`, `~/.config/fish/config.fish`
 - `~/.gitconfig`
 - Any other dotfile that is the user's personal property
 
-But sometimes we genuinely WANT one of these mutated — e.g. adding a
-"prefer Tokenade tools" block to `~/.claude/CLAUDE.md` is high-value for
-the user's future sessions. The right pattern is **agent-mediated**:
+When we genuinely WANT one of these mutated, the right pattern is
+**agent-mediated**:
 
 1. The install command's output includes a verbatim instruction block
-   like *"To make future Claude Code sessions prefer Tokenade tools,
-   add the following to `~/.claude/CLAUDE.md`. Ask the user first."*
+   like *"add the following to `<file>`. Ask the user first."*
 2. The exact text to paste is delimited with clear fences so a
    context-free AI agent can copy it byte-for-byte.
 3. The AI agent installing Tokenade reads that instruction and asks
@@ -41,6 +37,25 @@ the user's future sessions. The right pattern is **agent-mediated**:
 This keeps consent in the user's hands, makes installation reversible
 (the user can see what's about to change), and lets an AI agent handle
 the mechanics without prior Tokenade context.
+
+**Agent rules files are the one exception** (decision 510, 2026-12-19):
+`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.cursor/rules/…` and the
+other files an agent loads as its rules. Running `tokenade install` IS the
+user's consent for them, under these limits:
+
+- Nothing is written before `tokenade install`, and nothing after
+  `tokenade uninstall`. A refused install (unknown or absent agent in
+  `--only`) writes nothing and does not count as an install.
+- Only the agents in the install's scope (`--only <agent>`, or all) get a
+  block. OpenCode and Kilo Code read Claude Code's file, so their block goes
+  into `~/.claude/CLAUDE.md`: creating their own file would mask the user's.
+- Everything Tokenade writes sits between its markers. The rest of the file
+  is the user's and is never changed, moved or deleted.
+- `tokenade uninstall` removes the block everywhere, and deletes a file only
+  when Tokenade created it and nothing of the user's is left in it.
+
+The full rules are in `crates/tokenade-core/src/project_scaffold/CDC.md`,
+and the binary is checked against them by a spec.
 
 What we ARE allowed to touch directly (because these files are MCP/hook
 plumbing that tools are expected to register into).
@@ -134,11 +149,11 @@ the CLI itself.
   `context-mode`) STAYS — it's the user's, not ours. Uninstall doesn't
   touch the migrated memory.
 
-## Compliance audit (re-checked against the binary — 2026-08-04)
+## Compliance audit (rule 1 re-checked 2026-12-20, the rest 2026-08-04)
 
 | Rule | Compliant? | Notes |
 |------|---|---|
-| 1 — No user-owned global writes | ✅ since the manual `~/.claude/CLAUDE.md` edit was reverted | The install command itself never touches it; the human operator did. |
+| 1 — No user-owned global writes | ✅ | Shell rc files, `~/.gitconfig` and Codex preferences are never written. Agent rules files get Tokenade's marked block only from `tokenade install` on, within its scope, and lose it at `tokenade uninstall` (decision 510). |
 | 2 — Parseable output | 🔶 partial | We have action lines but not yet a structured NEXT STEPS: block. |
 | 3 — Explicit consent | ✅ | `--dry-run` is the default for cleanup; `--yes` is required for destructive ops. |
 | 4 — CLI as documentation | ❌ | No `tokenade help-agent`. Still true — the command does not exist. |
