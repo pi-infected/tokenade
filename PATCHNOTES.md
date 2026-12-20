@@ -1,5 +1,5 @@
 # Tokenade — what's new
-## Unreleased
+## 2.0.18
 - Tokenade writes its instructions into your agents' rules files (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, a project's `AGENTS.md`, …) only once you have run `tokenade install`. Until now any run wrote them, even `tokenade --version`, so a plain `npm install tokenade` was enough to change those files, and they could come back after `tokenade uninstall` if another copy of the binary was still running. Once installed, nothing changes: a missing or outdated block is still repaired on its own. If you only ever ran `npm install`, run `tokenade install` to keep them up to date.
 - `~/.claude/CLAUDE.md` no longer loses the Tokenade block, and no longer grows by about 1 KB per session, when a second file Claude Code loads also carries that block (two Claude profiles with `CLAUDE_CONFIG_DIR`, for example). The session-start cleanup of duplicated lines emptied the block line by line, markers included, and the next session added it again. The cleanup now leaves Tokenade's own block alone and still removes your own duplicated lines.
 - `tokenade install --only grok` writes Grok's own rules file. It wrote Claude Code's `~/.claude/CLAUDE.md`, which Grok also reads, although the install had left Claude Code out. When Claude's file already carries the block, Grok reads it there and nothing is written.
