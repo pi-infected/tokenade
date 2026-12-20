@@ -375,3 +375,40 @@ fn a_refused_install_does_not_count_as_an_install() {
     session_start(&h);
     assert_eq!(lessons(&h), [false, false]);
 }
+
+/// Issue #22: with `CLAUDE_CONFIG_DIR` set, Claude Code keeps folder trust in
+/// `$CLAUDE_CONFIG_DIR/.claude.json`, and `~/.claude.json` is not read at all.
+/// The check read the home file, so it warned about a trusted folder and kept
+/// quiet about one only the inactive file trusted.
+// qcheck-test: family=functional item=22 covers=healthcheck/workspace_trust
+#[test]
+fn healthcheck_reads_folder_trust_from_the_active_claude_config() {
+    let h = TempHome::new("hc-trust-config-dir");
+    let work = h.path().join("work");
+    let alt = h.path().join("alt-claude");
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(&alt).unwrap();
+    let trusted = |dir: &Path| {
+        serde_json::json!({"projects": {dir.display().to_string(): {"hasTrustDialogAccepted": true}}})
+            .to_string()
+    };
+    let health = || {
+        let mut c = Command::new(binary());
+        c.arg("healthcheck");
+        let out = e2e_env(&mut c, h.path())
+            .env("CLAUDE_CONFIG_DIR", &alt)
+            .current_dir(&work)
+            .output()
+            .expect("run healthcheck");
+        String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr)
+    };
+    // Trusted only in the file Claude Code does not read: warned.
+    std::fs::write(h.path().join(".claude.json"), trusted(&work)).unwrap();
+    std::fs::write(alt.join(".claude.json"), r#"{"projects":{}}"#).unwrap();
+    let out = health();
+    assert!(out.contains("has not trusted"), "{out:.1500}");
+    // Trusted in the active file: quiet.
+    std::fs::write(alt.join(".claude.json"), trusted(&work)).unwrap();
+    let out = health();
+    assert!(!out.contains("has not trusted"), "{out:.1500}");
+}
