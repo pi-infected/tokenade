@@ -296,9 +296,16 @@ fn lessons(h: &TempHome) -> Vec<bool> {
 
 fn home_with_two_agents(name: &str) -> TempHome {
     let h = TempHome::new(name);
-    for d in [".claude", ".codex", "work"] {
+    for d in [".claude", ".codex", "work", ".tokenade"] {
         std::fs::create_dir_all(h.path().join(d)).unwrap();
     }
+    // The daily disk GC already ran, as in the spec's own workdir
+    // (project_scaffold/mbt.json). On a fresh home the first command starts it
+    // as a detached `tokenade evict-stale`, which repairs the rules files when
+    // it starts, like every command, with the scope saved at that moment. On
+    // a loaded CI runner it started after the test had removed the Codex file
+    // and put it back (CI 2026-12-21): right for the product, a race here.
+    std::fs::write(h.path().join(".tokenade/.last_disk_gc"), "1").unwrap();
     h
 }
 
