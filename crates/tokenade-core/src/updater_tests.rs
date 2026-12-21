@@ -975,3 +975,38 @@ mod manifest_flow_tests {
         assert_eq!(c.last_seen_version, "99.0.0");
     }
 }
+
+/// #24 — the daily check never starts unless its TTL stamp is recorded: the
+/// stamp is what keeps every other invocation (and the child) from starting
+/// another one.
+#[cfg(test)]
+mod the_daily_check_is_rate_limited_by_its_stamp {
+    use super::*;
+
+    fn home(label: &str) -> crate::platform::ScratchHome {
+        let mut h = crate::platform::ScratchHome::new(label);
+        h.env().unset("TOKENADE_CONFIG_DIR").unset("TOKENADE_NO_AUTO_UPDATE");
+        h
+    }
+
+    // qcheck-test: family=functional item=577 covers=updater/6
+    #[test]
+    fn a_writable_state_dir_claims_the_check_once_per_ttl() {
+        let _h = home("daily-check-writable");
+        assert!(claim_background_check(), "first invocation of the day starts the check");
+        assert!(load_cache().last_check > 0, "and records it");
+        assert!(!claim_background_check(), "the next one, inside the TTL, does not");
+    }
+
+    // qcheck-test: family=functional item=577 covers=updater/6
+    #[test]
+    fn a_state_dir_that_cannot_be_written_never_starts_the_check() {
+        let h = home("daily-check-unwritable");
+        // A FILE where `~/.tokenade` goes: nothing under it can be created or
+        // read, for root too (a chmod would not stop root).
+        std::fs::write(h.path().join(".tokenade"), b"").unwrap();
+        for _ in 0..3 {
+            assert!(!claim_background_check(), "no stamp, no spawn (fail closed)");
+        }
+    }
+}

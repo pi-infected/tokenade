@@ -26,15 +26,44 @@ use super::*;
 ///   read-only filesystem, system-package install)
 /// - the manifest endpoint is unreachable or signature fails verification
 pub fn spawn_background_check() {
-    if is_opted_out() {
+    if !claim_background_check() {
         return;
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    // Fully detach (new session via setsid on unix / detached creation flags
+    // on windows): the child does a ~50 MB download that far outlives this
+    // parent — usually a hook invocation exiting in milliseconds — so it must
+    // survive SIGHUP and a killpg of the parent's process group.
+    // `--no-auto-update`: the child is the check, it never starts another one
+    // (#24; `main` also skips the gate for every `upgrade`).
+    let _ = crate::process_util::spawn_fully_detached(
+        &exe,
+        &["upgrade", "--auto-background", "--no-auto-update"],
+    );
+}
+
+/// The gates of [`spawn_background_check`], and the TTL stamp: true when this
+/// process should start the daily check, and the stamp that keeps every other
+/// invocation from starting it again for 24 h has been written.
+///
+/// #24 — fail CLOSED when the stamp cannot be recorded. The stamp is the only
+/// thing that rate-limits the spawn: in a sandbox where `~/.tokenade` cannot
+/// be written (or read back), every invocation — every hook call — would
+/// otherwise start a check, and each child would start the next one. The lock
+/// stays fail-open (`Unavailable`): a home on a filesystem without `flock`
+/// still has a working stamp, and losing updates there would be a regression.
+pub(crate) fn claim_background_check() -> bool {
+    if is_opted_out() {
+        return false;
     }
     // Fast-path: skip the spawn entirely if cache says we're fresh. The
     // OS thread creation cost matters when this runs on every CLI invocation.
     let cache = load_cache();
     let ttl_ms = UPDATE_TTL.as_millis() as u64;
     if ttl_cache_fresh(now_ms(), cache.last_check, ttl_ms) {
-        return;
+        return false;
     }
     // A detached THREAD dies with the process — and hook invocations live
     // milliseconds, so the check virtually never completed in the field
@@ -52,26 +81,18 @@ pub fn spawn_background_check() {
     // normal spawn. A crashed holder's lock is OS-released, so this can never
     // durably wedge future spawns.
     if let LockOutcome::Contended = try_acquire_update_lock() {
-        return;
+        return false;
     }
     // Stamp the TTL marker BEFORE spawning: the gate above is mtime-based
     // and the child only wrote it at the END of its network work — during
     // that in-flight window every statusline tick (~3 Hz) spawned another
     // full check (audit B, critical). Worst case now: two ticks racing
-    // this exact line — bounded, harmless.
-    {
-        let mut c = load_cache();
-        c.last_check = now_ms();
-        let _ = save_cache(&c);
-    }
-    let Ok(exe) = std::env::current_exe() else {
-        return;
-    };
-    // Fully detach (new session via setsid on unix / detached creation flags
-    // on windows): the child does a ~50 MB download that far outlives this
-    // parent — usually a hook invocation exiting in milliseconds — so it must
-    // survive SIGHUP and a killpg of the parent's process group.
-    let _ = crate::process_util::spawn_fully_detached(&exe, &["upgrade", "--auto-background"]);
+    // this exact line — bounded, harmless. Read back: a stamp the next gate
+    // cannot see does not rate-limit anything (#24).
+    let now = now_ms();
+    let mut c = load_cache();
+    c.last_check = now;
+    save_cache(&c).is_ok() && load_cache().last_check == now
 }
 
 /// Body of the detached `upgrade --auto-background` child: the full check

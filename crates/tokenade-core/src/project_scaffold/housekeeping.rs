@@ -59,7 +59,14 @@ pub(super) fn maybe_run_disk_gc(root: &Path) -> usize {
     if let Some(d) = stamp.parent() {
         let _ = std::fs::create_dir_all(d);
     }
-    let _ = crate::paths::write_atomic_repo_scoped(root, &stamp, "1");
+    // #24 — no stamp, no GC. The stamp is what stops the `evict-stale` child
+    // (which runs this same code on startup) from starting another one; in a
+    // sandbox where `~/.tokenade` cannot be written, spawning anyway chains
+    // children forever, and the inline sweep would cost every invocation
+    // seconds to delete files it cannot delete.
+    if crate::paths::write_atomic_repo_scoped(root, &stamp, "1").is_err() {
+        return 0;
+    }
 
     // OFF the session's critical path. The sweeps below take SECONDS on a
     // machine with a day's accumulation — measured 2026-08-28 on the

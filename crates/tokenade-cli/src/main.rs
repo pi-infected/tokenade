@@ -91,6 +91,43 @@ use tokenade_core::{
 // guard reads HERE, and `log_gain`, which writes to the ledger.
 pub(crate) use commands::{argv_helpers::*, filter_cmd::*, formatting::*, index_cmds::*};
 
+/// Whether this invocation may start the daily update check. Never from
+/// `upgrade`: the detached `upgrade --auto-background` child IS the check, and
+/// a child that started another one chained forever when the TTL stamp could
+/// not be written (#24); `upgrade --off`, `--check` and a manual upgrade have
+/// no use for one either.
+fn starts_daily_update_check(args: &[String]) -> bool {
+    args.first().map(String::as_str) != Some("upgrade")
+        && !args.iter().any(|a| a == "--no-auto-update")
+}
+
+#[cfg(test)]
+mod daily_update_gate_tests {
+    use super::starts_daily_update_check;
+
+    fn argv(a: &[&str]) -> Vec<String> {
+        a.iter().map(|s| s.to_string()).collect()
+    }
+
+    // qcheck-test: family=functional item=577 covers=updater/6
+    #[test]
+    fn no_upgrade_invocation_starts_another_daily_check() {
+        for a in [
+            &["upgrade", "--auto-background"][..],
+            &["upgrade", "--auto-background", "--no-auto-update"],
+            &["upgrade", "--off"],
+            &["upgrade", "--check"],
+            &["upgrade"],
+            &["wrap", "ls", "--no-auto-update"],
+        ] {
+            assert!(!starts_daily_update_check(&argv(a)), "{a:?}");
+        }
+        for a in [&["wrap", "ls"][..], &["read", "upgrade"], &[]] {
+            assert!(starts_daily_update_check(&argv(a)), "{a:?}");
+        }
+    }
+}
+
 fn main() {
     // FIRST thing on Windows, before anything can paint to screen: hide the
     // console window Windows allocates when a GUI agent (Claude Code / a
@@ -192,7 +229,7 @@ fn main() {
         let _p = tokenade_core::profile::phase("startup:oss_migration");
         oss_migration::run();
     }
-    if !args.iter().any(|a| a == "--no-auto-update") && !suppress_bg {
+    if starts_daily_update_check(&args) && !suppress_bg {
         let _p = tokenade_core::profile::phase("startup:updater_gate");
         tokenade_core::updater::spawn_background_check();
     }
