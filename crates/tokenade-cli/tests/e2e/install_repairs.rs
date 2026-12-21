@@ -356,7 +356,15 @@ fn an_only_install_does_not_first_repair_the_agents_it_leaves_out() {
     std::fs::remove_file(h.path().join(".codex/AGENTS.md")).unwrap();
     let (out, err, code) = run_copied(&["install", "--yes", "--only", "claude-code"], h.path());
     assert_eq!(code, 0, "{out}{err}");
-    assert_eq!(lessons(&h), [true, false]);
+    // Failed once on CI (2026-12-21, [true, true]) and never in hundreds of
+    // local runs: keep what the install said, so the next failure names who
+    // wrote the Codex file.
+    let codex = std::fs::read_to_string(h.path().join(".codex/AGENTS.md")).unwrap_or_default();
+    assert_eq!(
+        lessons(&h),
+        [true, false],
+        "install said:\n{out}{err}\n.codex/AGENTS.md:\n{codex}"
+    );
 }
 
 /// A refused `--only` installs nothing, so nothing may be repaired after it.
