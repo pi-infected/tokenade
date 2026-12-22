@@ -561,3 +561,27 @@ fn the_kilo_bridge_reports_itself_as_kilo_not_opencode() {
     }
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+/// #25 — every agent `install` writes lifecycle hooks for must be in
+/// `hook_agent_configs`, the one list healthcheck, the upgrade refresh and
+/// the dashboard badge read. Antigravity was written and listed nowhere, so
+/// healthcheck reported "no tokenade hooks in any agent config" on a machine
+/// where its rewrite fired. Asked of the installers themselves (dry run: the
+/// path each would write), so a new row cannot be forgotten.
+// qcheck-test: family=functional item=601 covers=healthcheck/hook_paths
+#[test]
+fn every_hook_install_writes_a_config_the_hook_list_knows() {
+    let home = std::path::Path::new("/nonexistent-home-for-dry-run");
+    let listed: Vec<_> = hook_agent_configs(home).into_iter().map(|(p, _)| p).collect();
+    for (agent, install, label, _) in HOOK_INSTALLS {
+        let path = match install("/bin/tokenade", None, Some(home), true) {
+            HookOutcome::Installed(p) | HookOutcome::Refreshed(p) => p,
+            _ => continue,
+        };
+        assert!(
+            listed.contains(&path),
+            "{label} ({agent:?}) writes {} but hook_agent_configs does not list it",
+            path.display()
+        );
+    }
+}

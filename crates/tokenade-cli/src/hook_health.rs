@@ -399,11 +399,11 @@ pub(crate) fn config_proves_a_tokenade_hook(content: &str) -> bool {
 /// Re-assert the hook suite of every agent that is NOT Claude Code or Gemini.
 ///
 /// (a) above refreshes Claude Code; the unconditional self-heal adds Gemini.
-/// Codex, Droid, Copilot, Grok, Reasonix, Qwen and Cursor had installers with a
+/// Codex, Droid, Copilot, Grok, Reasonix, Qwen, Cursor and Antigravity had installers with a
 /// single caller — the interactive `tokenade install` — so an upgrade never
 /// touched them. What that costs is not hypothetical: the hook command carries
 /// an ABSOLUTE path to the binary, so a move (a new npm prefix, a reinstall)
-/// leaves those seven agents invoking a path that no longer exists. Claude Code
+/// leaves those eight agents invoking a path that no longer exists. Claude Code
 /// gets repaired on the next upgrade; they did not, and a dead hook is silent.
 ///
 /// Same marker gate as (a) — the config must already contain a tokenade

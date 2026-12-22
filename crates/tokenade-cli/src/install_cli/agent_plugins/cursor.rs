@@ -39,7 +39,7 @@ pub(crate) fn install_cursor_adapter(
 /// Claude Code carries `None`: it is refreshed by its own, differently-shaped
 /// path in `hook_health`, and duplicating it here would re-assert its suite
 /// twice per upgrade. It still belongs to the list so the badge sees it.
-pub(crate) fn hook_agent_configs(home: &Path) -> [(PathBuf, Option<LifecycleInstaller>); 7] {
+pub(crate) fn hook_agent_configs(home: &Path) -> [(PathBuf, Option<LifecycleInstaller>); 8] {
     [
         (home.join(".claude").join("settings.json"), None),
         (
@@ -65,6 +65,14 @@ pub(crate) fn hook_agent_configs(home: &Path) -> [(PathBuf, Option<LifecycleInst
         (
             cursor_hooks_path(home),
             Some(install_cursor_adapter as LifecycleInstaller),
+        ),
+        // #25 — `install` wrote this one (`HOOK_INSTALLS`) and nothing else
+        // knew it: healthcheck said "no tokenade hooks in any agent config"
+        // while the rewrite fired, and an upgrade never repaired the binary
+        // path in it after a move.
+        (
+            home.join(".gemini").join("config").join("hooks.json"),
+            Some(install_antigravity_cli_hooks as LifecycleInstaller),
         ),
     ]
 }
