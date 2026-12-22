@@ -1,5 +1,5 @@
 # Tokenade — what's new
-## Unreleased
+## 2.0.20
 - `tokenade healthcheck` now sees the Antigravity CLI hook in `~/.gemini/config/hooks.json`. On a machine where Antigravity was the only agent with hooks, it said "no tokenade hooks in any agent config" while the command rewrite was working, and checked neither the binary path in that hook nor whether it matched the other agents'. `tokenade upgrade` now also repairs that path when the binary has moved (a new Homebrew or npm prefix), as it already did for the other agents (#25).
 ## 2.0.19
 - Tokenade no longer starts an endless chain of `tokenade upgrade --auto-background` processes when its state folder (`~/.tokenade`) cannot be written, as in some agent sandboxes. The daily update check could not record that it had run, and each check started the next one, even with `tokenade upgrade --off` set outside the sandbox. A check now never starts another one, and none starts at all when Tokenade cannot record it. The daily disk cleanup had the same flaw and is fixed the same way (#24).
