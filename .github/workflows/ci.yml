@@ -113,6 +113,9 @@ jobs:
           key: ${{ matrix.target }}
       - name: build
         shell: bash
+        # Windows builds must embed their version information (build.rs).
+        env:
+          TOKENADE_REQUIRE_WINRES: "1"
         run: cargo build --locked --bin tokenade --target ${{ matrix.target }}
       - name: smoke
         shell: bash

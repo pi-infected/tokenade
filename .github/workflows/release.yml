@@ -123,6 +123,9 @@ jobs:
 
       - name: build
         shell: bash
+        # Windows builds must embed their version information (build.rs).
+        env:
+          TOKENADE_REQUIRE_WINRES: "1"
         run: |
           if [ "${{ matrix.kind }}" = zig ]; then
             case "${{ matrix.target }}" in
@@ -169,6 +172,12 @@ jobs:
       # NPM_TOKEN to leak or expire, and each package gets a provenance
       # attestation (`npm audit signatures`) tying it to this run (#17).
       id-token: write
+      # GitHub build provenance for every binary and archive, so anyone (a
+      # user, an antivirus vendor reviewing a detection) can check that a file
+      # was built by this workflow from this repository:
+      # `gh attestation verify <file> -R pi-infected/tokenade`.
+      attestations: write
+      artifact-metadata: write
     env:
       VERSION: ${{ needs.check.outputs.version }}
       PRERELEASE: ${{ needs.check.outputs.prerelease }}
@@ -206,6 +215,14 @@ jobs:
           node scripts/ci/release.mjs pack --dist dist --version "$VERSION" --out out
           node scripts/ci/release.mjs manifest --out out --version "$VERSION" --require-all \
             --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}"
+
+      - name: build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/*/tokenade
+            dist/*/tokenade.exe
+            out/*.tar.gz
 
       - name: sign manifest
         env:
