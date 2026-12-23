@@ -166,6 +166,10 @@ fn exec_sandbox_without_bubblewrap_refuses_to_run() {
 #[cfg(target_os = "linux")]
 const NET_IFACES: &str = "tail -n +3 /proc/net/dev | cut -d: -f1 | tr -d ' '";
 
+/// The reader's network namespace, as `net:[inode]`.
+#[cfg(target_os = "linux")]
+const NET_NS: &str = "readlink /proc/self/ns/net";
+
 /// Inside the sandbox the network is cut unless `--sandbox-net` (or its env
 /// twin) keeps it: only the loopback interface is visible without it.
 #[cfg(target_os = "linux")]
@@ -184,25 +188,25 @@ fn exec_sandbox_net_keeps_the_host_network_interfaces() {
     assert_eq!(code, 0, "{cut}\n{err}");
     assert_eq!(cut.split_whitespace().collect::<Vec<_>>(), ["lo"], "{cut}");
 
-    let mut host: Vec<String> = std::fs::read_to_string("/proc/net/dev")
-        .unwrap()
-        .lines()
-        .skip(2)
-        .filter_map(|l| l.split(':').next().map(|n| n.trim().to_string()))
-        .collect();
-    host.sort();
+    // "Keeps the host network" means the same network namespace. Comparing
+    // interface lists instead raced with anything else on the machine: a
+    // container started between the two reads added a `veth` to one list only.
+    let host_ns = std::fs::read_link("/proc/self/ns/net").unwrap();
+    let host_ns = host_ns.to_string_lossy();
+    let ns = ["exec", "--lang", "sh", "--script", NET_NS, "--sandbox"];
+    let (cut_ns, err, code) = run(&ns, h.path());
+    assert_eq!(code, 0, "{cut_ns}\n{err}");
+    assert_ne!(cut_ns.trim(), host_ns, "without the flag the sandbox has its own network");
     for (extra, env) in [
         (Some("--sandbox-net"), None),
         (None, Some(("TOKENADE_EXEC_SANDBOX_NET", "1"))),
     ] {
-        let mut args = ls.to_vec();
+        let mut args = ns.to_vec();
         args.extend(extra);
         let envs: Vec<(&str, &str)> = env.into_iter().collect();
         let (kept, err, code) = run_with_env(&args, h.path(), &envs);
         assert_eq!(code, 0, "{kept}\n{err}");
-        let mut got: Vec<String> = kept.split_whitespace().map(String::from).collect();
-        got.sort();
-        assert_eq!(got, host, "{extra:?} {env:?}");
+        assert_eq!(kept.trim(), host_ns, "{extra:?} {env:?}");
     }
 }
 
