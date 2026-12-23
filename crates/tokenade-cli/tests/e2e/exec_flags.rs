@@ -196,7 +196,11 @@ fn exec_sandbox_net_keeps_the_host_network_interfaces() {
     let ns = ["exec", "--lang", "sh", "--script", NET_NS, "--sandbox"];
     let (cut_ns, err, code) = run(&ns, h.path());
     assert_eq!(code, 0, "{cut_ns}\n{err}");
-    assert_ne!(cut_ns.trim(), host_ns, "without the flag the sandbox has its own network");
+    assert_ne!(
+        cut_ns.trim(),
+        host_ns,
+        "without the flag the sandbox has its own network"
+    );
     for (extra, env) in [
         (Some("--sandbox-net"), None),
         (None, Some(("TOKENADE_EXEC_SANDBOX_NET", "1"))),
