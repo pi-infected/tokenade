@@ -92,16 +92,18 @@ fn version_rc() -> String {
         })
         .unwrap_or_default()
         .replace('"', "");
+    // Numeric values instead of `#include <winver.h>`: a windres without the
+    // Windows headers (a bare llvm-windres) still compiles it.
+    // 0x40004 = VOS_NT_WINDOWS32, 0x1 = VFT_APP, 0x0 = VFT2_UNKNOWN.
     format!(
-        r#"#include <winver.h>
-1 VERSIONINFO
+        r#"1 VERSIONINFO
 FILEVERSION {a},{b},{c},0
 PRODUCTVERSION {a},{b},{c},0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x0L
-FILEOS VOS_NT_WINDOWS32
-FILETYPE VFT_APP
-FILESUBTYPE VFT2_UNKNOWN
+FILEOS 0x40004L
+FILETYPE 0x1L
+FILESUBTYPE 0x0L
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
