@@ -1,4 +1,6 @@
 # Tokenade — what's new
+## Unreleased
+- On macOS, the npm installer and the self-update no longer remove the `com.apple.quarantine` attribute from the Tokenade binary, and no longer re-sign it when its signature does not verify. They use the binary exactly as released: the release workflow now checks the Apple Silicon build's signature, the SHA-256 in the signed manifest proves you got those bytes, and a binary that cannot start is still refused before it replaces yours. Antivirus engines flag an installer that edits quarantine or signs what it downloaded, because that is how macOS malware gets past Gatekeeper, and a file Tokenade downloads itself never carried the attribute anyway.
 ## 2.0.20
 - `tokenade healthcheck` now sees the Antigravity CLI hook in `~/.gemini/config/hooks.json`. On a machine where Antigravity was the only agent with hooks, it said "no tokenade hooks in any agent config" while the command rewrite was working, and checked neither the binary path in that hook nor whether it matched the other agents'. `tokenade upgrade` now also repairs that path when the binary has moved (a new Homebrew or npm prefix), as it already did for the other agents (#25).
 ## 2.0.19

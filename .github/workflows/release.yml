@@ -139,6 +139,12 @@ jobs:
           cp "target/${{ matrix.target }}/release/$exe" "dist/${{ matrix.target }}/"
           ls -l "dist/${{ matrix.target }}"
 
+      # Apple Silicon kills an unsigned arm64 binary at exec, and neither the
+      # npm installer nor the updater re-signs one (antivirus engines flag
+      # that pattern): the released binary must carry its linker signature.
+      - name: signature
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: codesign --verify --strict --verbose=2 "dist/${{ matrix.target }}/tokenade"
       - name: smoke
         if: matrix.run
         shell: bash

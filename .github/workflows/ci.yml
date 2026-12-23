@@ -117,3 +117,9 @@ jobs:
       - name: smoke
         shell: bash
         run: target/${{ matrix.target }}/debug/tokenade --version
+      # Apple Silicon kills an unsigned arm64 binary at exec, and neither the
+      # npm installer nor the updater re-signs one (antivirus engines flag
+      # that pattern), so the signature the linker writes must be there.
+      - name: signature
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: codesign --verify --strict --verbose=2 target/${{ matrix.target }}/debug/tokenade

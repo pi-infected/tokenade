@@ -231,3 +231,16 @@ test("a manifest whose signature does not verify installs nothing", linuxOnly, a
 	assert.match(r.out, /signature does not verify/);
 	assert.ok(!fs.existsSync(r.vendor));
 });
+
+// qcheck-test: family=functional covers=install/no_gatekeeper_bypass
+// The installer uses the released binary as is. Stripping quarantine or
+// ad-hoc re-signing a download is the Gatekeeper bypass macOS malware uses;
+// antivirus engines flag an installer that does it, so it must not come back.
+test("the installer never re-signs the binary or edits its extended attributes", () => {
+	const src = fs.readFileSync(path.join(__dirname, "install.js"), "utf8")
+		.split("\n")
+		.filter((l) => !l.trim().startsWith("//"))
+		.join("\n");
+	for (const tool of ["xattr", "codesign", "com.apple.quarantine"])
+		assert.ok(!src.includes(tool), `install.js runs ${tool}`);
+});

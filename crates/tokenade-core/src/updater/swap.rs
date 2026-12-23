@@ -99,17 +99,15 @@ pub(crate) fn extract_and_swap_locked(
         }
     }
 
-    // macOS: make the freshly-written binary runnable BEFORE the probe.
-    // On Apple Silicon the kernel SIGKILLs (exit 137) any arm64 Mach-O that
-    // carries no code signature at all — an unsigned binary never reaches
-    // main(), so tokenade cannot self-heal once installed. The distributed
-    // binary is ad-hoc (linker-)signed today, but any byte mutation, a
-    // strip-after-sign, or a future cross-compiled darwin build would drop
-    // that signature and every arm64 auto-update would then fail its probe
-    // and silently refuse (freezing the user forever, masked by the hook's
-    // fail-open). Belt-and-suspenders: strip com.apple.quarantine (harmless
-    // if absent) and ad-hoc re-sign when the signature is missing/invalid.
-    ensure_macos_runnable(&tmp_path);
+    // macOS: nothing is done to the binary here. It must already carry the
+    // signature it was released with (Apple Silicon SIGKILLs an unsigned
+    // arm64 Mach-O at exec); the release workflow checks that signature on
+    // every darwin build, the manifest's SHA-256 proves these are the bytes
+    // it checked, and the probe below refuses a binary that cannot start.
+    // Stripping `com.apple.quarantine` or ad-hoc re-signing a downloaded
+    // binary is what macOS malware does to slip past Gatekeeper: antivirus
+    // engines flag the pattern, and a download made by this process never
+    // carries the quarantine attribute in the first place.
 
     // PRE-swap health probe (audit: sha256+signature prove transfer
     // integrity, not that the build RUNS here — the glibc-2.38-on-Debian-12
@@ -223,64 +221,6 @@ pub(crate) fn extract_and_swap_locked(
     });
 
     Ok(())
-}
-
-/// Ensure a just-written Mach-O binary can actually execute on macOS.
-///
-/// Two macOS-specific hazards, both silent:
-///   1. Apple Silicon requires *at least* an ad-hoc code signature; the
-///      kernel SIGKILLs an entirely-unsigned arm64 binary at exec (exit
-///      137, "killed: 9") before it runs a single instruction.
-///   2. `com.apple.quarantine` (set by browser/zip downloads, some AV) can
-///      make Gatekeeper reject a GUI launch of the binary.
-///
-/// Best-effort: strip quarantine, and if the signature is missing/invalid,
-/// apply an ad-hoc signature (`codesign --sign -`). A still-broken binary is
-/// caught by the caller's `--version` probe, which refuses the swap. No-op on
-/// non-macOS.
-#[cfg_attr(
-    not(target_os = "macos"),
-    allow(unused_variables, reason = "only macOS reads `path`")
-)]
-pub(crate) fn ensure_macos_runnable(path: &Path) {
-    #[cfg(target_os = "macos")]
-    {
-        let run = |args: &[&std::ffi::OsStr]| -> bool {
-            std::process::Command::new(args[0])
-                .args(&args[1..])
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .map(|s| s.success())
-                .unwrap_or(false)
-        };
-        use std::ffi::OsStr;
-        // 1. Strip quarantine (recursive; harmless if the attr is absent).
-        let _ = run(&[
-            OsStr::new("/usr/bin/xattr"),
-            OsStr::new("-dr"),
-            OsStr::new("com.apple.quarantine"),
-            path.as_os_str(),
-        ]);
-        // 2. Ad-hoc sign only when the current signature does not verify —
-        //    re-signing an already-valid linker signature is wasted work and
-        //    could disturb a properly notarized build we might ship later.
-        let verified = run(&[
-            OsStr::new("/usr/bin/codesign"),
-            OsStr::new("--verify"),
-            path.as_os_str(),
-        ]);
-        if !verified {
-            let _ = run(&[
-                OsStr::new("/usr/bin/codesign"),
-                OsStr::new("--force"),
-                OsStr::new("--sign"),
-                OsStr::new("-"),
-                path.as_os_str(),
-            ]);
-        }
-    }
 }
 
 pub(crate) fn is_writable(dir: &Path) -> bool {
