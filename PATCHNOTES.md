@@ -1,5 +1,5 @@
 # Tokenade — what's new
-## Unreleased
+## 2.0.21
 - On macOS, the npm installer and the self-update no longer remove the `com.apple.quarantine` attribute from the Tokenade binary, and no longer re-sign it when its signature does not verify. They use the binary exactly as released: the release workflow now checks the Apple Silicon build's signature, the SHA-256 in the signed manifest proves you got those bytes, and a binary that cannot start is still refused before it replaces yours. Antivirus engines flag an installer that edits quarantine or signs what it downloaded, because that is how macOS malware gets past Gatekeeper, and a file Tokenade downloads itself never carried the attribute anyway.
 - `tokenade.exe` now carries version information (product, description, version, licence), visible in its Properties → Details tab. An executable without it is one of the signals machine-learning antivirus engines weigh against a file.
 - Every release binary and archive now has a GitHub build attestation: `gh attestation verify <file> -R pi-infected/tokenade` proves the file was built by the release workflow from this repository, which is also what an antivirus vendor can check when reviewing a detection. The npm packages contain the same bytes.
