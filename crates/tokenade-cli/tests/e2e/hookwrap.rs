@@ -1936,11 +1936,48 @@ fn e2e_git_in_an_isolated_worktree_runs_plainly_and_still_folds() {
             .unwrap()
             .to_string()
     };
+    // A repository of its own: the source tree is not always one (cargo-mutants
+    // tests a copy without `.git`, a CI checkout may be shallow).
+    let repo = h.path().join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    let git = |args: &[&str]| {
+        let ok = Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .current_dir(&repo)
+            .env("HOME", h.path())
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok, "git {args:?}");
+    };
+    git(&["init", "-q"]);
+    for i in 1..=4 {
+        git(&[
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            &format!("commit {i}"),
+        ]);
+    }
     let run = |cmd: &str| {
         let mut c = Command::new("bash");
-        // The hook names the binary as the suite spawned it: workspace-relative.
+        // The hook names the binary as the suite spawned it: workspace-relative,
+        // so the shell stays at the workspace root and git is pointed at `repo`.
         c.arg("-c").arg(cmd);
         e2e_env(&mut c, h.path())
+            .env("GIT_DIR", repo.join(".git"))
+            .env("GIT_WORK_TREE", &repo)
             .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
             .output()
             .unwrap()
@@ -1972,8 +2009,10 @@ fn e2e_git_in_an_isolated_worktree_runs_plainly_and_still_folds() {
         out.status,
         String::from_utf8_lossy(&out.stdout)
     );
-    // Same lines as git itself prints (a shallow CI checkout has fewer than 3).
-    assert_eq!(out.stdout, run("git log --oneline -3").stdout);
+    // Same lines as git itself prints.
+    let plain = run("git log --oneline -3").stdout;
+    assert_eq!(String::from_utf8_lossy(&plain).lines().count(), 3);
+    assert_eq!(out.stdout, plain);
     // `filter` received the git argv: the staged copy was consumed.
     assert!(!staged());
 
