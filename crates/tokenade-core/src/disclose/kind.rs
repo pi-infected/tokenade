@@ -223,7 +223,7 @@ pub(super) fn sniff_binary_magic(bytes: &[u8]) -> Option<&'static str> {
     // to fall back on — a 23-byte `.pnm` came back as its own bytes.
     if bytes.len() >= 3
         && bytes[0] == b'P'
-        && matches!(bytes[1], b'4' | b'5' | b'6')
+        && matches!(bytes[1], b'4'..=b'6')
         && bytes[2].is_ascii_whitespace()
     {
         return Some("pnm");
