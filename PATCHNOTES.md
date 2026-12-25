@@ -1,5 +1,5 @@
 # Tokenade — what's new
-## Unreleased
+## 2.0.22
 - Codex launched with a per-account `CODEX_HOME` whose `hooks.json` is a link back to `~/.codex` (Agent Orchestrator does this) now runs Tokenade's hooks. Codex trusts a hook under the path it loaded it from, and Tokenade only trusted `~/.codex/hooks.json`, so in those sessions every hook stayed silently off. `tokenade install` and `tokenade codex-trust` now trust each such home under its own path, `tokenade healthcheck` reports one that is not trusted yet (an account added after the install), and `tokenade uninstall` removes those entries too. A home with its own `hooks.json` is never trusted on Tokenade's behalf (#27).
 - Tokenade's Codex post-tool hook now reads the shell output Codex sends as a plain string. It read only the `stdout`/`stderr` fields other agents send, so it saw every Codex shell call as empty and recorded nothing for the commands the pre-tool rewrite did not wrap (#27).
 ## 2.0.21
