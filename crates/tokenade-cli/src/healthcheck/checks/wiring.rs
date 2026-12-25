@@ -167,7 +167,7 @@ pub(crate) fn check_codex_hook_trust(home: &std::path::Path) -> Option<HealthChe
     if !codex_home.join("hooks.json").exists() {
         return None;
     }
-    let states = crate::codex_trust::verify_trust(&codex_home).ok()?;
+    let states = crate::codex_trust::verify_trust_all(home).ok()?;
     if states.is_empty() {
         return None;
     }
@@ -195,7 +195,7 @@ pub(crate) fn check_codex_hook_trust(home: &std::path::Path) -> Option<HealthChe
             format!(
                 "{untrusted}/{} Codex hook(s) NOT trusted — tokenade compacts NOTHING on \
                  Codex until this is fixed, and the dashboard will keep showing 0. \
-                 Re-run `tokenade install` to auto-trust (or `/hooks` in Codex)",
+                 Run `tokenade codex-trust` (again after adding an Agent Orchestrator Codex account), or `/hooks` in Codex",
                 states.len()
             ),
             vec![],

@@ -287,9 +287,76 @@ pub fn config_path_for_default() -> Option<std::path::PathBuf> {
 /// possibly-relative home through.
 pub fn ensure_trust_default() -> std::io::Result<usize> {
     match tokenade_core::platform::home_dir() {
-        Some(h) => ensure_trust(&h.join(".codex")),
+        Some(h) => codex_homes(&h)
+            .iter()
+            .try_fold(0, |n, c| Ok(n + ensure_trust(c)?)),
         None => Ok(0),
     }
+}
+
+/// Every Codex home that loads OUR hooks file: `~/.codex` first, then each
+/// other home whose `hooks.json` resolves to that same file (#27).
+///
+/// Codex keys trust by the hook file's path *as seen from the home it runs
+/// with*, so a launcher that gives each account its own `CODEX_HOME` and
+/// symlinks `hooks.json` back to `~/.codex` (Agent Orchestrator does exactly
+/// that) sees our hooks under a path we never trusted — and runs none of
+/// them. Such a home is trusted under its own path. A home with its OWN
+/// hooks file is left alone: trust is only ever granted to the file
+/// `tokenade install` wrote.
+pub fn codex_homes(home: &Path) -> Vec<std::path::PathBuf> {
+    codex_homes_with(home, std::env::var_os("CODEX_HOME"))
+}
+
+fn codex_homes_with(
+    home: &Path,
+    codex_home_env: Option<std::ffi::OsString>,
+) -> Vec<std::path::PathBuf> {
+    let default = home.join(".codex");
+    let mut out = vec![default.clone()];
+    let Ok(ours) = std::fs::canonicalize(default.join("hooks.json")) else {
+        return out;
+    };
+    let mut candidates: Vec<std::path::PathBuf> = codex_home_env
+        .filter(|v| !v.is_empty())
+        .map(std::path::PathBuf::from)
+        .into_iter()
+        .collect();
+    // Agent Orchestrator: one CODEX_HOME per account.
+    if let Ok(dir) = std::fs::read_dir(home.join(".ao/data/agent-accounts/codex")) {
+        let mut accounts: Vec<_> = dir.flatten().map(|e| e.path()).collect();
+        accounts.sort();
+        candidates.extend(accounts);
+    }
+    for c in candidates {
+        // Codex canonicalizes a CODEX_HOME before deriving the key; so must we.
+        let Ok(c) = std::fs::canonicalize(&c) else {
+            continue;
+        };
+        if out.contains(&c) || std::fs::canonicalize(&default).ok().as_ref() == Some(&c) {
+            continue;
+        }
+        if std::fs::canonicalize(c.join("hooks.json")).ok().as_ref() == Some(&ours) {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// [`revoke_trust`] for every home of [`codex_homes`].
+pub fn revoke_trust_all(home: &Path) -> std::io::Result<usize> {
+    codex_homes(home)
+        .iter()
+        .try_fold(0, |n, c| Ok(n + revoke_trust(c)?))
+}
+
+/// [`verify_trust`] for every home of [`codex_homes`].
+pub fn verify_trust_all(home: &Path) -> std::io::Result<Vec<(String, bool)>> {
+    let mut all = Vec::new();
+    for c in codex_homes(home) {
+        all.extend(verify_trust(&c)?);
+    }
+    Ok(all)
 }
 
 /// For diagnostics (`tokenade doctor`): report each tokenade hook and whether
@@ -378,5 +445,67 @@ mod tests {
         // Idempotent: second run doesn't error or duplicate.
         assert_eq!(ensure_trust(&dir).unwrap(), 1);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // qcheck-test: family=functional covers=codex_trust/alias_homes
+    #[cfg(unix)]
+    #[test]
+    fn a_home_that_symlinks_our_hooks_file_is_trusted_under_its_own_path() {
+        use std::os::unix::fs::symlink;
+        let home = std::env::temp_dir().join(format!("tok-codex-alias-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let codex = home.join(".codex");
+        std::fs::create_dir_all(&codex).unwrap();
+        let hooks = r#"{"hooks":{"PostToolUse":[{"matcher":"Bash","hooks":[{"_tag":"tokenade-posttool","type":"command","command":"tokenade hookwrap","statusMessage":"tokenade compaction"}]}]}}"#;
+        std::fs::write(codex.join("hooks.json"), hooks).unwrap();
+        std::fs::write(codex.join("config.toml"), "").unwrap();
+        let accounts = home.join(".ao/data/agent-accounts/codex");
+        // Agent Orchestrator layout: both files are links to ~/.codex.
+        let linked = accounts.join("acct-1");
+        std::fs::create_dir_all(&linked).unwrap();
+        symlink(codex.join("hooks.json"), linked.join("hooks.json")).unwrap();
+        symlink(codex.join("config.toml"), linked.join("config.toml")).unwrap();
+        // A home with its own hooks file must never inherit our trust.
+        let own = accounts.join("acct-2");
+        std::fs::create_dir_all(&own).unwrap();
+        std::fs::write(own.join("hooks.json"), hooks).unwrap();
+
+        let homes = codex_homes_with(&home, None);
+        let linked = std::fs::canonicalize(&linked).unwrap();
+        assert_eq!(homes, vec![codex.clone(), linked.clone()]);
+
+        for h in &homes {
+            ensure_trust(h).unwrap();
+        }
+        let cfg = std::fs::read_to_string(codex.join("config.toml")).unwrap();
+        assert!(cfg.contains(&format!(
+            "{}:post_tool_use:0:0",
+            linked.join("hooks.json").display()
+        )));
+        assert!(cfg.contains(&format!(
+            "{}:post_tool_use:0:0",
+            codex.join("hooks.json").display()
+        )));
+        assert!(!cfg.contains("acct-2"));
+        assert!(std::fs::symlink_metadata(linked.join("config.toml"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        for h in &homes {
+            assert!(verify_trust(h).unwrap().iter().all(|(_, ok)| *ok));
+        }
+        // CODEX_HOME pointing at the same linked home adds nothing twice.
+        assert_eq!(
+            codex_homes_with(&home, Some(linked.clone().into())).len(),
+            2
+        );
+
+        for h in &homes {
+            revoke_trust(h).unwrap();
+        }
+        assert!(!std::fs::read_to_string(codex.join("config.toml"))
+            .unwrap()
+            .contains("trusted_hash"));
+        let _ = std::fs::remove_dir_all(&home);
     }
 }

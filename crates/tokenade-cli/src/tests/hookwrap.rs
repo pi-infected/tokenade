@@ -439,3 +439,13 @@ fn tool_response_streams_reads_the_camel_cased_field() {
     assert_eq!(crate::hookwrap::tool_response_streams(&ev), ("a", ""));
     assert_eq!(crate::hookwrap::tool_response_streams(&serde_json::json!({})), ("", ""));
 }
+
+// qcheck-test: family=functional covers=hookwrap/codex_string_tool_response
+#[test]
+fn tool_response_streams_reads_a_plain_string_response_as_output() {
+    // Codex 0.180 shape (#27): the shell result is one merged string.
+    let ev = serde_json::json!({"tool_name": "Bash", "tool_response": "/private/tmp\n300\n"});
+    assert_eq!(crate::hookwrap::tool_response_streams(&ev), ("/private/tmp\n300\n", ""));
+    let ev = serde_json::json!({"toolResponse": "x"});
+    assert_eq!(crate::hookwrap::tool_response_streams(&ev), ("x", ""));
+}

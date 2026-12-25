@@ -74,7 +74,7 @@ fn revoke_codex_trust(home: &Path, dry_run: bool, out: &mut Vec<String>) {
     // those entries pointing at nothing — MEASURED on a fixture home, the one
     // file in the whole tree still naming tokenade after an uninstall.
     if !dry_run {
-        match crate::codex_trust::revoke_trust(&home.join(".codex")) {
+        match crate::codex_trust::revoke_trust_all(home) {
             Ok(0) => {}
             Ok(n) => out.push(format!(
                 "codex: removed {n} trust entr{} from {}",

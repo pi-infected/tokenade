@@ -533,7 +533,7 @@ fn run(args: &[String]) -> i32 {
         // install` does this automatically; this is the standalone re-apply.
         "codex-trust" | "codex_trust" => match crate::codex_trust::ensure_trust_default() {
             Ok(n) => {
-                println!("trusted {n} Codex hook(s) in ~/.codex/config.toml");
+                println!("trusted {n} Codex hook(s)");
                 0
             }
             Err(e) => {

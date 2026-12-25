@@ -47,10 +47,17 @@ pub(crate) fn combined_output(stdout: &str, stderr: &str) -> String {
 /// The `stdout` and `stderr` of a post-tool event's `tool_response`
 /// (`toolResponse` on hosts that camel-case it), empty when absent.
 /// Replaces 2 copies (bypass recording, the post-tool dispatcher).
+///
+/// Codex sends a shell call's `tool_response` as one plain string (stdout and
+/// stderr already merged, #27); that string is the output. Reading only the
+/// object fields logged `empty_output` for every Codex shell call.
 pub(crate) fn tool_response_streams(parsed: &serde_json::Value) -> (&str, &str) {
     let response = parsed
         .get("tool_response")
         .or_else(|| parsed.get("toolResponse"));
+    if let Some(s) = response.and_then(|r| r.as_str()) {
+        return (s, "");
+    }
     let field = |k: &str| {
         response
             .and_then(|r| r.get(k))

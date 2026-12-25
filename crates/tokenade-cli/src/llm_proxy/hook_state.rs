@@ -24,7 +24,7 @@ pub fn hooks_effective(agent: Agent, home: &Path) -> bool {
     match agent {
         // Per-hook validation: a `trusted_hash` in `~/.codex/config.toml`
         // for every hook; an entry without one does not run.
-        Agent::Codex => crate::codex_trust::verify_trust(&home.join(".codex"))
+        Agent::Codex => crate::codex_trust::verify_trust_all(home)
             .is_ok_and(|s| !s.is_empty() && s.iter().all(|(_, ok)| *ok)),
         // Global switches only (user hooks need no validation).
         Agent::ClaudeCode => !is_true(

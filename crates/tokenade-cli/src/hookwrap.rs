@@ -375,3 +375,23 @@ impl PostToolInvocation<'_> {
         None
     }
 }
+
+#[cfg(test)]
+mod codex_string_response {
+    // Codex's PostToolUse output schema has no `updatedToolOutput`
+    // (`additionalProperties: false`) and sends a shell result as a plain
+    // string (#27). The replacement emitters must stay silent on that shape:
+    // a field Codex rejects would fail the hook on every call.
+    // qcheck-test: family=functional covers=hookwrap/no_replacement_on_string_response
+    #[test]
+    fn a_string_tool_response_never_gets_a_replacement() {
+        let secret = format!("token: ghp_{}", "a1B2".repeat(9));
+        assert_ne!(tokenade_core::redact::redact_for_model(&secret), secret);
+        let ev = serde_json::json!({"tool_name": "Bash", "tool_response": secret});
+        let started = std::time::Instant::now();
+        assert_eq!(
+            super::emit_redacted_bash_output_if_needed(&ev, &secret, "", started),
+            None
+        );
+    }
+}
