@@ -477,3 +477,20 @@ pub(super) fn copy_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod disk_gc_stamp {
+    // #24 — no stamp, no sweep: a `~/.tokenade` that cannot be written must
+    // not start the eviction child, which would run this same code again.
+    // qcheck-test: family=functional covers=scaffold/disk_gc_fail_closed
+    #[test]
+    fn an_unwritable_state_dir_sweeps_nothing() {
+        let home = crate::platform::ScratchHome::new("disk-gc-unwritable");
+        // A FILE where the folder goes: nothing can be created under it.
+        std::fs::write(home.path().join(".tokenade"), b"").unwrap();
+        let root = home.path().join("project");
+        std::fs::create_dir_all(&root).unwrap();
+        assert_eq!(super::maybe_run_disk_gc(&root), 0);
+        assert!(home.path().join(".tokenade").is_file());
+    }
+}

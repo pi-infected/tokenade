@@ -499,6 +499,11 @@ mod tests {
             codex_homes_with(&home, Some(linked.clone().into())).len(),
             2
         );
+        // A CODEX_HOME that does not exist is no home at all.
+        assert_eq!(
+            codex_homes_with(&home, Some(home.join("nowhere").into())).len(),
+            2
+        );
 
         for h in &homes {
             revoke_trust(h).unwrap();

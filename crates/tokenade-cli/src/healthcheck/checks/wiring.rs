@@ -726,3 +726,55 @@ pub(crate) fn check_stale_binary_paths(home: &std::path::Path) -> HealthCheckRes
         )
     }
 }
+
+#[cfg(test)]
+mod codex_trust_check {
+    use crate::healthcheck::CheckStatus;
+
+    // A Codex account home added after the install (#27): its hooks file is a
+    // link to ours, so the check must name it as untrusted until trusted.
+    // qcheck-test: family=functional covers=codex_trust/alias_homes
+    #[cfg(unix)]
+    #[test]
+    fn an_untrusted_account_home_fails_the_check_until_trusted() {
+        let home = std::env::temp_dir().join(format!("tok-hc-codex-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let codex = home.join(".codex");
+        std::fs::create_dir_all(&codex).unwrap();
+        std::fs::write(
+            codex.join("hooks.json"),
+            r#"{"hooks":{"PostToolUse":[{"matcher":"Bash","hooks":[{"_tag":"tokenade-posttool","type":"command","command":"tokenade hookwrap"}]}]}}"#,
+        )
+        .unwrap();
+        std::fs::write(codex.join("config.toml"), "").unwrap();
+        crate::codex_trust::ensure_trust(&codex).unwrap();
+        let check = || super::check_codex_hook_trust(&home).unwrap();
+        assert!(
+            matches!(check().status, CheckStatus::Ok),
+            "{}",
+            check().message
+        );
+
+        let acct = home.join(".ao/data/agent-accounts/codex/acct-1");
+        std::fs::create_dir_all(&acct).unwrap();
+        std::os::unix::fs::symlink(codex.join("hooks.json"), acct.join("hooks.json")).unwrap();
+        std::os::unix::fs::symlink(codex.join("config.toml"), acct.join("config.toml")).unwrap();
+        let r = check();
+        assert!(matches!(r.status, CheckStatus::Fail), "{}", r.message);
+        assert!(
+            r.message.starts_with("1/2 ") && r.message.contains("tokenade codex-trust"),
+            "{}",
+            r.message
+        );
+
+        for h in crate::codex_trust::codex_homes(&home) {
+            crate::codex_trust::ensure_trust(&h).unwrap();
+        }
+        assert!(
+            matches!(check().status, CheckStatus::Ok),
+            "{}",
+            check().message
+        );
+        let _ = std::fs::remove_dir_all(&home);
+    }
+}

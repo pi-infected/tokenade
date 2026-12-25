@@ -4985,3 +4985,19 @@ file = "crates/tk-agents/src/agent_sqlite_usage.rs:63"
 reason = "la boucle parcourt des fichiers SQLite distincts (une base par conversation Antigravity) : chaque requête vise une autre base, ouverte par sa propre connexion ; deux fichiers ne se lisent pas en une requête, ce n'est pas un N+1"
 by = "agent"
 date = "2026-12-18"
+
+[[false_positive]]
+id = "231ec3ba8c810059"
+rule = "diff-uncovered"
+file = "crates/tokenade-cli/src/hook_health.rs:91"
+reason = "`return` du `let Some(home) = home_dir() else` : `home_dir` ne rend None que sans HOME ni USERPROFILE ni entrée passwd, ce que la machine de couverture et chaque `ScratchHome` fournissent ; même garde que les autres lecteurs de config, testés par leur chemin nominal"
+by = "agent"
+date = "2026-12-25"
+
+[[false_positive]]
+id = "792e7b194b74a169"
+rule = "diff-uncovered"
+file = "crates/tokenade-core/src/project_scaffold/lesson.rs:268"
+reason = "branche `cfg!(windows)` seulement (`WINDOWS_SHELL_NOTE`), jamais exécutée sur la machine de couverture Linux"
+by = "agent"
+date = "2026-12-25"

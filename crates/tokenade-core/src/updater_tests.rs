@@ -1000,6 +1000,18 @@ mod the_daily_check_is_rate_limited_by_its_stamp {
 
     // qcheck-test: family=functional item=577 covers=updater/6
     #[test]
+    fn an_updater_already_running_is_not_started_again() {
+        let _h = home("daily-check-contended");
+        let held = try_acquire_update_lock();
+        assert!(matches!(held, LockOutcome::Acquired(_)));
+        assert!(!claim_background_check(), "the lock is held: no second updater");
+        assert_eq!(load_cache().last_check, 0, "and the day is not stamped as checked");
+        drop(held);
+        assert!(claim_background_check(), "once released, the check starts");
+    }
+
+    // qcheck-test: family=functional item=577 covers=updater/6
+    #[test]
     fn a_state_dir_that_cannot_be_written_never_starts_the_check() {
         let h = home("daily-check-unwritable");
         // A FILE where `~/.tokenade` goes: nothing under it can be created or

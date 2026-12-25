@@ -99,7 +99,13 @@ mod tests {
             (f.exists, f.block, f.user)
         };
         assert_eq!(file(1), (false, "none", false));
+        assert_eq!(file(2), (false, "none", false));
         assert!(load_rule_file(4).is_none() && load_install(2).is_none());
+        // A rules file of the user's own, with no Tokenade block in it.
+        let codex = global_rule_file(Agent::Codex, home.path()).unwrap();
+        std::fs::write(&codex, "My own Codex notes.\n").unwrap();
+        assert_eq!(file(2), (true, "none", true));
+        std::fs::remove_file(&codex).unwrap();
         let before = load_install(1).unwrap();
         assert!(!before.installed && before.only == "all" && !before.grok);
 
