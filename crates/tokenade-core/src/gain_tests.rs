@@ -1766,8 +1766,13 @@ mod the_rows_model_wins {
         // the lesson has been written in its own doc since 1.1.7, and this
         // test paid for it again on the 1.1.12 Windows build: it read the
         // build machine's real profile.
-        let home = crate::platform::ScratchHome::new("row-model");
-        std::fs::create_dir_all(home.path().join(".tokenade")).unwrap();
+        let _home = crate::platform::ScratchHome::new("row-model");
+        // The ledger's OWN folder, not `<home>/.tokenade`: when the suite runs
+        // in one process (`cargo test`, cargo-mutants) another test may have
+        // already pointed the ledger root elsewhere with `set_root`, a
+        // once-only switch, and that folder need not exist (Delivery OS pass
+        // 1013). Under nextest each test is its own process and it never is.
+        std::fs::create_dir_all(super::current_ledger_path().parent().unwrap()).unwrap();
         std::fs::write(
             super::current_ledger_path(),
             [
