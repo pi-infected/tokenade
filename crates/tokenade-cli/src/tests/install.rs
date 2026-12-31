@@ -1188,6 +1188,7 @@ fn every_known_command_resolves_in_help_or_is_explicitly_hidden() {
         "hookwrap-websearch-post",
         "hookwrap-mcp-post",
         "hookwrap-cursor-mcp-post",
+        "hookwrap-antigravity-post",
         "hookwrap-copilot",
         // PreToolUse snapshot hook — fires before Edit/Write/MultiEdit;
         // populates dedup_ref so file_diff hints work on blind writes.
@@ -3034,4 +3035,47 @@ fn qwen_dry_run_announces_install_then_refresh_and_writes_nothing() {
         std::env::set_var("TOKENADE_NO_HOOK", v);
     }
     let _ = std::fs::remove_dir_all(&tmp);
+}
+
+/// #25 — the Antigravity bundle carries the three events in agy's two shapes:
+/// `PreToolUse` and `PostToolUse` GROUPED under a matcher, `SessionStart` a
+/// FLAT handler array. A grouped `SessionStart` or a flat `PostToolUse` is a
+/// hook agy never runs, and nothing would say so.
+// qcheck-test: family=functional covers=install/antigravity_bundle
+#[test]
+fn the_antigravity_bundle_wires_three_events_in_agys_two_shapes() {
+    let home = tokenade_core::platform::ScratchHome::new("agy-bundle");
+    let path = home.path().join(".gemini").join("config").join("hooks.json");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    // Someone else's bundle, which must survive both install and uninstall.
+    std::fs::write(&path, r#"{"theirs":{"Stop":[{"type":"command","command":"x"}]}}"#).unwrap();
+    let out = crate::install::install_antigravity_cli_hooks("/bin/tokenade", None, Some(home.path()), false);
+    assert!(matches!(out, HookOutcome::Installed(_)), "{out:?}");
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let ours = &v[crate::install::ANTIGRAVITY_HOOK_NAME];
+    assert_eq!(ours["PreToolUse"][0]["matcher"], "run_command");
+    let post = &ours["PostToolUse"][0];
+    assert_eq!(post["matcher"], crate::install::ANTIGRAVITY_POST_MATCHER);
+    assert!(post["hooks"][0]["command"].as_str().unwrap().contains("hookwrap-antigravity-post"));
+    let start = &ours["SessionStart"][0];
+    assert!(start.get("matcher").is_none() && start.get("hooks").is_none(), "flat, not grouped: {start}");
+    assert!(start["command"].as_str().unwrap().contains("hookwrap-sessionstart"));
+    assert!(v.get("theirs").is_some(), "a foreign bundle was dropped");
+    // The matcher takes exactly the tools the handler improves.
+    let re = regex::Regex::new(crate::install::ANTIGRAVITY_POST_MATCHER).unwrap();
+    for t in ["read_file", "search_web", "call_mcp_tool", "mcp_github_list_issues", "write_file", "edit_file"] {
+        assert!(re.is_match(t), "{t} not matched");
+    }
+    for t in ["run_command", "browser_click", "my_mcp_helper"] {
+        assert!(!re.is_match(t), "{t} matched");
+    }
+    // Idempotent, then surgical uninstall.
+    assert!(matches!(
+        crate::install::install_antigravity_cli_hooks("/bin/tokenade", None, Some(home.path()), false),
+        HookOutcome::AlreadyPresent
+    ));
+    crate::install::uninstall::strip_antigravity_hook(Some(home.path()), false).expect("stripped");
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(v.get(crate::install::ANTIGRAVITY_HOOK_NAME).is_none());
+    assert!(v.get("theirs").is_some());
 }

@@ -1004,9 +1004,11 @@ fn an_absolute_program_path_folds_like_the_bare_name() {
     );
 }
 
-/// Antigravity CLI (`agy`) drives the same rung as Cursor: its `PostToolUse`
-/// "expects an empty JSON object", so the result never comes back through a
-/// hook and folding has to happen by REWRITING the command at `PreToolUse`.
+/// Antigravity CLI (`agy`) folds shell output the way Cursor does: by
+/// REWRITING the command at `PreToolUse`. (Its `PostToolUse` has carried the
+/// result since agy 1.5.22 and folds the non-shell tools — see the
+/// `hookwrap-antigravity-post` tests below — but a shell output is already
+/// folded by the rewrite.)
 ///
 /// The contract is camelCase protojson throughout (`toolCall.name`,
 /// `toolCall.args`), the shell tool is `run_command`, its argument is
@@ -1065,6 +1067,111 @@ fn e2e_the_antigravity_hook_stays_silent_on_a_non_shell_step() {
         out.trim().is_empty() || out.trim() == "{}",
         "the hook opined on a step it does not handle: {out}"
     );
+}
+
+/// The `PostToolUse` half (#25): the binary, fed the payload agy 1.6.6 sends
+/// for a large `read_file` page, answers `overwriteResult` and keeps the
+/// paging header the agent pages on. Field names are agy's, read off a probe
+/// bundle on 2026-12-31.
+#[test]
+fn e2e_the_antigravity_post_hook_folds_a_large_read_under_its_header() {
+    let h = TempHome::new("antigravity-post-read");
+    let body = (0..600)
+        .map(|i| {
+            format!(
+                "2026-12-31T10:00:{:02}Z INFO worker={} cache hit key=item-{i}",
+                i % 60,
+                i % 4
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let result = format!("Showing lines 1-600 of 600\n{body}");
+    let payload = serde_json::json!({
+        "conversationId": "c25",
+        "cwd": h.path(),
+        "error": "",
+        "hookEventName": "PostToolUse",
+        "result": result,
+        "stepIdx": 3,
+        "toolCall": {"id": "1", "name": "read_file", "args": {"Path": "/var/log/app.log"}},
+    });
+    let (out, err, code) = crate::run_hook_as(
+        None,
+        &["hookwrap-antigravity-post"],
+        h.path(),
+        &payload.to_string(),
+    );
+    assert_eq!(code, 0, "{err}");
+    let v: serde_json::Value =
+        serde_json::from_str(out.trim()).unwrap_or_else(|e| panic!("not JSON: {out} ({e})"));
+    let text = v["overwriteResult"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no overwriteResult — agy keeps the full page: {out}"));
+    assert!(text.starts_with("Showing lines 1-600 of 600\n"), "{text}");
+    assert!(text.len() < result.len(), "nothing was folded");
+    assert_eq!(
+        v.as_object().unwrap().len(),
+        1,
+        "agy reads overwriteResult alone: {out}"
+    );
+}
+
+/// And a step it does not improve gets no answer: no round-trip cost beyond
+/// the call, no replacement.
+#[test]
+fn e2e_the_antigravity_post_hook_leaves_a_small_read_alone() {
+    let h = TempHome::new("antigravity-post-small");
+    let payload = serde_json::json!({
+        "conversationId": "c25",
+        "error": "",
+        "hookEventName": "PostToolUse",
+        "result": "Showing lines 1-1 of 1\nhello world",
+        "toolCall": {"id": "1", "name": "read_file", "args": {"Path": "/tmp/small.txt"}},
+    });
+    let (out, err, code) = crate::run_hook_as(
+        None,
+        &["hookwrap-antigravity-post"],
+        h.path(),
+        &payload.to_string(),
+    );
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        out.trim().is_empty(),
+        "the hook replaced a result it cannot improve: {out}"
+    );
+}
+
+/// agy's `SessionStart` goes to the shared `hookwrap-sessionstart`, and the
+/// answer must be agy's shape or nothing — a Claude `hookSpecificOutput` would
+/// be ignored at best.
+#[test]
+fn e2e_the_session_start_hook_never_answers_agy_in_claudes_shape() {
+    let h = TempHome::new("antigravity-sessionstart");
+    let payload = serde_json::json!({
+        "conversationId": "c25",
+        "cwd": h.path(),
+        "hookEventName": "SessionStart",
+        "transcriptPath": h.path().join("brain").join("t.jsonl"),
+    });
+    let (out, err, code) = crate::run_hook_as(
+        None,
+        &["hookwrap-sessionstart"],
+        h.path(),
+        &payload.to_string(),
+    );
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        !out.contains("hookSpecificOutput"),
+        "Claude's shape sent to agy: {out}"
+    );
+    if !out.trim().is_empty() {
+        let v: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+        assert!(
+            v["injectSteps"][0]["systemMessage"]["systemMessage"].is_string(),
+            "{out}"
+        );
+    }
 }
 
 /// #290 — a newline separates two commands exactly as `;` does, and the

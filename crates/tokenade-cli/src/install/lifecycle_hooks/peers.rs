@@ -164,13 +164,22 @@ pub(crate) fn install_droid_hooks(
 ///   by lowercasing the step type and removing the `CORTEX_STEP_TYPE_` prefix"
 ///   — so the shell tool is `run_command`, not `Bash`.
 ///
-/// Only `PreToolUse` is written, and that is a measurement too: `PostToolUse`
-/// "expects an empty JSON object `{}`" — it can observe a result and it cannot
-/// substitute one. The rewrite seam is `PreToolUse`'s `overwrite`, "merged into
-/// the tool call's arguments before it runs … The modified tool call is what
-/// actually executes and is recorded". Writing a PostToolUse entry here would
-/// cost a synchronous round trip per tool call and fold nothing, on a host
-/// whose own note says "Hooks run synchronously and block the agent loop".
+/// Three events are written, each for a measured reason:
+///
+/// * `PreToolUse` on `run_command` — the rewrite seam is `overwrite`, "merged
+///   into the tool call's arguments before it runs … The modified tool call is
+///   what actually executes and is recorded". The command goes through
+///   `tokenade wrap`.
+/// * `PostToolUse` on the non-shell tools — until 2026-08 this event carried no
+///   tool output and could only answer `{}`, so it was left out. agy 1.5.22+
+///   passes the output as `result` and takes `{"overwriteResult": …}` in its
+///   place (#25; replacement measured reaching the model on agy 1.6.6,
+///   2026-12-31). The matcher is a closed list: "Hooks run synchronously and
+///   block the agent loop", so a tool we cannot improve gets no round trip.
+///   `run_command` is not in it — its output is already compacted by the
+///   rewrite above.
+/// * `SessionStart` (a FLAT handler array) — the same project-state brief and
+///   daily state sweep as the other agents, answered as `injectSteps`.
 ///
 /// **The path was probed, not read off a third party.** `agy` loads a
 /// `hooks.json` from BOTH `~/.gemini/hooks.json` and `~/.gemini/config/`
@@ -224,6 +233,20 @@ pub(crate) fn install_antigravity_cli_hooks(
                 "command": build_hook_command(exe, "hookwrap-pretool", debug_log_path),
                 "timeout": 60
             }]
+        }],
+        "PostToolUse": [{
+            "matcher": ANTIGRAVITY_POST_MATCHER,
+            "hooks": [{
+                "type": "command",
+                "command": build_hook_command(exe, "hookwrap-antigravity-post", debug_log_path),
+                "timeout": 60
+            }]
+        }],
+        // Lifecycle events take handler objects directly — no matcher group.
+        "SessionStart": [{
+            "type": "command",
+            "command": build_hook_command(exe, "hookwrap-sessionstart", debug_log_path),
+            "timeout": 60
         }]
     });
     // A file of OTHER people's named bundles is theirs: merge one key, never
@@ -257,6 +280,12 @@ pub(crate) fn install_antigravity_cli_hooks(
 /// Our one named bundle in Antigravity CLI's `hooks.json`. Uninstall removes
 /// this key and leaves every other bundle alone.
 pub(crate) const ANTIGRAVITY_HOOK_NAME: &str = "tokenade";
+
+/// The tools `hookwrap-antigravity-post` improves, anchored: agy matches the
+/// pattern as a regex over the tool name, and `mcp_.*` unanchored would also
+/// take any tool whose name merely contains it.
+pub(crate) const ANTIGRAVITY_POST_MATCHER: &str =
+    "^(read_file|search_web|call_mcp_tool|mcp_.*|write_file|edit_file)$";
 
 pub(crate) fn install_copilot_hooks(
     exe: &str,

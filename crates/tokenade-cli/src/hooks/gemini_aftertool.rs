@@ -33,8 +33,9 @@
 //! Codex's PostToolUse block semantics are lossy (the folded text becomes
 //! feedback and the result's shape is lost) and its `updatedMCPToolOutput`
 //! is "parsed but not supported yet", so it is still NOT wired.
-//! Antigravity: its `PostToolUse` "Returns an empty JSON object `{}`" and its
-//! input does not even carry the tool output — there is nothing to wire.
+//! Antigravity: wired since agy 1.5.22 passed the output as `result` and
+//! accepted `overwriteResult` (#25) — `antigravity_posttool.rs`, which reuses
+//! this file's web compactor (`compact_web_result`).
 //! Factory Droid: same verdict, `"block"` + `reason` and nothing else; its
 //! compaction already goes through `PreToolUse.updatedInput`. Qwen and
 //! Reasonix expose no replacement path to date.
@@ -230,8 +231,53 @@ pub(crate) fn gemini_aftertool_decision(parsed: &serde_json::Value) -> Option<Ge
         .trim()
         .to_string();
 
+    let web = compact_web_result(&text, &intent, "gemini-web", "gemini-afterhook", tool_name)?;
+    // EXACTLY the documented replace shape — no `continue`, no
+    // `stopReason`, no `suppressOutput`, no `hookSpecificOutput`.
+    let json_line = serde_json::json!({"decision": "deny", "reason": web.replacement}).to_string();
+    Some(GeminiWebOutcome {
+        json_line,
+        tool_name: tool_name.to_string(),
+        intent,
+        route: web.route,
+        before_chars: web.before_chars,
+        after_chars: web.after_chars,
+        before_tokens: web.before_tokens,
+        after_tokens: web.after_tokens,
+    })
+}
+
+/// A web result compacted past the net-savings gate: the replacement text
+/// (recovery banner included) and the numbers its caller books.
+pub(crate) struct WebCompaction {
+    pub(crate) replacement: String,
+    /// Which compaction path served the replacement: "scoped" | "auto".
+    pub(crate) route: &'static str,
+    pub(crate) before_chars: usize,
+    pub(crate) after_chars: usize,
+    pub(crate) before_tokens: usize,
+    pub(crate) after_tokens: usize,
+}
+
+/// **One web compactor, whatever host relays the result.** Gemini CLI's
+/// AfterTool and Antigravity's PostToolUse both hand over the text of a web
+/// result plus the question that produced it; only the envelope around the
+/// answer differs, so the envelope stays with each caller and the decision
+/// lives here.
+///
+/// `banner_tag` names the channel in the recovery banner
+/// (`[tokenade:<tag>] full result folded …`), `channel` is the debug-log
+/// channel, `tool_name` is logged only. `None` on every skip path — the
+/// caller then leaves the native result untouched.
+pub(crate) fn compact_web_result(
+    text: &str,
+    intent: &str,
+    banner_tag: &str,
+    channel: &'static str,
+    tool_name: &str,
+) -> Option<WebCompaction> {
     let before_chars = text.len();
-    let before_tokens = tokenade_core::tokenizer::estimate(&text);
+    let before_tokens = tokenade_core::tokenizer::estimate(text);
 
     // Route: prompt-scoped extract whenever there is a usable intent;
     // auto::compact everywhere else (and as the scoped fallback when the
@@ -246,8 +292,8 @@ pub(crate) fn gemini_aftertool_decision(parsed: &serde_json::Value) -> Option<Ge
     // whatever the size.
     let (mut replacement, route) = if !intent.is_empty() {
         match tokenade_core::rag::prompt_scoped_extract_dispatch(
-            &text,
-            &intent,
+            text,
+            intent,
             tokenade_core::disclose::webfetch_scoped_budget_for(before_tokens),
         ) {
             Some(scoped) => (scoped, "scoped"),
@@ -259,13 +305,13 @@ pub(crate) fn gemini_aftertool_decision(parsed: &serde_json::Value) -> Option<Ge
                 format!(
                     "[tokenade] nothing in this source answers that question — what follows is \
                      the source itself, not an answer.\n{}",
-                    tokenade_core::auto::compact(&text).1
+                    tokenade_core::auto::compact(text).1
                 ),
                 "auto",
             ),
         }
     } else {
-        (tokenade_core::auto::compact(&text).1, "auto")
+        (tokenade_core::auto::compact(text).1, "auto")
     };
     if replacement.trim().is_empty() {
         // A deny whose reason is only the banner would destroy the
@@ -276,11 +322,11 @@ pub(crate) fn gemini_aftertool_decision(parsed: &serde_json::Value) -> Option<Ge
     // Stash the ORIGINAL llmContent byte-exact for `expand-ref`
     // recovery, and reference it in a one-line banner.
     if let Some((hash, _path)) = tokenade_core::disclose::stash_for_reference(
-        &text,
+        text,
         &tokenade_core::disclose::SourceHint::web(),
     ) {
         replacement.push_str(&format!(
-            "\n[tokenade:gemini-web] full result folded — recover with \
+            "\n[tokenade:{banner_tag}] full result folded — recover with \
              `tokenade expand-ref {hash}`"
         ));
     }
@@ -292,8 +338,8 @@ pub(crate) fn gemini_aftertool_decision(parsed: &serde_json::Value) -> Option<Ge
     let pct = (saved * 100).checked_div(before_chars).unwrap_or(0);
     if saved < WEBSEARCH_MIN_SAVED_CHARS || pct < WEBSEARCH_MIN_SAVED_PCT {
         tokenade_core::debug_log::log(
-            "gemini-afterhook",
-            "gemini_web_skip_low_gain",
+            channel,
+            "web_skip_low_gain",
             serde_json::json!({
                 "tool": tool_name,
                 "before_chars": before_chars,
@@ -305,13 +351,8 @@ pub(crate) fn gemini_aftertool_decision(parsed: &serde_json::Value) -> Option<Ge
     }
 
     let after_tokens = tokenade_core::tokenizer::estimate(&replacement);
-    // EXACTLY the documented replace shape — no `continue`, no
-    // `stopReason`, no `suppressOutput`, no `hookSpecificOutput`.
-    let json_line = serde_json::json!({"decision": "deny", "reason": replacement}).to_string();
-    Some(GeminiWebOutcome {
-        json_line,
-        tool_name: tool_name.to_string(),
-        intent,
+    Some(WebCompaction {
+        replacement,
         route,
         before_chars,
         after_chars,

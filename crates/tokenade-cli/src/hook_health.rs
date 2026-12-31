@@ -178,6 +178,7 @@ pub(super) fn maybe_run_post_upgrade_refresh() {
         "gemini-afterhook",
         "gemini-hook",
         "hookwrap",
+        "hookwrap-antigravity-post",
         "hookwrap-copilot",
         "hookwrap-postread",
         "hookwrap-postwebfetch",

@@ -94,6 +94,7 @@ pub(crate) const COMMAND_ALIASES: &[(&str, &[&str])] = &[
     ("hookwrap-websearch-post", &[]),
     ("hookwrap-mcp-post", &[]),
     ("hookwrap-cursor-mcp-post", &[]),
+    ("hookwrap-antigravity-post", &[]),
     ("hookwrap-userprompt", &[]),
     ("hookwrap-sessionstart", &[]),
     ("hookwrap-subagentstart", &[]),

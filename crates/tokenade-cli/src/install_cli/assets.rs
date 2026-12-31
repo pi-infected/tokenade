@@ -109,7 +109,7 @@ pub(crate) const HOOK_INSTALLS: &[(detect::Agent, HookInstaller, &str, &str)] = 
         detect::Agent::Antigravity,
         install_antigravity_cli_hooks as HookInstaller,
         "Antigravity CLI",
-        "PreToolUse command rewrite (~/.gemini/config/hooks.json)",
+        "Pre/PostToolUse/SessionStart (~/.gemini/config/hooks.json)",
     ),
 ];
 

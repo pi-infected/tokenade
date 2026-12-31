@@ -57,6 +57,14 @@ pub(crate) fn cmd_hookwrap_sessionstart() -> i32 {
     // Session-tag every row this hook process books (incl. the output-lean
     // and compounding ESTIMATES — the session ticker counts them too).
     crate::hooks::tag_session_from_event(&parsed);
+    // The same entry point serves Antigravity CLI, whose payload is camelCase
+    // and whose answer is a different shape (`injectSteps`). Book this
+    // process to that agent, so the scaffold overhead below is costed against
+    // the files agy loads rather than Claude Code's.
+    let antigravity = is_antigravity_session_start(&parsed);
+    if antigravity {
+        std::env::set_var("TOKENADE_AGENT", "antigravity");
+    }
 
     // Every store tokenade keeps on disk had a retention policy on paper that
     // nothing invoked. The byte caps were reachable only through the manual
@@ -280,12 +288,7 @@ pub(crate) fn cmd_hookwrap_sessionstart() -> i32 {
         return 0;
     }
     let line = additions.join("\n\n");
-    let decision = serde_json::json!({
-        "hookSpecificOutput": {
-            "hookEventName": "SessionStart",
-            "additionalContext": line,
-        }
-    });
+    let decision = session_start_answer(antigravity, &line);
     log_emitted_additional_context("hookwrap-sessionstart", "SessionStart", &line);
     println!("{decision}");
     tokenade_core::debug_log::log(
@@ -433,6 +436,35 @@ pub(crate) fn cmd_hookwrap_userprompt() -> i32 {
         }),
     );
     0
+}
+
+/// **Antigravity's `SessionStart`, recognised by its own spelling.** agy sends
+/// `hookEventName` and `conversationId` (camelCase); every Claude-family host
+/// sends `hook_event_name`. The transcript is NOT read from `transcriptPath`
+/// on purpose: the trim above rewrites stale Claude JSONL transcripts in the
+/// active one's directory, and agy's `brain/` directory is not that.
+pub(crate) fn is_antigravity_session_start(parsed: &serde_json::Value) -> bool {
+    parsed.get("hook_event_name").is_none()
+        && parsed.get("hookEventName").and_then(|v| v.as_str()) == Some("SessionStart")
+        && parsed.get("conversationId").is_some()
+}
+
+/// The brief, in the host's dialect: Claude's `additionalContext`, or agy's
+/// `injectSteps` system message (measured reaching the model on agy 1.6.6,
+/// 2026-12-31).
+pub(crate) fn session_start_answer(antigravity: bool, line: &str) -> serde_json::Value {
+    if antigravity {
+        serde_json::json!({
+            "injectSteps": [{ "systemMessage": { "systemMessage": line } }]
+        })
+    } else {
+        serde_json::json!({
+            "hookSpecificOutput": {
+                "hookEventName": "SessionStart",
+                "additionalContext": line,
+            }
+        })
+    }
 }
 
 #[cfg(test)]

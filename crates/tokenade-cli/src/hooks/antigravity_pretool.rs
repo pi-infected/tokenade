@@ -28,9 +28,12 @@
 //!   runs … The modified tool call is what actually executes and is
 //!   recorded." That is a command-REWRITE seam, the same rung Claude Code's
 //!   `updatedInput` and Cursor's `updated_input` occupy.
-//! * `PostToolUse` "expects an empty JSON object `{}`" — it can observe and it
-//!   cannot substitute. So the RESULT never comes back through a hook here,
-//!   and folding has to happen by rewriting the command, exactly as on Cursor.
+//! * `PostToolUse` "expected an empty JSON object `{}`" when this was written
+//!   (2026-08-25): it could observe and not substitute, so a shell output is
+//!   folded by rewriting the command, exactly as on Cursor. agy 1.5.22+ passes
+//!   the result and takes `overwriteResult`; the non-shell tools are folded
+//!   there (`antigravity_posttool.rs`, #25), and the shell stays here because
+//!   the rewrite already folds its output.
 //!
 //! The shell tool is `run_command` and its argument is `CommandLine` (the
 //! binary's own example: `"overwrite": {"CommandLine": "ls -la"}`). Tool names

@@ -69,6 +69,7 @@ pub(crate) mod stdin;
 use guards::tool_input_str;
 
 // --- module split (mechanical, no behaviour change) ---
+mod antigravity_posttool;
 mod antigravity_pretool;
 pub(crate) mod bash_pretool;
 mod cache_health;
@@ -144,6 +145,7 @@ pub(crate) fn cmd_hookwrap_subagentstop() -> i32 {
     0
 }
 
+pub(crate) use antigravity_posttool::*;
 pub(crate) use antigravity_pretool::*;
 pub(crate) use bash_pretool::*;
 pub(crate) use context_claims::*;

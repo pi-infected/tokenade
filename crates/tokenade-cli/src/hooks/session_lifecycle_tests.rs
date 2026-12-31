@@ -587,3 +587,35 @@ mod sessionstart_does_not_reinject_the_scaffold {
         );
     }
 }
+
+#[cfg(test)]
+mod antigravity_session_start {
+    use super::*;
+
+    // qcheck-test: family=functional covers=hookwrap/antigravity_session_start
+    #[test]
+    fn agy_is_told_apart_by_its_camel_case_payload() {
+        let agy = serde_json::json!({
+            "conversationId": "5a0bf50b", "hookEventName": "SessionStart",
+            "transcriptPath": "/home/u/.gemini/antigravity-cli/brain/5a0bf50b/t.jsonl",
+        });
+        assert!(is_antigravity_session_start(&agy));
+        let claude = serde_json::json!({
+            "session_id": "abc", "hook_event_name": "SessionStart", "source": "startup",
+        });
+        assert!(!is_antigravity_session_start(&claude));
+        let other_event = serde_json::json!({"conversationId": "x", "hookEventName": "PreToolUse"});
+        assert!(!is_antigravity_session_start(&other_event));
+    }
+
+    // qcheck-test: family=functional covers=hookwrap/antigravity_session_start
+    #[test]
+    fn each_host_gets_the_brief_in_its_own_shape() {
+        let agy = session_start_answer(true, "brief");
+        assert_eq!(agy["injectSteps"][0]["systemMessage"]["systemMessage"], "brief");
+        assert_eq!(agy.as_object().unwrap().len(), 1, "agy takes injectSteps alone");
+        let claude = session_start_answer(false, "brief");
+        assert_eq!(claude["hookSpecificOutput"]["additionalContext"], "brief");
+        assert_eq!(claude["hookSpecificOutput"]["hookEventName"], "SessionStart");
+    }
+}

@@ -500,6 +500,7 @@ fn run(args: &[String]) -> i32 {
         "hookwrap-websearch-post" => crate::hooks::cmd_hookwrap_websearch_post(),
         "hookwrap-mcp-post" => crate::hooks::mcp_posttool::cmd_hookwrap_mcp_post(),
         "hookwrap-cursor-mcp-post" => crate::hooks::mcp_posttool::cmd_hookwrap_cursor_mcp_post(),
+        "hookwrap-antigravity-post" => crate::hooks::cmd_hookwrap_antigravity_post(),
         "hookwrap-userprompt" => cmd_hookwrap_userprompt(),
         "hookwrap-sessionstart" => cmd_hookwrap_sessionstart(),
         "hookwrap-subagentstart" => hooks::cmd_hookwrap_subagent_start(),

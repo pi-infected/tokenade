@@ -254,6 +254,7 @@ pub(super) const KNOWN_COMMANDS: &[&str] = &[
     "hookwrap-websearch-post",
     "hookwrap-mcp-post",
     "hookwrap-cursor-mcp-post",
+    "hookwrap-antigravity-post",
     "judge",
     "real-savings-refresh",
     "reporter-run",
